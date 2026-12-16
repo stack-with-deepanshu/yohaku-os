@@ -1,0 +1,253 @@
+#include "common/settings_store.hpp"
+#include "common/token_sync.hpp"
+
+#include <QCoreApplication>
+#include <QDBusInterface>
+#include <QDBusReply>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTextStream>
+
+namespace {
+
+int callDaemonBool(const QString& method, const QVariantList& args = {}) {
+    QDBusInterface iface(QStringLiteral("org.yohaku.Daemon"),
+                         QStringLiteral("/org/yohaku/Daemon"),
+                         QStringLiteral("org.yohaku.Daemon"),
+                         QDBusConnection::sessionBus());
+    if (!iface.isValid()) {
+        return -1;
+    }
+    const QDBusMessage reply = iface.callWithArgumentList(QDBus::Block, method, args);
+    if (reply.type() != QDBusMessage::ReplyMessage) {
+        return -1;
+    }
+    if (!reply.arguments().isEmpty() && !reply.arguments().at(0).toBool()) {
+        return 1;
+    }
+    return 0;
+}
+
+QString resolveYohakuShellDir() {
+    const QString env = qEnvironmentVariable("XDG_CONFIG_HOME");
+    const QString cfg = (env.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : env)
+        + QStringLiteral("/yohaku/shell");
+    if (QFileInfo::exists(cfg + QStringLiteral("/shell.qml"))) {
+        return cfg;
+    }
+    return QStringLiteral("/usr/share/yohaku/shell");
+}
+
+void printHelp(QTextStream& out) {
+    out << "YohakuOS CLI (yohaku 1.0)\n\n"
+        << "Usage:\n"
+        << "  yohaku status [--system]        Show YohakuOS DE, compositor, theme & snapshot status\n"
+        << "  yohaku theme <mineral|moss|toggle|wallpaper <path>>\n"
+        << "                                Switch system-wide Mineral/Moss theme or wallpaper palette\n"
+        << "  yohaku mode <hybrid|float|toggle>\n"
+        << "                                Switch active workspace between Hybrid Tile and Free Float\n"
+        << "  yohaku layout <tile|scroller|dwindle|grid|monocle>\n"
+        << "                                Switch MangoWC layout for active workspace\n"
+        << "  yohaku settings                 Launch Unified Control Hub (yohaku-hub)\n"
+        << "  yohaku drawer                   Toggle Full App Drawer\n"
+        << "  yohaku overview                 Toggle Mutter-style Workspace Overview\n"
+        << "  yohaku lock                     Lock Wayland session\n"
+        << "  yohaku snapshot [list|create <desc>]\n"
+        << "                                Manage Time Vault snapshots\n"
+        << "  yohaku sync-initial             Write GTK/Qt/Mango/Shell theme tokens immediately\n"
+        << "  yohaku doctor                   Inspect YohakuOS dependencies and services\n";
+}
+
+int cmdStatus(QTextStream& out) {
+    const yohaku::SettingsStore store;
+    const QJsonObject settings = store.loadSettings();
+    const yohaku::YohakuPalette pal = store.resolveActivePalette(settings);
+    const QString wsMode = settings.value(QStringLiteral("windowing")).toObject()
+                               .value(QStringLiteral("workspaceMode")).toString(QStringLiteral("hybrid"));
+
+    out << "OS           YohakuOS 1.0 (Wayland)\n";
+    out << "Shell        Yohaku Shell (Quickshell v0.3.2)\n";
+    out << "Compositor   Yohaku-Mango (wlroots + scenefx)\n";
+    out << "Windowing    " << (wsMode == QStringLiteral("float") ? "Free Float" : "Hybrid (Tile + Float)") << "\n";
+    out << "Theme Engine " << pal.label << " (Global Token Sync)\n";
+    out << "Fonts        Ubuntu Sans / Sora / Red Hat Mono\n";
+    out << "Icons        " << settings.value(QStringLiteral("appearance")).toObject()
+                               .value(QStringLiteral("iconTheme")).toString() << "\n";
+    return 0;
+}
+
+int cmdDoctor(QTextStream& out) {
+    const QStringList bins{
+        QStringLiteral("mango"),
+        QStringLiteral("mmsg"),
+        QStringLiteral("quickshell"),
+        QStringLiteral("yohakud"),
+        QStringLiteral("yohaku-hub"),
+        QStringLiteral("foot"),
+        QStringLiteral("fish"),
+        QStringLiteral("wlr-randr"),
+        QStringLiteral("grim"),
+        QStringLiteral("slurp"),
+        QStringLiteral("wl-copy"),
+        QStringLiteral("timeshift"),
+        QStringLiteral("matugen"),
+    };
+    out << "YohakuOS Environment Doctor:\n";
+    int missing = 0;
+    for (const QString& b : bins) {
+        const QString found = QStandardPaths::findExecutable(b);
+        out << "  " << (found.isEmpty() ? "[MISS] " : "[ OK ] ") << b
+            << (found.isEmpty() ? QString() : QStringLiteral(" -> ") + found) << "\n";
+        if (found.isEmpty() && (b == QStringLiteral("mango") || b == QStringLiteral("quickshell") || b == QStringLiteral("yohakud"))) {
+            ++missing;
+        }
+    }
+    return missing == 0 ? 0 : 1;
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+    QCoreApplication app(argc, argv);
+    const QStringList args = app.arguments();
+    QTextStream out(stdout);
+    QTextStream err(stderr);
+
+    if (args.size() < 2 || args.at(1) == QStringLiteral("--help") || args.at(1) == QStringLiteral("-h")) {
+        printHelp(out);
+        return 0;
+    }
+
+    const QString cmd = args.at(1);
+    if (cmd == QStringLiteral("status")) {
+        return cmdStatus(out);
+    }
+
+    if (cmd == QStringLiteral("sync-initial")) {
+        const yohaku::SettingsStore store;
+        const yohaku::TokenSync sync(store);
+        return sync.applyAll(false) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("theme")) {
+        if (args.size() < 3) {
+            err << "Usage: yohaku theme <mineral|moss|toggle|wallpaper <path>>\n";
+            return 1;
+        }
+        const QString sub = args.at(2);
+        if (sub == QStringLiteral("wallpaper") && args.size() >= 4) {
+            const int res = callDaemonBool(QStringLiteral("applyWallpaperPalette"), {args.at(3)});
+            if (res >= 0) {
+                return res;
+            }
+            yohaku::SettingsStore store;
+            if (!store.setValue(QStringLiteral("appearance.wallpaperPath"), args.at(3))) {
+                return 1;
+            }
+            return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+        }
+        if (sub == QStringLiteral("toggle")) {
+            const int res = callDaemonBool(QStringLiteral("toggleTheme"));
+            if (res >= 0) {
+                return res;
+            }
+            yohaku::SettingsStore store;
+            const QString cur = store.getValue(QStringLiteral("appearance.themeMode"), QStringLiteral("mineral")).toString();
+            const QString next = cur == QStringLiteral("moss") ? QStringLiteral("mineral") : QStringLiteral("moss");
+            store.setValue(QStringLiteral("appearance.themeMode"), next);
+            store.setValue(QStringLiteral("appearance.iconTheme"), next == QStringLiteral("moss") ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+            return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+        }
+        const QString norm = (sub == QStringLiteral("moss") || sub == QStringLiteral("dark"))
+                                 ? QStringLiteral("moss")
+                                 : QStringLiteral("mineral");
+        const int res = callDaemonBool(QStringLiteral("setThemeMode"), {norm});
+        if (res >= 0) {
+            return res;
+        }
+        yohaku::SettingsStore store;
+        store.setValue(QStringLiteral("appearance.themeMode"), norm);
+        store.setValue(QStringLiteral("appearance.iconTheme"), norm == QStringLiteral("moss") ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+        return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("mode")) {
+        const QString target = args.size() >= 3 ? args.at(2) : QStringLiteral("toggle");
+        const QString mangoArg = target == QStringLiteral("hybrid") ? QStringLiteral("tile") : target;
+        if (!QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
+            QProcess::startDetached(QStringLiteral("mmsg"),
+                                    {QStringLiteral("dispatch"), QStringLiteral("set_workspace_mode,") + mangoArg});
+        }
+        return 0;
+    }
+
+    if (cmd == QStringLiteral("layout") && args.size() >= 3) {
+        if (!QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
+            QProcess::startDetached(QStringLiteral("mmsg"),
+                                    {QStringLiteral("dispatch"), QStringLiteral("setlayout,") + args.at(2)});
+        }
+        return 0;
+    }
+
+    if (cmd == QStringLiteral("settings")) {
+        return QProcess::startDetached(QStringLiteral("yohaku-hub"), {}) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("drawer")) {
+        return QProcess::startDetached(QStringLiteral("qs"),
+                                       {QStringLiteral("-p"), resolveYohakuShellDir(),
+                                        QStringLiteral("--any-display"),
+                                        QStringLiteral("ipc"), QStringLiteral("call"),
+                                        QStringLiteral("yohaku"), QStringLiteral("toggleDrawer")})
+                   ? 0
+                   : 1;
+    }
+
+    if (cmd == QStringLiteral("lock")) {
+        return QProcess::startDetached(QStringLiteral("qs"),
+                                       {QStringLiteral("-p"), resolveYohakuShellDir(),
+                                        QStringLiteral("--any-display"),
+                                        QStringLiteral("ipc"), QStringLiteral("call"),
+                                        QStringLiteral("yohaku"), QStringLiteral("lock")})
+                   ? 0
+                   : 1;
+    }
+
+    if (cmd == QStringLiteral("overview")) {
+        return QProcess::startDetached(QStringLiteral("mmsg"),
+                                       {QStringLiteral("dispatch"), QStringLiteral("toggleworkspaceoverview,all")})
+                   ? 0
+                   : 1;
+    }
+
+    if (cmd == QStringLiteral("snapshot")) {
+        const QString sub = args.size() >= 3 ? args.at(2) : QStringLiteral("list");
+        QDBusInterface iface(QStringLiteral("org.yohaku.Daemon"),
+                             QStringLiteral("/org/yohaku/Daemon"),
+                             QStringLiteral("org.yohaku.Daemon"),
+                             QDBusConnection::sessionBus());
+        if (!iface.isValid()) {
+            err << "yohakud daemon is not running\n";
+            return 1;
+        }
+        if (sub == QStringLiteral("create")) {
+            const QString desc = args.size() >= 4 ? args.at(3) : QStringLiteral("Manual YohakuOS snapshot");
+            const QDBusReply<bool> r = iface.call(QStringLiteral("createSnapshot"), desc);
+            return r.isValid() && r.value() ? 0 : 1;
+        }
+        const QDBusReply<QString> r = iface.call(QStringLiteral("listSnapshotsJson"));
+        out << (r.isValid() ? r.value() : QStringLiteral("[]")) << "\n";
+        return 0;
+    }
+
+    if (cmd == QStringLiteral("doctor")) {
+        return cmdDoctor(out);
+    }
+
+    printHelp(err);
+    return 1;
+}

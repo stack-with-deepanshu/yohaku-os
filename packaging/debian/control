@@ -1,0 +1,117 @@
+Source: yohaku-desktop
+Section: x11
+Priority: optional
+Maintainer: YohakuOS Team <dev@yohaku.os>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.22),
+               ninja-build,
+               pkg-config,
+               qt6-base-dev,
+               qt6-declarative-dev,
+               qt6-wayland-dev
+Standards-Version: 4.6.2
+Homepage: https://yohaku.os
+
+Package: yohaku-daemon
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         dbus,
+         appmenu-gtk3-module | appmenu-gtk-module
+Conflicts: vayu-daemon
+Replaces: vayu-daemon
+Provides: vayu-daemon
+Recommends: wlr-randr,
+            wlsunset,
+            timeshift,
+            matugen
+Description: YohakuOS system, theme sync, and Global Menu daemon
+ Provides yohakud (com.canonical.AppMenu.Registrar, org.yohaku.Daemon),
+ the yohaku CLI, and the custom Qt6 QProxyStyle plugin (libyohakuqt6.so).
+
+Package: yohaku-hub
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         yohaku-daemon (= ${binary:Version}),
+         qml6-module-qtquick-controls,
+         qml6-module-qtquick-layouts
+Conflicts: vayu-hub
+Replaces: vayu-hub
+Provides: vayu-hub
+Recommends: network-manager,
+            bluez,
+            wireplumber
+Description: YohakuOS Unified Control Hub
+ Single native Qt6/QML settings application unifying OS configuration
+ (Wi-Fi, Bluetooth, PipeWire, Displays, Power, Time Vault) with Yohaku
+ Shell and MangoWC compositor customization.
+
+Package: yohaku-shell
+Architecture: all
+Depends: ${misc:Depends},
+         yohaku-daemon
+Conflicts: vayu-shell
+Replaces: vayu-shell
+Provides: vayu-shell
+Recommends: quickshell
+Description: YohakuOS Quickshell v0.3.2 desktop shell
+ Provides the Morphing Top Bar with Cutefish-style Global Menu and
+ Dynamic Island, 3-zone Futuristic Dock, App Drawer, OSD, Notifications,
+ Polkit agent, and WlSessionLock screen.
+
+Package: yohaku-themes
+Architecture: all
+Depends: ${misc:Depends},
+         fonts-ubuntu
+Conflicts: vayu-themes
+Replaces: vayu-themes
+Provides: vayu-themes
+Recommends: papirus-icon-theme,
+            fonts-noto-core
+Description: YohakuOS Daylight Mineral & Deep Moss themes, icons, fonts, and SDDM
+ Provides GTK3/GTK4 themes, Yohaku-Mineral and Yohaku-Moss SVG icon themes,
+ Yohaku-Cursor, Fontconfig mappings, sculptural wallpapers, and SDDM greeter.
+
+Package: yohaku-session
+Architecture: all
+Depends: ${misc:Depends},
+         yohaku-daemon,
+         yohaku-shell,
+         yohaku-themes,
+         xdg-desktop-portal,
+         xdg-desktop-portal-gtk,
+         xdg-desktop-portal-wlr
+Conflicts: vayu-session
+Replaces: vayu-session
+Provides: vayu-session
+Recommends: yohaku-hub,
+            foot,
+            fish,
+            grim,
+            slurp,
+            wl-clipboard,
+            brightnessctl,
+            sddm
+Description: YohakuOS Wayland session and systemd integration
+ Installs the Wayland display manager session entry, yohaku-session launcher,
+ portal configuration, MIME defaults, and user systemd units.
+
+Package: yohaku-desktop
+Architecture: all
+Depends: ${misc:Depends},
+         yohaku-daemon,
+         yohaku-hub,
+         yohaku-shell,
+         yohaku-themes,
+         yohaku-session,
+         pipewire,
+         wireplumber,
+         network-manager,
+         bluez
+Conflicts: vayu-desktop
+Replaces: vayu-desktop
+Provides: vayu-desktop
+Description: Complete YohakuOS Desktop Environment metapackage
+ Full YohakuOS desktop experience combining MangoWC hybrid tiling/floating,
+ Quickshell shell, Global Menu, Unified Control Hub, and Mineral/Moss themes.

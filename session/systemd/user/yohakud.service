@@ -1,0 +1,14 @@
+[Unit]
+Description=YohakuOS System, Theme & Global Menu Daemon
+PartOf=graphical-session.target
+After=graphical-session.target dbus.service
+Before=yohaku-shell.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/yohakud
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

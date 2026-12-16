@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EDF6F1"/>
+      <stop offset="50%" stop-color="#D7ECE2"/>
+      <stop offset="100%" stop-color="#BBDCCF"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="76%" cy="28%" r="44%">
+      <stop offset="0%" stop-color="#9BE8B4" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#1E8A4C" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#EDF6F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="m1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9AC9B2" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#6AA88D" stop-opacity="0.90"/>
+    </linearGradient>
+    <linearGradient id="m2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#458F6B" stop-opacity="0.80"/>
+      <stop offset="100%" stop-color="#226846" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#sun)"/>
+  <path d="M-40 660 L360 440 L740 590 L1180 370 L1610 540 L1980 410 L1980 1120 L-40 1120 Z" fill="url(#m1)"/>
+  <path d="M-40 820 C380 680, 740 870, 1180 650 C1520 490, 1770 670, 1980 590 L1980 1120 L-40 1120 Z" fill="url(#m2)"/>
+</svg>

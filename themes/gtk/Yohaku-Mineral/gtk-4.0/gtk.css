@@ -1,0 +1,98 @@
+/* Generated from tokens/yohaku-tokens.json (Daylight Mineral) */
+@define-color accent_bg_color #00652C;
+@define-color accent_fg_color #FFFFFF;
+@define-color accent_color #00652C;
+@define-color window_bg_color #F7FAF8;
+@define-color window_fg_color #181C1B;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #181C1B;
+@define-color headerbar_bg_color #F1F4F2;
+@define-color headerbar_fg_color #181C1B;
+@define-color card_bg_color #F1F4F2;
+@define-color card_fg_color #181C1B;
+@define-color popover_bg_color #FFFFFF;
+@define-color popover_fg_color #181C1B;
+@define-color destructive_bg_color #BA1A1A;
+@define-color destructive_fg_color #FFFFFF;
+
+* {
+  font-family: "Sora", "Ubuntu Sans", sans-serif;
+}
+
+window, .background {
+  background-color: #F7FAF8;
+  color: #181C1B;
+}
+
+headerbar {
+  background-color: #F1F4F2;
+  color: #181C1B;
+  border-bottom: 1px solid #BECABC;
+  box-shadow: none;
+}
+
+button {
+  border-radius: 9999px;
+  background-color: #EBEFED;
+  color: #181C1B;
+  border: 1px solid #BECABC;
+}
+
+button:hover {
+  background-color: #E0E3E1;
+}
+
+button.suggested-action {
+  background-color: #00652C;
+  color: #FFFFFF;
+  border-color: #00652C;
+}
+
+scale trough {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #E0E3E1;
+}
+
+scale highlight {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #00652C;
+}
+
+scale slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: -5px 0;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  border: 2px solid #00652C;
+}
+
+switch {
+  min-width: 44px;
+  min-height: 24px;
+  border-radius: 9999px;
+  background-color: #E0E3E1;
+  border: 1px solid #BECABC;
+}
+
+switch:checked {
+  background-color: #00652C;
+  border-color: #00652C;
+}
+
+switch slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 2px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+}
+
+scrollbar slider {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 9999px;
+  background-color: #6F7A6E;
+}

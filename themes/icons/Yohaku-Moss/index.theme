@@ -1,0 +1,26 @@
+[Icon Theme]
+Name=Yohaku-Moss
+Comment=YohakuOS Deep Moss Scalable Icon Theme
+Inherits=Papirus-Dark,Adwaita,hicolor
+Directories=scalable/apps,scalable/places,scalable/status
+
+[scalable/apps]
+Size=48
+Context=Applications
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/places]
+Size=48
+Context=Places
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/status]
+Size=24
+Context=Status
+Type=Scalable
+MinSize=16
+MaxSize=64

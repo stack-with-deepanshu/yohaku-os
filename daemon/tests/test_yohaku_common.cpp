@@ -1,0 +1,90 @@
+#include "common/dbusmenu_parser.hpp"
+#include "common/settings_store.hpp"
+#include "common/token_sync.hpp"
+
+#include <QFile>
+#include <QJsonDocument>
+#include <QTemporaryDir>
+#include <QtTest/QtTest>
+
+class TestYohakuCommon : public QObject {
+    Q_OBJECT
+
+private slots:
+    void testSettingsStoreMergeAndPalette() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        yohaku::SettingsStore store(dir.path() + QStringLiteral("/cfg"), dir.path() + QStringLiteral("/data"));
+        const QJsonObject defaults = store.loadSettings();
+        QCOMPARE(defaults.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("themeMode")).toString(),
+                 QStringLiteral("mineral"));
+
+        QVERIFY(store.setValue(QStringLiteral("appearance.themeMode"), QStringLiteral("moss")));
+        const QJsonObject updated = store.loadSettings();
+        const yohaku::YohakuPalette pal = store.resolveActivePalette(updated);
+        QVERIFY(pal.isDark);
+        QCOMPARE(pal.primary, QStringLiteral("#79DB8D"));
+        QCOMPARE(pal.surface, QStringLiteral("#101413"));
+    }
+
+    void testTokenSyncGeneratesAllTargets() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        const QString cfg = dir.path() + QStringLiteral("/.config/yohaku");
+        const QString home = dir.path();
+        yohaku::SettingsStore store(cfg, dir.path() + QStringLiteral("/data"));
+        QVERIFY(store.saveSettings(store.loadSettings()));
+
+        const yohaku::TokenSync sync(store, home);
+        QVERIFY(sync.applyAll(false));
+
+        QVERIFY(QFile::exists(cfg + QStringLiteral("/shell-tokens.json")));
+        QVERIFY(QFile::exists(cfg + QStringLiteral("/qt-palette.json")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/mango/yohaku-theme.conf")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/gtk-3.0/gtk.css")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/gtk-4.0/gtk.css")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/qt6ct/qt6ct.conf")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/foot/yohaku.ini")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/fish/conf.d/yohaku.fish")));
+
+        QFile gtkCss(home + QStringLiteral("/.config/gtk-4.0/gtk.css"));
+        QVERIFY(gtkCss.open(QIODevice::ReadOnly));
+        const QString cssText = QString::fromUtf8(gtkCss.readAll());
+        QVERIFY(cssText.contains(QStringLiteral("scale slider")));
+        QVERIFY(cssText.contains(QStringLiteral("#00652C")));
+    }
+
+    void testDBusMenuMnemonicAndHexConversion() {
+        QCOMPARE(yohaku::DBusMenuParser::stripMnemonic(QStringLiteral("_File")), QStringLiteral("File"));
+        QCOMPARE(yohaku::DBusMenuParser::stripMnemonic(QStringLiteral("&Edit")), QStringLiteral("Edit"));
+        QCOMPARE(yohaku::DBusMenuParser::stripMnemonic(QStringLiteral("Save && Exit")), QStringLiteral("Save & Exit"));
+        QCOMPARE(yohaku::TokenSync::toHexRgbaMango(QStringLiteral("#00652C")), QStringLiteral("0x00652Cff"));
+        QCOMPARE(yohaku::TokenSync::toHexRgbaMango(QStringLiteral("#00652C"), QStringLiteral("44")), QStringLiteral("0x00652C44"));
+    }
+
+    void testApplyThemeModeSwapsDefaultWallpaper() {
+        QJsonObject settings = yohaku::SettingsStore::defaultSettingsFallback();
+        QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("moss")), QStringLiteral("moss"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
+                 QStringLiteral("/usr/share/backgrounds/yohaku/moss-sculptural.svg"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("iconTheme")).toString(),
+                 QStringLiteral("Yohaku-Moss"));
+
+        QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("mineral")), QStringLiteral("mineral"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
+                 QStringLiteral("/usr/share/backgrounds/yohaku/mineral-sculptural.svg"));
+
+        // Preserve user-chosen custom wallpaper across mode toggles
+        QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
+        app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/home/user/custom.png"));
+        settings.insert(QStringLiteral("appearance"), app);
+        yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("moss"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
+                 QStringLiteral("/home/user/custom.png"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestYohakuCommon)
+#include "test_yohaku_common.moc"

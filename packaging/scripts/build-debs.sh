@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+DIST_DIR="${REPO_ROOT}/dist"
+STAGE_DIR="$(mktemp -d)"
+trap 'rm -rf "${STAGE_DIR}"' EXIT
+
+mkdir -p "${DIST_DIR}"
+rm -f "${DIST_DIR}"/*.deb
+
+echo "[yohaku-pkg] Staging clean source tree in ${STAGE_DIR}/yohaku-desktop-1.0.0..."
+mkdir -p "${STAGE_DIR}/yohaku-desktop-1.0.0"
+cp -a "${REPO_ROOT}/tokens" \
+      "${REPO_ROOT}/compositor" \
+      "${REPO_ROOT}/daemon" \
+      "${REPO_ROOT}/shell" \
+      "${REPO_ROOT}/settings-hub" \
+      "${REPO_ROOT}/themes" \
+      "${REPO_ROOT}/session" \
+      "${STAGE_DIR}/yohaku-desktop-1.0.0/"
+
+cp -a "${REPO_ROOT}/packaging/debian" "${STAGE_DIR}/yohaku-desktop-1.0.0/debian"
+chmod +x "${STAGE_DIR}/yohaku-desktop-1.0.0/debian/rules"
+chmod +x "${STAGE_DIR}/yohaku-desktop-1.0.0/debian/yohaku-themes.postinst"
+
+pushd "${STAGE_DIR}/yohaku-desktop-1.0.0" >/dev/null
+dpkg-buildpackage -us -uc -b
+popd >/dev/null
+
+cp -v "${STAGE_DIR}"/*.deb "${DIST_DIR}/"
+echo "[yohaku-pkg] Built packages in ${DIST_DIR}:"
+ls -lh "${DIST_DIR}"/*.deb

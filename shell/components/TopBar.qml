@@ -1,0 +1,689 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+import Quickshell.Networking
+import "../services"
+import "widgets"
+
+// Unified Top Bar (Cutefish Global Menu + YohakuOS System Menu + Dynamic Island + Status/Control Trigger)
+// Matches Theme.surfaceLow seamlessly with LeftRail (46px) and Right/Bottom Caelestia frame (8px).
+PanelWindow {
+    id: topBar
+
+    required property var modelData
+    screen: modelData
+
+    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.namespace: "yohaku-topbar"
+    exclusionMode: ExclusionMode.Ignore
+
+    anchors {
+        top: true
+        left: true
+        right: true
+    }
+
+    implicitHeight: 36
+    color: Theme.surfaceLow
+
+    property bool yohakuMenuOpen: false
+    property var openMenuAnchorItem: null
+    property var openMenuData: null
+    property bool windowActionsOpen: false
+    property var windowActionsAnchorItem: null
+    property string dateText: Qt.formatDateTime(new Date(), "ddd MMM d")
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        onTriggered: topBar.dateText = Qt.formatDateTime(new Date(), "ddd MMM d")
+    }
+
+    readonly property var activePlayer: {
+        const players = Mpris.players.values;
+        for (let i = 0; i < players.length; ++i) {
+            if (players[i].playbackState === MprisPlaybackState.Playing) {
+                return players[i];
+            }
+        }
+        return players.length > 0 ? players[0] : null;
+    }
+
+    // Inner viewport hairline (inset inside LeftRail + 18px radius and RightBezel + 18px radius)
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 46 + 18
+        anchors.rightMargin: 8 + 18
+        height: 1
+        color: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 10
+        anchors.rightMargin: 12
+        spacing: 10
+
+        // ============================================================
+        // LEFT: YohakuOS System Menu Pill + Cutefish Global Menu
+        // ============================================================
+        Row {
+            id: leftRow
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 8
+
+            // YohakuOS System Menu Trigger (macOS Apple-Menu equivalent)
+            Rectangle {
+                id: brandBtn
+                width: brandRow.implicitWidth + 16
+                height: 26
+                radius: Theme.radiusPill
+                color: topBar.yohakuMenuOpen
+                       ? Theme.colorWithAlpha(Theme.primary, 0.18)
+                       : (brandMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer)
+                anchors.verticalCenter: parent.verticalCenter
+
+                Row {
+                    id: brandRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    YohakuGlyph { icon: "air"; size: 15; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        text: "YohakuOS"
+                        font.family: Theme.fontDisplay
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: Theme.fgOnSurface
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id: brandMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        topBar.openMenuData = null;
+                        topBar.windowActionsOpen = false;
+                        topBar.yohakuMenuOpen = !topBar.yohakuMenuOpen;
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: Theme.showGlobalMenu && (GlobalMenuService.hasMenu || GlobalMenuService.appName !== "YohakuOS")
+                width: 1
+                height: 14
+                color: Theme.outlineVariant
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            // Cutefish-style Active App Name & Global Menu
+            Row {
+                visible: Theme.showGlobalMenu
+                spacing: 4
+                anchors.verticalCenter: parent.verticalCenter
+
+                Text {
+                    visible: GlobalMenuService.appName !== "YohakuOS"
+                    text: GlobalMenuService.appName
+                    font.family: Theme.fontUi
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    color: Theme.fgOnSurface
+                    anchors.verticalCenter: parent.verticalCenter
+                    leftPadding: 4
+                    rightPadding: 4
+                }
+
+                Repeater {
+                    model: GlobalMenuService.hasMenu ? GlobalMenuService.items : []
+                    delegate: Rectangle {
+                        id: gmBtn
+                        required property var modelData
+                        visible: modelData.visible !== false && !modelData.isSeparator
+                        height: 24
+                        width: gmLbl.implicitWidth + 14
+                        radius: Theme.radiusSm
+                        color: (topBar.openMenuData && topBar.openMenuData.id === modelData.id) || gmMa.containsMouse
+                               ? Theme.surfaceHigh : "transparent"
+
+                        Text {
+                            id: gmLbl
+                            anchors.centerIn: parent
+                            text: modelData.cleanLabel || ""
+                            font.family: Theme.fontUi
+                            font.pixelSize: 12
+                            color: modelData.enabled === false ? Theme.outline : Theme.fgOnSurface
+                        }
+
+                        MouseArea {
+                            id: gmMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                topBar.yohakuMenuOpen = false;
+                                topBar.windowActionsOpen = false;
+                                if (modelData.hasChildren) {
+                                    GlobalMenuService.aboutToShow(modelData.id);
+                                    if (topBar.openMenuData && topBar.openMenuData.id === modelData.id) {
+                                        topBar.openMenuData = null;
+                                        topBar.openMenuAnchorItem = null;
+                                    } else {
+                                        topBar.openMenuAnchorItem = gmBtn;
+                                        topBar.openMenuData = modelData;
+                                    }
+                                } else {
+                                    topBar.openMenuData = null;
+                                    GlobalMenuService.activateItem(modelData.id);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Window Actions Menu when active client has no DBusMenu
+                YohakuChip {
+                    id: winMenuChip
+                    visible: !GlobalMenuService.hasMenu && GlobalMenuService.appName !== "YohakuOS"
+                    iconName: "more_horiz"
+                    text: "Window"
+                    active: topBar.windowActionsOpen
+                    backgroundColor: topBar.windowActionsOpen ? Theme.primary : Theme.surfaceContainer
+                    onClicked: {
+                        topBar.yohakuMenuOpen = false;
+                        topBar.openMenuData = null;
+                        topBar.windowActionsAnchorItem = winMenuChip;
+                        topBar.windowActionsOpen = !topBar.windowActionsOpen;
+                    }
+                }
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        // ============================================================
+        // CENTER: Sleek Caelestia Dynamic Island Pill
+        // ============================================================
+        Rectangle {
+            id: dynamicIsland
+            visible: Theme.showDynamicIsland
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: islandRow.implicitWidth + 24
+            implicitHeight: 26
+            radius: Theme.radiusPill
+            color: Theme.surfaceContainer
+            border.width: 1
+            border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+            scale: islandMa.containsMouse ? 1.02 : 1.0
+            Behavior on scale { NumberAnimation { duration: Theme.animDock; easing.type: Easing.OutCubic } }
+
+            Row {
+                id: islandRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                YohakuGlyph {
+                    icon: topBar.activePlayer ? "graphic_eq" : "eco"
+                    size: 14
+                    color: Theme.primary
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    text: {
+                        if (topBar.activePlayer) {
+                            const artist = topBar.activePlayer.trackArtist;
+                            const title = topBar.activePlayer.trackTitle || "Playing Media";
+                            return artist ? `${artist} — ${title}` : title;
+                        }
+                        return MangoIpc.focusedClient.title
+                            ? MangoIpc.focusedClient.title
+                            : "YohakuOS · Calm Focus";
+                    }
+                    font.family: Theme.fontUi
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    color: Theme.fgOnSurface
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    width: Math.min(implicitWidth, 240)
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Rectangle {
+                    visible: topBar.activePlayer !== null
+                    width: 18; height: 18; radius: 9
+                    color: Theme.colorWithAlpha(Theme.primary, 0.14)
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    YohakuGlyph {
+                        anchors.centerIn: parent
+                        icon: (topBar.activePlayer && topBar.activePlayer.playbackState === MprisPlaybackState.Playing)
+                              ? "pause" : "play_arrow"
+                        size: 12
+                        color: Theme.primary
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (topBar.activePlayer) {
+                                topBar.activePlayer.togglePlaying();
+                            }
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                id: islandMa
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton
+                z: -1
+                onClicked: ShellState.toggleNotifications()
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        // ============================================================
+        // RIGHT: Window Mode Chip + Unified Control Center / Date Pill
+        // (No duplicate Clock time, Settings button, or Theme pill)
+        // ============================================================
+        Row {
+            Layout.alignment: Qt.AlignVCenter
+            spacing: 8
+
+            YohakuChip {
+                anchors.verticalCenter: parent.verticalCenter
+                iconName: MangoIpc.isFloatingMode ? "filter_none" : "grid_view"
+                text: MangoIpc.isFloatingMode ? "Free Float" : "Hybrid Tile"
+                active: MangoIpc.isFloatingMode
+                onClicked: MangoIpc.toggleWorkspaceMode()
+            }
+
+            Rectangle {
+                height: 26
+                width: statusRow.implicitWidth + 16
+                radius: Theme.radiusPill
+                color: ShellState.controlCenterOpen || statusMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer
+                anchors.verticalCenter: parent.verticalCenter
+
+                Row {
+                    id: statusRow
+                    anchors.centerIn: parent
+                    spacing: 7
+
+                    YohakuGlyph {
+                        icon: Networking.wifiEnabled ? "wifi" : "wifi_off"
+                        size: 14
+                        color: Networking.wifiEnabled ? Theme.primary : Theme.fgOnSurfaceVariant
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    YohakuGlyph {
+                        icon: (Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio && Pipewire.defaultAudioSink.audio.muted)
+                              ? "volume_off" : "volume_up"
+                        size: 14
+                        color: Theme.fgOnSurfaceVariant
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    YohakuGlyph {
+                        visible: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
+                        icon: UPower.onBattery ? "battery_5_bar" : "battery_charging_full"
+                        size: 14
+                        color: UPower.onBattery ? Theme.secondary : Theme.primary
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Rectangle { width: 1; height: 12; color: Theme.outlineVariant; anchors.verticalCenter: parent.verticalCenter }
+
+                    Text {
+                        text: topBar.dateText
+                        font.family: Theme.fontUi
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: Theme.fgOnSurface
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    YohakuGlyph {
+                        icon: "tune"
+                        size: 14
+                        color: Theme.primary
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id: statusMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleControlCenter()
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // YOHAKUOS SYSTEM MENU POPUP (macOS Apple Menu style)
+    // ============================================================
+    PopupWindow {
+        id: yohakuMenuPopup
+        visible: topBar.yohakuMenuOpen
+        anchor.item: brandBtn
+        anchor.edges: Edges.Bottom | Edges.Left
+        anchor.gravity: Edges.Bottom | Edges.Right
+        grabFocus: true
+        onVisibleChanged: if (!visible) topBar.yohakuMenuOpen = false
+
+        implicitWidth: 232
+        implicitHeight: yohakuMenuCol.implicitHeight + 16
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusMd
+            color: Theme.colorWithAlpha(Theme.surfaceLowest, 0.92)
+            border.width: 1
+            border.color: Theme.outlineVariant
+
+            Column {
+                id: yohakuMenuCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 2
+
+                Repeater {
+                    model: [
+                        { id: "about", label: "About This YohakuOS", icon: "info", sep: false },
+                        { id: "settings", label: "System Settings...", icon: "settings", sep: false },
+                        { id: "sep1", label: "", icon: "", sep: true },
+                        { id: "drawer", label: "App Launcher", icon: "apps", sep: false },
+                        { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", sep: false },
+                        { id: "theme", label: Theme.isDark ? "Daylight Mineral Mode" : "Deep Moss Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", sep: false },
+                        { id: "sep2", label: "", icon: "", sep: true },
+                        { id: "lock", label: "Lock Screen", icon: "lock", sep: false },
+                        { id: "sleep", label: "Sleep", icon: "bedtime", sep: false },
+                        { id: "restart", label: "Restart...", icon: "restart_alt", sep: false },
+                        { id: "poweroff", label: "Shut Down...", icon: "power_settings_new", sep: false }
+                    ]
+                    delegate: Item {
+                        required property var modelData
+                        width: yohakuMenuCol.width
+                        height: modelData.sep ? 9 : 30
+
+                        Rectangle {
+                            visible: modelData.sep
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.margins: 6
+                            height: 1
+                            color: Theme.outlineVariant
+                        }
+
+                        Rectangle {
+                            visible: !modelData.sep
+                            anchors.fill: parent
+                            radius: Theme.radiusSm
+                            color: vMenuMa.containsMouse
+                                   ? (modelData.id === "poweroff" ? Theme.errorContainer : Theme.surfaceHigh)
+                                   : "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+                                YohakuGlyph {
+                                    icon: modelData.icon
+                                    size: 15
+                                    color: modelData.id === "poweroff" ? Theme.error : Theme.primary
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.label
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: 12
+                                    color: modelData.id === "poweroff" ? Theme.error : Theme.fgOnSurface
+                                }
+                            }
+
+                            MouseArea {
+                                id: vMenuMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    topBar.yohakuMenuOpen = false;
+                                    if (modelData.id === "about" || modelData.id === "settings") {
+                                        Theme.openSettingsHub();
+                                    } else if (modelData.id === "drawer") {
+                                        ShellState.toggleDrawer();
+                                    } else if (modelData.id === "mode") {
+                                        MangoIpc.toggleWorkspaceMode();
+                                    } else if (modelData.id === "theme") {
+                                        Theme.toggleTheme();
+                                    } else if (modelData.id === "lock") {
+                                        ShellState.locked = true;
+                                    } else if (modelData.id === "sleep") {
+                                        Quickshell.execDetached(["systemctl", "suspend"]);
+                                    } else if (modelData.id === "restart") {
+                                        Quickshell.execDetached(["systemctl", "reboot"]);
+                                    } else if (modelData.id === "poweroff") {
+                                        Quickshell.execDetached(["systemctl", "poweroff"]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // GLOBAL MENU CASCADE POPUP (DBusMenu)
+    // ============================================================
+    PopupWindow {
+        id: globalMenuPopup
+        visible: topBar.openMenuData !== null && topBar.openMenuAnchorItem !== null
+        anchor.item: topBar.openMenuAnchorItem
+        anchor.edges: Edges.Bottom | Edges.Left
+        anchor.gravity: Edges.Bottom | Edges.Right
+        grabFocus: true
+        onVisibleChanged: {
+            if (!visible) {
+                topBar.openMenuData = null;
+                topBar.openMenuAnchorItem = null;
+            }
+        }
+
+        implicitWidth: 250
+        implicitHeight: Math.min(440, menuCol.implicitHeight + 16)
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusMd
+            color: Theme.colorWithAlpha(Theme.surfaceLowest, 0.92)
+            border.width: 1
+            border.color: Theme.outlineVariant
+
+            Column {
+                id: menuCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 2
+
+                Repeater {
+                    model: topBar.openMenuData ? (topBar.openMenuData.children || []) : []
+                    delegate: Item {
+                        required property var modelData
+                        width: menuCol.width
+                        height: modelData.isSeparator ? 9 : 32
+
+                        Rectangle {
+                            visible: modelData.isSeparator
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.margins: 6
+                            height: 1
+                            color: Theme.outlineVariant
+                        }
+
+                        Rectangle {
+                            visible: !modelData.isSeparator
+                            anchors.fill: parent
+                            radius: Theme.radiusSm
+                            color: itemMa.containsMouse && modelData.enabled !== false ? Theme.surfaceHigh : "transparent"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.cleanLabel || ""
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: 12
+                                    color: modelData.enabled === false ? Theme.outline : Theme.fgOnSurface
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    visible: (modelData.shortcut || "") !== ""
+                                    text: modelData.shortcut || ""
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 10
+                                    color: Theme.fgOnSurfaceVariant
+                                }
+                            }
+
+                            MouseArea {
+                                id: itemMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: modelData.enabled !== false
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    GlobalMenuService.activateItem(modelData.id);
+                                    topBar.openMenuData = null;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // WINDOW ACTIONS FALLBACK POPUP (Minimize/Maximize/Float/Snap/Close)
+    // ============================================================
+    PopupWindow {
+        id: windowActionsPopup
+        visible: topBar.windowActionsOpen && topBar.windowActionsAnchorItem !== null
+        anchor.item: topBar.windowActionsAnchorItem
+        anchor.edges: Edges.Bottom | Edges.Left
+        anchor.gravity: Edges.Bottom | Edges.Right
+        grabFocus: true
+        onVisibleChanged: if (!visible) topBar.windowActionsOpen = false
+
+        implicitWidth: 220
+        implicitHeight: winActCol.implicitHeight + 16
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radiusMd
+            color: Theme.colorWithAlpha(Theme.surfaceLowest, 0.92)
+            border.width: 1
+            border.color: Theme.outlineVariant
+
+            Column {
+                id: winActCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                spacing: 2
+
+                Repeater {
+                    model: [
+                        { id: "min", label: "Minimize", icon: "minimize", danger: false },
+                        { id: "max", label: "Maximize / Restore", icon: "crop_square", danger: false },
+                        { id: "float", label: "Toggle Float / Tile", icon: "filter_none", danger: false },
+                        { id: "left", label: "Snap Left Half", icon: "align_horizontal_left", danger: false },
+                        { id: "right", label: "Snap Right Half", icon: "align_horizontal_right", danger: false },
+                        { id: "close", label: "Close Window", icon: "close", danger: true }
+                    ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: winActCol.width
+                        height: 32
+                        radius: Theme.radiusSm
+                        color: wActMa.containsMouse ? (modelData.danger ? Theme.errorContainer : Theme.surfaceHigh) : "transparent"
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 8
+                            YohakuGlyph {
+                                icon: modelData.icon
+                                size: 16
+                                color: modelData.danger ? Theme.error : Theme.fgOnSurfaceVariant
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.label
+                                font.family: Theme.fontUi
+                                font.pixelSize: 12
+                                color: modelData.danger ? Theme.error : Theme.fgOnSurface
+                            }
+                        }
+
+                        MouseArea {
+                            id: wActMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                topBar.windowActionsOpen = false;
+                                if (modelData.id === "min") MangoIpc.minimizeFocused();
+                                else if (modelData.id === "max") MangoIpc.maximizeFocused();
+                                else if (modelData.id === "float") MangoIpc.toggleFocusedFloating();
+                                else if (modelData.id === "left") MangoIpc.snapFocused("left");
+                                else if (modelData.id === "right") MangoIpc.snapFocused("right");
+                                else if (modelData.id === "close") MangoIpc.closeFocused();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

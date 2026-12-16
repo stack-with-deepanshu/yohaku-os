@@ -1,0 +1,10 @@
+// Allow members of sudo/adm/wheel groups to manage YohakuOS Control Hub system actions cleanly
+polkit.addRule(function(action, subject) {
+    if ((action.id == "org.freedesktop.NetworkManager.settings.modify.system" ||
+         action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.reboot" ||
+         action.id == "org.freedesktop.login1.suspend") &&
+        subject.isInGroup("sudo")) {
+        return polkit.Result.YES;
+    }
+});

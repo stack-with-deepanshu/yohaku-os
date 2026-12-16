@@ -1,0 +1,18 @@
+<RCC>
+  <qresource prefix="/qml">
+    <file>Main.qml</file>
+    <file>components/HubCard.qml</file>
+    <file>components/HubChip.qml</file>
+    <file>components/HubSlider.qml</file>
+    <file>components/HubSwitch.qml</file>
+    <file>pages/ControlCenterPage.qml</file>
+    <file>pages/OverviewPage.qml</file>
+    <file>pages/AppearancePage.qml</file>
+    <file>pages/AnimationsPage.qml</file>
+    <file>pages/WindowingPage.qml</file>
+    <file>pages/ShellDockPage.qml</file>
+    <file>pages/NetworkBluetoothPage.qml</file>
+    <file>pages/SoundDisplayPage.qml</file>
+    <file>pages/PowerVaultPage.qml</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,12 @@
+[SddmGreeterTheme]
+Name=YohakuOS SDDM
+Description=YohakuOS Daylight Mineral / Deep Moss Login Screen
+Author=YohakuOS Team
+License=MIT
+Type=sddm-theme
+Version=1.0
+Screenshot=preview.png
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+QtVersion=6

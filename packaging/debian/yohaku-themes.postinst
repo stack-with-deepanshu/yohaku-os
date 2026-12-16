@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+  if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q /usr/share/icons/Yohaku-Mineral || true
+    gtk-update-icon-cache -q /usr/share/icons/Yohaku-Moss || true
+  fi
+fi
+#DEBHELPER#
+exit 0

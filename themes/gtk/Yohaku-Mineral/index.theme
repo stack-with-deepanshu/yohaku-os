@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Yohaku-Mineral
+Comment=YohakuOS Daylight Mineral GTK3/GTK4 Theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Yohaku-Mineral
+IconTheme=Yohaku-Mineral
+CursorTheme=Yohaku-Cursor
+ButtonLayout=close,minimize,maximize:

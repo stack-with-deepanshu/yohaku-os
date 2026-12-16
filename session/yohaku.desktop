@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=YohakuOS
+Comment=YohakuOS Desktop Environment (Mango + Quickshell Wayland)
+Exec=/usr/bin/yohaku-session
+TryExec=/usr/bin/yohaku-session
+Type=Application
+DesktopNames=Yohaku;wlroots;mango
+Keywords=Wayland;Desktop;YohakuOS;

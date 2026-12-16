@@ -1,0 +1,126 @@
+#pragma once
+
+#include "common/settings_store.hpp"
+#include "common/token_sync.hpp"
+
+#include <QFileSystemWatcher>
+#include <QObject>
+#include <QVariantList>
+#include <QVariantMap>
+
+namespace yohaku {
+
+/**
+ * Unified backend exposed to YohakuOS System Settings QML: bridges OS settings,
+ * Control Center toggles, Wallpaper gallery/picker, Animations/SceneFX, MangoWC,
+ * NetworkManager, BlueZ, PipeWire, Displays, Brightness, and Time Vault snapshots.
+ */
+class HubBackend : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap settings READ settings NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap palette READ palette NOTIFY stateChanged)
+    Q_PROPERTY(bool isDark READ isDark NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap systemInfo READ systemInfo NOTIFY systemInfoChanged)
+    Q_PROPERTY(QVariantList wallpapers READ wallpapers NOTIFY wallpapersChanged)
+    Q_PROPERTY(QVariantList wifiNetworks READ wifiNetworks NOTIFY wifiChanged)
+    Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY wifiChanged)
+    Q_PROPERTY(QVariantList bluetoothDevices READ bluetoothDevices NOTIFY bluetoothChanged)
+    Q_PROPERTY(bool bluetoothEnabled READ bluetoothEnabled NOTIFY bluetoothChanged)
+    Q_PROPERTY(QVariantList displays READ displays NOTIFY displaysChanged)
+    Q_PROPERTY(QVariantList snapshots READ snapshots NOTIFY snapshotsChanged)
+    Q_PROPERTY(int volumePercent READ volumePercent NOTIFY audioChanged)
+    Q_PROPERTY(bool audioMuted READ audioMuted NOTIFY audioChanged)
+    Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY brightnessChanged)
+
+public:
+    explicit HubBackend(QObject* parent = nullptr);
+
+    QVariantMap settings() const { return m_settings; }
+    QVariantMap palette() const { return m_palette; }
+    bool isDark() const { return m_isDark; }
+    QVariantMap systemInfo() const { return m_systemInfo; }
+    QVariantList wallpapers() const { return m_wallpapers; }
+    QVariantList wifiNetworks() const { return m_wifiNetworks; }
+    bool wifiEnabled() const { return m_wifiEnabled; }
+    QVariantList bluetoothDevices() const { return m_bluetoothDevices; }
+    bool bluetoothEnabled() const { return m_bluetoothEnabled; }
+    QVariantList displays() const { return m_displays; }
+    QVariantList snapshots() const { return m_snapshots; }
+    int volumePercent() const { return m_volumePercent; }
+    bool audioMuted() const { return m_audioMuted; }
+    int brightnessPercent() const { return m_brightnessPercent; }
+
+    Q_INVOKABLE void reloadState();
+    Q_INVOKABLE bool setSetting(const QString& dottedKey, const QVariant& value);
+    Q_INVOKABLE bool setThemeMode(const QString& mode);
+    Q_INVOKABLE bool toggleTheme();
+    Q_INVOKABLE void refreshWallpapers();
+    Q_INVOKABLE bool applyWallpaper(const QString& path);
+    Q_INVOKABLE bool pickAndApplyWallpaper();
+
+    // Compositor & Windowing (Mango + Mutter hybrid)
+    Q_INVOKABLE void setWorkspaceMode(const QString& mode);
+    Q_INVOKABLE void setTilingLayout(const QString& layoutName);
+    Q_INVOKABLE void toggleOverview();
+
+    // Network & Bluetooth
+    Q_INVOKABLE void refreshWifi();
+    Q_INVOKABLE void setWifiEnabled(bool enabled);
+    Q_INVOKABLE bool connectWifi(const QString& ssid, const QString& password);
+    Q_INVOKABLE void refreshBluetooth();
+    Q_INVOKABLE void setBluetoothPower(bool on);
+
+    // Sound, Display, Brightness & Night Light
+    Q_INVOKABLE void refreshAudio();
+    Q_INVOKABLE void setVolumePercent(int pct);
+    Q_INVOKABLE void toggleAudioMute();
+    Q_INVOKABLE void refreshBrightness();
+    Q_INVOKABLE void setBrightnessPercent(int pct);
+    Q_INVOKABLE void refreshDisplays();
+    Q_INVOKABLE bool applyDisplay(const QString& output, double scale, const QString& transform);
+    Q_INVOKABLE void setNightLight(bool enabled, int kelvin);
+
+    // Power & Time Vault
+    Q_INVOKABLE void setPowerProfile(const QString& profile);
+    Q_INVOKABLE void refreshSnapshots();
+    Q_INVOKABLE void createSnapshot(const QString& description);
+    Q_INVOKABLE void launchTerminal();
+
+signals:
+    void stateChanged();
+    void systemInfoChanged();
+    void wallpapersChanged();
+    void wifiChanged();
+    void bluetoothChanged();
+    void displaysChanged();
+    void snapshotsChanged();
+    void audioChanged();
+    void brightnessChanged();
+    void statusBanner(const QString& message);
+
+private:
+    void loadSystemInfo();
+    void syncDaemonOrLocal();
+    QString runCmd(const QString& bin, const QStringList& args, int timeoutMs = 4000) const;
+
+    SettingsStore m_store;
+    TokenSync m_sync;
+    QFileSystemWatcher m_watcher;
+
+    QVariantMap m_settings;
+    QVariantMap m_palette;
+    bool m_isDark = false;
+    QVariantMap m_systemInfo;
+    QVariantList m_wallpapers;
+    QVariantList m_wifiNetworks;
+    bool m_wifiEnabled = true;
+    QVariantList m_bluetoothDevices;
+    bool m_bluetoothEnabled = true;
+    QVariantList m_displays;
+    QVariantList m_snapshots;
+    int m_volumePercent = 65;
+    bool m_audioMuted = false;
+    int m_brightnessPercent = 80;
+};
+
+} // namespace yohaku

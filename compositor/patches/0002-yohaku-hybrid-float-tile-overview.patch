@@ -1,0 +1,165 @@
+diff --git a/include/mango/dispatch/bind.h b/include/mango/dispatch/bind.h
+index 9366193..0e69785 100644
+--- a/include/mango/dispatch/bind.h
++++ b/include/mango/dispatch/bind.h
+@@ -129,6 +129,8 @@ int32_t wakeup_monitor(const Arg *arg);
+ int32_t sleep_toggle_monitor(const Arg *arg);
+ int32_t scroller_stack(const Arg *arg);
+ int32_t toggle_all_floating(const Arg *arg);
++int32_t set_workspace_mode(const Arg *arg);
++int32_t snap_client(const Arg *arg);
+ int32_t dwindle_toggle_split_direction(const Arg *arg);
+ int32_t dwindle_split_horizontal(const Arg *arg);
+ int32_t dwindle_split_vertical(const Arg *arg);
+diff --git a/src/config/binding_parse.c b/src/config/binding_parse.c
+index 568f1da..84c2b17 100644
+--- a/src/config/binding_parse.c
++++ b/src/config/binding_parse.c
+@@ -887,6 +887,12 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
+ 		(*arg).i = parse_direction(arg_value);
+ 	} else if (strcmp(func_name, "toggle_all_floating") == 0) {
+ 		func = toggle_all_floating;
++	} else if (strcmp(func_name, "set_workspace_mode") == 0) {
++		func = set_workspace_mode;
++		(*arg).v = strdup(arg_value);
++	} else if (strcmp(func_name, "snap_client") == 0) {
++		func = snap_client;
++		(*arg).v = strdup(arg_value);
+ 	} else if (strcmp(func_name, "dwindle_toggle_split_direction") == 0) {
+ 		func = dwindle_toggle_split_direction;
+ 	} else if (strcmp(func_name, "dwindle_split_horizontal") == 0) {
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index 22d3256..d6d717e 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -2764,6 +2764,105 @@ int32_t toggle_all_floating(const Arg *arg) {
+ 	return 0;
+ }
+ 
++int32_t set_workspace_mode(const Arg *arg) {
++	Monitor *m = server.selected_monitor;
++	if (!m)
++		return 0;
++
++	uint32_t tag = get_mon_curtag(m);
++	int32_t want_float = m->pertag->open_as_floating[tag] ? 0 : 1;
++	if (arg && arg->v) {
++		if (strcmp(arg->v, "float") == 0)
++			want_float = 1;
++		else if (strcmp(arg->v, "tile") == 0 || strcmp(arg->v, "hybrid") == 0)
++			want_float = 0;
++	}
++
++	m->pertag->open_as_floating[tag] = want_float;
++
++	Client *c;
++	wl_list_for_each(c, &server.clients, link) {
++		if (!VISIBLEON(c, m) || c->iskilling || c->is_in_scratchpad)
++			continue;
++		if (!want_float && c->isfloating) {
++			c->old_master_inner_per = 0.0f;
++			c->old_stack_inner_per = 0.0f;
++			set_size_per(m, c, false);
++		}
++		if (c->isfloating != want_float) {
++			client_set_floating(c, want_float, false);
++		}
++	}
++
++	arrange(m, true, false);
++	printstatus(IPC_WATCH_TAGS | IPC_WATCH_ALL_TAGS | IPC_WATCH_MONITOR |
++				IPC_WATCH_ALL_MONITORS | IPC_WATCH_ARRANGGE);
++	return 0;
++}
++
++int32_t snap_client(const Arg *arg) {
++	if (!server.selected_monitor)
++		return 0;
++
++	Client *c = (arg && arg->tc) ? arg->tc : client_focus_top(server.selected_monitor);
++	if (!c || !c->mon || !client_surface(c)->mapped || c->iskilling)
++		return 0;
++
++	const char *dir = (arg && arg->v) ? arg->v : "center";
++	if (c->isfullscreen)
++		client_set_fullscreen(c, 0, false);
++	if (c->ismaximizescreen)
++		client_set_maximize_screen(c, 0, false);
++	if (!c->isfloating)
++		client_set_floating(c, 1, false);
++
++	Monitor *m = c->mon;
++	int32_t g_oh = server.enable_gaps ? (int32_t)config.gappoh : 0;
++	int32_t g_ov = server.enable_gaps ? (int32_t)config.gappov : 0;
++	int32_t g_ih = server.enable_gaps ? (int32_t)config.gappih : 0;
++	int32_t g_iv = server.enable_gaps ? (int32_t)config.gappiv : 0;
++
++	int32_t ux = m->w.x + g_oh;
++	int32_t uy = m->w.y + g_ov;
++	int32_t uw = m->w.width - 2 * g_oh;
++	int32_t uh = m->w.height - 2 * g_ov;
++	if (uw < 100 || uh < 100)
++		return 0;
++
++	struct wlr_box target = c->geom;
++	int32_t half_w = (uw - g_ih) / 2;
++	int32_t half_h = (uh - g_iv) / 2;
++
++	if (strcmp(dir, "left") == 0) {
++		target = (struct wlr_box){ux, uy, half_w, uh};
++	} else if (strcmp(dir, "right") == 0) {
++		target = (struct wlr_box){ux + half_w + g_ih, uy, uw - half_w - g_ih, uh};
++	} else if (strcmp(dir, "top") == 0) {
++		target = (struct wlr_box){ux, uy, uw, half_h};
++	} else if (strcmp(dir, "bottom") == 0) {
++		target = (struct wlr_box){ux, uy + half_h + g_iv, uw, uh - half_h - g_iv};
++	} else if (strcmp(dir, "topleft") == 0) {
++		target = (struct wlr_box){ux, uy, half_w, half_h};
++	} else if (strcmp(dir, "topright") == 0) {
++		target = (struct wlr_box){ux + half_w + g_ih, uy, uw - half_w - g_ih, half_h};
++	} else if (strcmp(dir, "bottomleft") == 0) {
++		target = (struct wlr_box){ux, uy + half_h + g_iv, half_w, uh - half_h - g_iv};
++	} else if (strcmp(dir, "bottomright") == 0) {
++		target = (struct wlr_box){ux + half_w + g_ih, uy + half_h + g_iv, uw - half_w - g_ih, uh - half_h - g_iv};
++	} else if (strcmp(dir, "maximize") == 0) {
++		target = (struct wlr_box){ux, uy, uw, uh};
++	} else {
++		int32_t cw = c->geom.width > 0 ? MANGO_MIN(c->geom.width, uw) : (uw * 7) / 10;
++		int32_t ch = c->geom.height > 0 ? MANGO_MIN(c->geom.height, uh) : (uh * 3) / 4;
++		target = (struct wlr_box){ux + (uw - cw) / 2, uy + (uh - ch) / 2, cw, ch};
++	}
++
++	c->iscustompos = 1;
++	c->float_geom = target;
++	resize(c, target, (ResizeOpts){.interact = 0});
++	return 0;
++}
++
+ void dwindle_set_split_direction(Client *c, bool istoggle, bool horizontal) {
+ 	uint32_t tag = get_client_tag_idx(c);
+ 	const Layout *layout = c->mon->pertag->ltidxs[tag];
+diff --git a/src/ipc/ipc.c b/src/ipc/ipc.c
+index c9ac93e..773019c 100644
+--- a/src/ipc/ipc.c
++++ b/src/ipc/ipc.c
+@@ -133,6 +133,8 @@ cJSON *build_tags_json(Monitor *m) {
+ 		cJSON_AddStringToObject(tag_obj, "layout",
+ 								m->pertag->ltidxs[tag]->symbol);
+ 		cJSON_AddNumberToObject(tag_obj, "client_count", numclients);
++		cJSON_AddBoolToObject(tag_obj, "open_as_floating",
++							  m->pertag->open_as_floating[tag] != 0);
+ 		cJSON_AddItemToArray(tags_array, tag_obj);
+ 	}
+ 	return tags_array;
+@@ -674,6 +676,11 @@ cJSON *build_monitor_json(Monitor *m) {
+ 							m->pertag->ltidxs[get_mon_curtag(m)] - layouts);
+ 	cJSON_AddStringToObject(resp, "layout_symbol",
+ 							m->pertag->ltidxs[get_mon_curtag(m)]->symbol);
++	cJSON_AddStringToObject(resp, "layout_name",
++							m->pertag->ltidxs[get_mon_curtag(m)]->name);
++	cJSON_AddStringToObject(
++		resp, "workspace_mode",
++		m->pertag->open_as_floating[get_mon_curtag(m)] ? "float" : "tile");
+ 	cJSON_AddStringToObject(resp, "last_open_surface", m->last_open_surface);
+ 	cJSON_AddItemToObject(resp, "tag_num", cJSON_CreateNumber(config.tag_num));
+ 	cJSON_AddItemToObject(resp, "hide_clients",

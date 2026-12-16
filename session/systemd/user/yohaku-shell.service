@@ -1,0 +1,14 @@
+[Unit]
+Description=YohakuOS Quickshell Desktop Shell
+PartOf=graphical-session.target
+Conflicts=waybar.service swaybar.service
+After=graphical-session.target yohakud.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/yohaku-shell-launch
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

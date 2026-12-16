@@ -1,0 +1,66 @@
+//@ pragma IconTheme Yohaku-Mineral
+//@ pragma ShellId org.yohaku.Shell
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "services"
+import "components"
+
+ShellRoot {
+    id: root
+
+    // Expose Quickshell IPC commands (`qs ipc call yohaku <method>`)
+    IpcHandler {
+        target: "yohaku"
+
+        function toggleDrawer(): void {
+            ShellState.toggleDrawer();
+        }
+
+        function toggleControlCenter(): void {
+            ShellState.toggleControlCenter();
+        }
+
+        function toggleNotifications(): void {
+            ShellState.toggleNotifications();
+        }
+
+        function togglePowerMenu(): void {
+            ShellState.togglePowerMenu();
+        }
+
+        function lock(): void {
+            ShellState.closeAllPopups();
+            ShellState.locked = true;
+        }
+
+        function showOsd(iconName: string, label: string, value: real): void {
+            ShellState.showOsd(iconName, label, value, true);
+        }
+    }
+
+    // Per-monitor YohakuOS shell surfaces
+    Variants {
+        model: Quickshell.screens
+        delegate: Scope {
+            id: screenScope
+            required property var modelData
+
+            WallpaperBackdrop { modelData: screenScope.modelData }
+            TopBar { modelData: screenScope.modelData }
+            LeftRail { modelData: screenScope.modelData }
+            CaelestiaFrame { modelData: screenScope.modelData }
+            Dock { modelData: screenScope.modelData }
+            AppDrawer { modelData: screenScope.modelData }
+            ControlPopup { modelData: screenScope.modelData }
+            NotificationCenter { screen: screenScope.modelData }
+            OsdOverlay { modelData: screenScope.modelData }
+            PowerMenu { modelData: screenScope.modelData }
+        }
+    }
+
+    // Global LockScreen & Polkit Auth Agent
+    LockScreen {}
+    PolkitDialog {}
+}

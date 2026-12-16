@@ -1,0 +1,370 @@
+diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
+index 36bed7a..76c5f4b 100644
+--- a/include/mango/config/parse.h
++++ b/include/mango/config/parse.h
+@@ -562,6 +562,7 @@ typedef struct {
+ 	uint32_t title_message_bar_height;
+ 	uint32_t title_message_bar_gap;
+ 	int32_t always_show_group_bar;
++	int32_t floating_titlebar;
+ 	int32_t group_bar_close_button_enable;
+ 	uint32_t group_bar_button_size;
+ 	uint32_t group_bar_button_margin;
+diff --git a/include/mango/draw/text-node.h b/include/mango/draw/text-node.h
+index ec9d802..85b4d11 100644
+--- a/include/mango/draw/text-node.h
++++ b/include/mango/draw/text-node.h
+@@ -175,6 +175,8 @@ void mango_bar_decoration_set_close_color(MangoBarDecoration *node,
+ void mango_bar_decoration_set_close_hover(MangoBarDecoration *node, bool hover);
+ bool mango_bar_decoration_close_contains(MangoBarDecoration *node, double lx,
+ 										 double ly);
++int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
++									   double lx, double ly);
+ 
+ void mango_jump_label_node_apply_config(MangoJumpLabel *node,
+ 										const DecorateDrawData *data);
+diff --git a/src/config/option_defs.c b/src/config/option_defs.c
+index 2a04202..b955f12 100644
+--- a/src/config/option_defs.c
++++ b/src/config/option_defs.c
+@@ -1078,6 +1078,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 		config->title_message_bar_gap = atoi(value);
+ 	} else if (strcmp(key, "always_show_group_bar") == 0) {
+ 		config->always_show_group_bar = atoi(value);
++	} else if (strcmp(key, "floating_titlebar") == 0) {
++		config->floating_titlebar = atoi(value);
+ 	} else if (strcmp(key, "group_bar_close_button_enable") == 0) {
+ 		config->group_bar_close_button_enable = atoi(value);
+ 	} else if (strcmp(key, "group_bar_button_size") == 0) {
+@@ -2652,6 +2654,7 @@ void set_value_default() {
+ 	config.title_message_bar_height = 52;
+ 	config.title_message_bar_gap = 20;
+ 	config.always_show_group_bar = 0;
++	config.floating_titlebar = 1;
+ 	config.group_bar_close_button_enable = 0;
+ 	config.group_bar_button_size = 16;
+ 	config.group_bar_button_margin = 4;
+@@ -3115,6 +3118,7 @@ void override_config(void) {
+ 		CLAMP_INT(config.title_message_bar_gap, 0, 500);
+ 	config.always_show_group_bar =
+ 		CLAMP_INT(config.always_show_group_bar, 0, 1);
++	config.floating_titlebar = CLAMP_INT(config.floating_titlebar, 0, 1);
+ 	config.group_bar_close_button_enable =
+ 		CLAMP_INT(config.group_bar_close_button_enable, 0, 1);
+ 	config.group_bar_button_size =
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index d6d717e..aec12d2 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -2822,10 +2822,12 @@ int32_t snap_client(const Arg *arg) {
+ 	int32_t g_ih = server.enable_gaps ? (int32_t)config.gappih : 0;
+ 	int32_t g_iv = server.enable_gaps ? (int32_t)config.gappiv : 0;
+ 
++	int32_t title_h =
++		client_wants_group_bar(c) ? (int32_t)config.group_bar_height : 0;
+ 	int32_t ux = m->w.x + g_oh;
+-	int32_t uy = m->w.y + g_ov;
++	int32_t uy = m->w.y + g_ov + title_h;
+ 	int32_t uw = m->w.width - 2 * g_oh;
+-	int32_t uh = m->w.height - 2 * g_ov;
++	int32_t uh = m->w.height - 2 * g_ov - title_h;
+ 	if (uw < 100 || uh < 100)
+ 		return 0;
+ 
+diff --git a/src/draw/text-node.c b/src/draw/text-node.c
+index f844b60..817ccaf 100644
+--- a/src/draw/text-node.c
++++ b/src/draw/text-node.c
+@@ -720,9 +720,46 @@ void mango_bar_decoration_destroy(MangoBarDecoration *node) {
+ 	free(node);
+ }
+ 
++static bool yohaku_bar_has_window_controls(const MangoBarDecoration *node) {
++	return node && node->close_enabled && !node->is_tab && node->close_size > 0;
++}
++
++static void yohaku_bar_button_metrics(const MangoBarDecoration *node,
++									int32_t *out_start_x, int32_t *out_y,
++									int32_t *out_size, int32_t *out_gap,
++									int32_t *out_total_w) {
++	int32_t size = node->close_size;
++	if (size > node->target_height)
++		size = node->target_height;
++	if (size > node->target_width)
++		size = node->target_width;
++	int32_t gap = size >= 12 ? (size / 3) : 4;
++	int32_t total_w = size * 3 + gap * 2;
++	if (total_w > node->target_width) {
++		total_w = size;
++		gap = 0;
++	}
++	int32_t margin = node->close_margin;
++	if (margin > node->target_width - total_w)
++		margin = node->target_width - total_w;
++	if (margin < 0)
++		margin = 0;
++	*out_size = size;
++	*out_gap = gap;
++	*out_total_w = total_w;
++	*out_start_x = node->target_width - total_w - margin;
++	*out_y = (node->target_height - size) / 2;
++}
++
+ static int32_t bar_decoration_avail_width(MangoBarDecoration *node) {
+ 	int32_t border = node->border_width > 0 ? node->border_width : 0;
+ 	int32_t avail = node->target_width - 2 * border - 2 * node->padding_x;
++	if (yohaku_bar_has_window_controls(node) && node->target_width > 0 &&
++		node->target_height > 0) {
++		int32_t bx = 0, by = 0, bsize = 0, bgap = 0, btw = 0;
++		yohaku_bar_button_metrics(node, &bx, &by, &bsize, &bgap, &btw);
++		avail -= btw + node->close_margin + 8;
++	}
+ 	return avail > 0 ? avail : 0;
+ }
+ 
+@@ -803,6 +840,12 @@ static bool close_button_box(const MangoBarDecoration *node, int32_t *out_x,
+ 		node->target_width <= 0 || node->target_height <= 0)
+ 		return false;
+ 
++	if (!node->is_tab) {
++		int32_t gap = 0, total_w = 0;
++		yohaku_bar_button_metrics(node, out_x, out_y, out_size, &gap, &total_w);
++		return true;
++	}
++
+ 	int32_t size = node->close_size;
+ 	if (size > node->target_height)
+ 		size = node->target_height;
+@@ -818,10 +861,58 @@ static bool close_button_box(const MangoBarDecoration *node, int32_t *out_x,
+ 	return true;
+ }
+ 
++static void draw_circle_icon_glyph(cairo_t *cr, double ox, int32_t pixel_h,
++								   const float circle[4], const float glyph[4],
++								   int kind, bool hover) {
++	double radius = pixel_h / 2.0;
++	double cx = ox + radius;
++	double cy = radius;
++	double r = hover ? (circle[0] + (1.0 - circle[0]) * 0.25) : circle[0];
++	double g = hover ? (circle[1] + (1.0 - circle[1]) * 0.25) : circle[1];
++	double b = hover ? (circle[2] + (1.0 - circle[2]) * 0.25) : circle[2];
++
++	cairo_set_source_rgba(cr, r, g, b, circle[3]);
++	cairo_arc(cr, cx, cy, radius, 0, 2 * 3.14159265358979323846);
++	cairo_fill(cr);
++
++	double inset = pixel_h * 0.30;
++	double line_width = pixel_h * 0.12;
++	if (line_width < 1.0)
++		line_width = 1.0;
++	cairo_set_line_width(cr, line_width);
++	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
++	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
++	cairo_set_source_rgba(cr, glyph[0], glyph[1], glyph[2], glyph[3]);
++
++	if (kind == 1) {
++		cairo_move_to(cr, ox + inset, cy);
++		cairo_line_to(cr, ox + pixel_h - inset, cy);
++		cairo_stroke(cr);
++	} else if (kind == 2) {
++		double sq = pixel_h - 2.0 * inset;
++		cairo_rectangle(cr, ox + inset, inset, sq, sq);
++		cairo_stroke(cr);
++	} else {
++		cairo_move_to(cr, ox + inset, inset);
++		cairo_line_to(cr, ox + pixel_h - inset, pixel_h - inset);
++		cairo_move_to(cr, ox + pixel_h - inset, inset);
++		cairo_line_to(cr, ox + inset, pixel_h - inset);
++		cairo_stroke(cr);
++	}
++}
++
+ static void close_button_render(MangoBarDecoration *node, int32_t size,
+-								int32_t pixel, float scale, bool hover) {
++								int32_t total_w, int32_t gap, float scale,
++								bool hover) {
++	int32_t pixel_h = (int32_t)(size * scale + 0.5f);
++	if (pixel_h < 1)
++		pixel_h = 1;
++	int32_t pixel_w = (int32_t)(total_w * scale + 0.5f);
++	if (pixel_w < pixel_h)
++		pixel_w = pixel_h;
++
+ 	cairo_surface_t *surface =
+-		cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixel, pixel);
++		cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixel_w, pixel_h);
+ 	if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+ 		cairo_surface_destroy(surface);
+ 		text_node_install(node->close_buffer, &node->close_texture, NULL, 0, 0);
+@@ -834,31 +925,28 @@ static void close_button_render(MangoBarDecoration *node, int32_t size,
+ 	cairo_paint(cr);
+ 	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+ 
+-	double center = pixel / 2.0;
+-	const float *circle = hover ? node->close_hover_color : node->close_color;
+-	cairo_set_source_rgba(cr, circle[0], circle[1], circle[2], circle[3]);
+-	cairo_arc(cr, center, center, center, 0, 2 * 3.14159265358979323846);
+-	cairo_fill(cr);
+-
+-	double inset = pixel * 0.30;
+-	double line_width = pixel * 0.12;
+-	if (line_width < 1.0)
+-		line_width = 1.0;
+-	cairo_set_line_width(cr, line_width);
+-	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+-	cairo_set_source_rgba(cr, node->close_x_color[0], node->close_x_color[1],
+-						  node->close_x_color[2], node->close_x_color[3]);
+-	cairo_move_to(cr, inset, inset);
+-	cairo_line_to(cr, pixel - inset, pixel - inset);
+-	cairo_move_to(cr, pixel - inset, inset);
+-	cairo_line_to(cr, inset, pixel - inset);
+-	cairo_stroke(cr);
++	if (!node->is_tab && total_w > size) {
++		int32_t step = (int32_t)((size + gap) * scale + 0.5f);
++		const float min_col[4] = {0.85f, 0.47f, 0.02f, 1.0f};
++		const float max_col[4] = {0.08f, 0.50f, 0.24f, 1.0f};
++		draw_circle_icon_glyph(cr, 0.0, pixel_h, min_col, node->close_x_color,
++							   1, hover);
++		draw_circle_icon_glyph(cr, (double)step, pixel_h, max_col,
++							   node->close_x_color, 2, hover);
++		draw_circle_icon_glyph(cr, (double)(2 * step), pixel_h,
++							   hover ? node->close_hover_color : node->close_color,
++							   node->close_x_color, 3, false);
++	} else {
++		draw_circle_icon_glyph(cr, 0.0, pixel_h,
++							   hover ? node->close_hover_color : node->close_color,
++							   node->close_x_color, 3, false);
++	}
+ 
+ 	cairo_surface_flush(surface);
+ 	cairo_destroy(cr);
+ 
+-	text_node_install(node->close_buffer, &node->close_texture, surface, pixel,
+-					  pixel);
++	text_node_install(node->close_buffer, &node->close_texture, surface, pixel_w,
++					  pixel_h);
+ 
+ 	node->close_cached_size = size;
+ 	node->close_cached_scale = scale;
+@@ -878,18 +966,20 @@ static void close_button_sync(MangoBarDecoration *node) {
+ 		return;
+ 	}
+ 
++	int32_t gap = 0, total_w = size;
++	if (!node->is_tab) {
++		yohaku_bar_button_metrics(node, &x, &y, &size, &gap, &total_w);
++	}
++
+ 	float scale = node->last_scale > 0.0f ? node->last_scale : 1.0f;
+-	int32_t pixel = (int32_t)(size * scale + 0.5f);
+-	if (pixel < 1)
+-		pixel = 1;
+ 
+ 	if (!node->close_cached_valid || node->close_cached_size != size ||
+ 		node->close_cached_scale != scale ||
+ 		node->close_cached_hover != node->close_hover) {
+-		close_button_render(node, size, pixel, scale, node->close_hover);
++		close_button_render(node, size, total_w, gap, scale, node->close_hover);
+ 	}
+ 
+-	wlr_scene_buffer_set_dest_size(node->close_buffer, size, size);
++	wlr_scene_buffer_set_dest_size(node->close_buffer, total_w, size);
+ 	wlr_scene_node_set_position(&node->close_buffer->node, x, y);
+ 	wlr_scene_node_place_above(&node->close_buffer->node,
+ 							   &node->scene_buffer->node);
+@@ -1059,16 +1149,41 @@ void mango_bar_decoration_set_close_hover(MangoBarDecoration *node,
+ 	close_button_sync(node);
+ }
+ 
++int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
++									   double lx, double ly) {
++	if (!node || !node->close_enabled || node->close_size <= 0 ||
++		node->target_width <= 0 || node->target_height <= 0)
++		return 0;
++
++	if (node->is_tab) {
++		int32_t x = 0, y = 0, size = 0;
++		if (!close_button_box(node, &x, &y, &size))
++			return 0;
++		return (lx >= x && lx < x + size && ly >= y && ly < y + size) ? 3 : 0;
++	}
++
++	int32_t start_x = 0, y = 0, size = 0, gap = 0, total_w = 0;
++	yohaku_bar_button_metrics(node, &start_x, &y, &size, &gap, &total_w);
++	if (ly < y || ly >= y + size || lx < start_x || lx >= start_x + total_w)
++		return 0;
++
++	if (total_w <= size)
++		return 3;
++
++	int32_t step = size + gap;
++	double rel_x = lx - start_x;
++	if (rel_x < size)
++		return 1; /* minimize */
++	if (rel_x >= step && rel_x < step + size)
++		return 2; /* maximize */
++	if (rel_x >= 2 * step && rel_x < 2 * step + size)
++		return 3; /* close */
++	return 0;
++}
++
+ bool mango_bar_decoration_close_contains(MangoBarDecoration *node, double lx,
+ 										 double ly) {
+-	if (!node)
+-		return false;
+-
+-	int32_t x = 0, y = 0, size = 0;
+-	if (!close_button_box(node, &x, &y, &size))
+-		return false;
+-
+-	return lx >= x && lx < x + size && ly >= y && ly < y + size;
++	return mango_bar_decoration_button_at(node, lx, ly) != 0;
+ }
+ 
+ void mango_jump_label_node_apply_config(MangoJumpLabel *node,
+diff --git a/src/input/pointer.c b/src/input/pointer.c
+index 3ea991a..a5a9bfa 100644
+--- a/src/input/pointer.c
++++ b/src/input/pointer.c
+@@ -1798,7 +1798,14 @@ bool pointer_process_button_press(struct wlr_pointer_button_event *event) {
+ 			double lx = server.cursor->x - bar->scene->node.x;
+ 			double ly = server.cursor->y - bar->scene->node.y;
+ 
+-			if (mango_bar_decoration_close_contains(bar, lx, ly)) {
++			int32_t bar_btn = mango_bar_decoration_button_at(bar, lx, ly);
++			if (bar_btn == 1) {
++				minimize_window(&(Arg){.tc = tc});
++				return true;
++			} else if (bar_btn == 2) {
++				toggle_maximize_screen(&(Arg){.tc = tc});
++				return true;
++			} else if (bar_btn == 3) {
+ 				pending_kill_client(tc);
+ 				return true;
+ 			}
+diff --git a/src/manage/client.c b/src/manage/client.c
+index ef70881..50b220e 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -1037,6 +1037,10 @@ client_center_geometry(Client *c, Monitor *tm, struct wlr_box geom,
+ 	if ((!c || !c->no_force_center) && m) {
+ 		tempbox.x = m->w.x + (m->w.width - geom.width) / 2;
+ 		tempbox.y = m->w.y + (m->w.height - geom.height) / 2;
++		if (c && client_wants_group_bar(c) &&
++			tempbox.y < m->w.y + (int32_t)config.group_bar_height) {
++			tempbox.y = m->w.y + (int32_t)config.group_bar_height;
++		}
+ 	} else {
+ 		tempbox.x = geom.x;
+ 		tempbox.y = geom.y;
+@@ -4546,6 +4550,10 @@ bool client_wants_group_bar(Client *c) {
+ 		return false;
+ 	if (client_is_group_member(c))
+ 		return true;
++	if (config.floating_titlebar && c->isfloating && !c->isfullscreen &&
++		!client_is_unmanaged(c) && !c->allow_csd &&
++		(c->decoration != NULL || client_is_x11(c)))
++		return true;
+ 	return config.always_show_group_bar;
+ }
+ 

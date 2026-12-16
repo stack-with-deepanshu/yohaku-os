@@ -1,0 +1,57 @@
+#!/usr/bin/make -f
+export DH_VERBOSE = 1
+DEB_HOST_MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cmake -S daemon -B build-daemon -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DBUILD_TESTING=OFF \
+		-DYOHAKU_QT_STYLE_INSTALL_DIR=lib/$(DEB_HOST_MULTIARCH)/qt6/plugins/styles
+	cmake -S settings-hub -B build-hub -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr
+
+override_dh_auto_build:
+	cmake --build build-daemon
+	cmake --build build-hub
+
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/tmp cmake --install build-daemon
+	DESTDIR=$(CURDIR)/debian/tmp cmake --install build-hub
+	# Session & launchers
+	install -Dm644 session/yohaku.desktop $(CURDIR)/debian/tmp/usr/share/wayland-sessions/yohaku.desktop
+	install -Dm755 session/yohaku-session $(CURDIR)/debian/tmp/usr/bin/yohaku-session
+	install -Dm755 session/yohaku-shell-launch $(CURDIR)/debian/tmp/usr/bin/yohaku-shell-launch
+	install -Dm644 session/portals/yohaku-portals.conf $(CURDIR)/debian/tmp/usr/share/xdg-desktop-portal/yohaku-portals.conf
+	install -Dm644 session/mime/yohaku-mimeapps.list $(CURDIR)/debian/tmp/usr/share/applications/yohaku-mimeapps.list
+	install -Dm644 session/polkit/90-yohaku-power.rules $(CURDIR)/debian/tmp/usr/share/polkit-1/rules.d/90-yohaku-power.rules
+	install -Dm644 session/systemd/user/yohaku-session.target $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-session.target
+	install -Dm644 session/systemd/user/yohakud.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohakud.service
+	install -Dm644 session/systemd/user/yohaku-shell.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-shell.service
+	# Compositor default config
+	install -Dm644 compositor/config/mango.conf $(CURDIR)/debian/tmp/etc/yohaku/mango.conf
+	install -Dm644 compositor/config/yohaku-theme.default.conf $(CURDIR)/debian/tmp/etc/yohaku/yohaku-theme.default.conf
+	# Tokens & Quickshell files
+	mkdir -p $(CURDIR)/debian/tmp/usr/share/yohaku/tokens $(CURDIR)/debian/tmp/usr/share/yohaku/shell
+	cp -a tokens/. $(CURDIR)/debian/tmp/usr/share/yohaku/tokens/
+	cp -a shell/. $(CURDIR)/debian/tmp/usr/share/yohaku/shell/
+	# Themes, Icons, Cursors, Fonts, Wallpapers, SDDM
+	mkdir -p $(CURDIR)/debian/tmp/usr/share/themes \
+	         $(CURDIR)/debian/tmp/usr/share/icons \
+	         $(CURDIR)/debian/tmp/usr/share/backgrounds/yohaku \
+	         $(CURDIR)/debian/tmp/usr/share/sddm/themes \
+	         $(CURDIR)/debian/tmp/etc/fonts/conf.d
+	cp -a themes/gtk/Yohaku-Mineral themes/gtk/Yohaku-Moss $(CURDIR)/debian/tmp/usr/share/themes/
+	cp -a themes/icons/Yohaku-Mineral themes/icons/Yohaku-Moss $(CURDIR)/debian/tmp/usr/share/icons/
+	cp -a themes/cursors/Yohaku-Cursor $(CURDIR)/debian/tmp/usr/share/icons/
+	cp -a themes/wallpapers/. $(CURDIR)/debian/tmp/usr/share/backgrounds/yohaku/
+	cp -a themes/sddm/yohaku-sddm $(CURDIR)/debian/tmp/usr/share/sddm/themes/
+	install -Dm644 themes/fonts/60-yohaku-fonts.conf $(CURDIR)/debian/tmp/etc/fonts/conf.d/60-yohaku-fonts.conf
+
+override_dh_auto_clean:
+	rm -rf build-daemon build-hub
+	dh_auto_clean

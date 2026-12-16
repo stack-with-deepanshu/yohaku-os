@@ -1,0 +1,7 @@
+[Unit]
+Description=YohakuOS Graphical Session
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target yohakud.service yohaku-shell.service
+After=graphical-session-pre.target
+RefuseManualStart=no
+StopWhenUnneeded=yes

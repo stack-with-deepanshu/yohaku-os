@@ -1,0 +1,14 @@
+yohaku-desktop (1.0.0-1) unstable; urgency=medium
+
+  * Initial YohakuOS release (rebranded from VayuOS) for Ubuntu and Debian:
+    - Patched MangoWC + SceneFX compositor (org_kde_kwin_appmenu, hybrid
+      floating/tiling modes, Mutter edge snapping, floating SSD titlebars,
+      multi-pass background blur).
+    - Yohaku Shell (Quickshell v0.3.2): Seamless Caelestia outer bezel with
+      curved inner corners, Cutefish Global Menu TopBar, compact Concept Dock,
+      macOS Launchpad blurred App Drawer, WlSessionLock, Polkit, Notifications.
+    - Standalone macOS-style System Settings (yohaku-hub / yohaku-settings)
+      with Control Center, live Wallpaper picker, Animation & Blur controls.
+    - Full Mineral / Deep Moss token sync across Shell, Mango, GTK, Qt6, Foot, SDDM.
+
+ -- YohakuOS Team <dev@yohaku.os>  Wed, 16 Dec 2026 17:50:00 +0530

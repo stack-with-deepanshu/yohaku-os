@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=System Settings
+GenericName=YohakuOS Settings & Control Center
+Comment=Unified macOS-style System Settings, Control Center, Wallpapers, Animations, Displays, Network, and Windowing
+Exec=yohaku-hub
+Icon=yohaku-os
+Terminal=false
+Type=Application
+Categories=Settings;System;Qt;
+Keywords=Settings;Control Hub;Wallpaper;Animation;Blur;Theme;Display;Network;Sound;Mango;
+StartupNotify=true

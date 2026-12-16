@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Starts Quickshell v0.3.2 with Yohaku Shell entry point.
+SHELL_DIR="/usr/share/yohaku/shell"
+if [[ -d "${XDG_CONFIG_HOME:-$HOME/.config}/yohaku/shell" ]]; then
+  SHELL_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/yohaku/shell"
+fi
+
+export QML_IMPORT_PATH="/usr/lib/qt6/qml:${QML_IMPORT_PATH:-}"
+export QS_APP_ID="org.yohaku.Shell"
+
+# Stop conflicting desktop bars if inherited from systemd --user or XDG autostart
+if command -v systemctl >/dev/null 2>&1 && [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+  systemctl --user stop waybar.service swaybar.service polybar.service >/dev/null 2>&1 || true
+fi
+if command -v pkill >/dev/null 2>&1; then
+  pkill -x waybar >/dev/null 2>&1 || true
+  pkill -x swaybar >/dev/null 2>&1 || true
+fi
+
+if command -v flock >/dev/null 2>&1; then
+  LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/yohaku-shell-${UID}.lock"
+  exec flock -n "${LOCK_FILE}" quickshell -p "${SHELL_DIR}"
+fi
+
+exec quickshell -p "${SHELL_DIR}"

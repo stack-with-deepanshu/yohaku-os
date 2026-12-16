@@ -1,0 +1,269 @@
+diff --git a/include/mango/ext-protocol/appmenu.h b/include/mango/ext-protocol/appmenu.h
+new file mode 100644
+index 0000000..5e143ce
+--- /dev/null
++++ b/include/mango/ext-protocol/appmenu.h
+@@ -0,0 +1,6 @@
++#ifndef __MANGO_APPMENU_H__
++#define __MANGO_APPMENU_H__ 1
++
++void yohaku_appmenu_init(void);
++
++#endif
+diff --git a/include/mango/manage/client.h b/include/mango/manage/client.h
+index d3bd747..37717a7 100644
+--- a/include/mango/manage/client.h
++++ b/include/mango/manage/client.h
+@@ -257,6 +257,8 @@ struct Client {
+ 	bool wayland_scale_active;
+ 	/* temporarily hidden while workspace overview renders offscreen previews */
+ 	bool wsov_hidden;
++	char appmenu_service[128];
++	char appmenu_path[256];
+ };
+ 
+ #define CLIENT_GROUP_PREV_OFF offsetof(Client, group_prev)
+diff --git a/protocols/appmenu.xml b/protocols/appmenu.xml
+new file mode 100644
+index 0000000..fe38af0
+--- /dev/null
++++ b/protocols/appmenu.xml
+@@ -0,0 +1,34 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="appmenu">
++  <copyright><![CDATA[
++    SPDX-FileCopyrightText: 2017 David Edmundson <davidedmundson@kde.org>
++    SPDX-License-Identifier: LGPL-2.1-or-later
++  ]]></copyright>
++
++  <interface name="org_kde_kwin_appmenu_manager" version="2">
++    <description summary="appmenu manager">
++      This interface allows a client to attach a DBusMenu address to a wl_surface
++      so the compositor and desktop shell can display a global application menu.
++    </description>
++    <request name="create">
++      <description summary="create an appmenu object for a surface"/>
++      <arg name="id" type="new_id" interface="org_kde_kwin_appmenu"/>
++      <arg name="surface" type="object" interface="wl_surface"/>
++    </request>
++    <request name="release" type="destructor" since="2">
++      <description summary="release the manager object"/>
++    </request>
++  </interface>
++
++  <interface name="org_kde_kwin_appmenu" version="2">
++    <description summary="appmenu object for a surface"/>
++    <request name="set_address">
++      <description summary="set the DBus service name and object path"/>
++      <arg name="service_name" type="string"/>
++      <arg name="object_path" type="string"/>
++    </request>
++    <request name="release" type="destructor">
++      <description summary="release the appmenu object"/>
++    </request>
++  </interface>
++</protocol>
+diff --git a/protocols/meson.build b/protocols/meson.build
+index f72910a..d03c3b5 100644
+--- a/protocols/meson.build
++++ b/protocols/meson.build
+@@ -24,6 +24,7 @@ wl_protocol_dir + '/staging/cursor-shape/cursor-shape-v1.xml',
+ 	'wlr-foreign-toplevel-management-unstable-v1.xml',
+ 	'wlr-layer-shell-unstable-v1.xml',
+ 	'wlr-output-power-management-unstable-v1.xml',
++	'appmenu.xml',
+ ]
+ wayland_sources = [
+ 	wayland_scanner_code.process(wayland_xmls),
+diff --git a/src/ext-protocol/appmenu.c b/src/ext-protocol/appmenu.c
+new file mode 100644
+index 0000000..6e37203
+--- /dev/null
++++ b/src/ext-protocol/appmenu.c
+@@ -0,0 +1,139 @@
++#include "mango/ext-protocol/appmenu.h"
++#include "appmenu-protocol.h"
++#include "mango/common/log.h"
++#include "mango/common/server.h"
++#include "mango/common/util.h"
++#include "mango/ipc/ipc.h"
++#include "mango/manage/client.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <wayland-server-core.h>
++#include <wlr/types/wlr_compositor.h>
++
++typedef struct YohakuAppMenu {
++	struct wl_resource *resource;
++	struct wlr_surface *surface;
++	struct wl_listener surface_destroy;
++} YohakuAppMenu;
++
++static void clear_client_appmenu(struct wlr_surface *surface) {
++	if (!surface)
++		return;
++	Client *c = NULL;
++	toplevel_from_wlr_surface(surface, &c, NULL);
++	if (c) {
++		c->appmenu_service[0] = '\0';
++		c->appmenu_path[0] = '\0';
++		printstatus(IPC_WATCH_FOCUSING_CLIENT | IPC_WATCH_ALL_CLIENTS);
++	}
++}
++
++static void handle_surface_destroy(struct wl_listener *listener, void *data) {
++	YohakuAppMenu *am = wl_container_of(listener, am, surface_destroy);
++	wl_list_remove(&am->surface_destroy.link);
++	am->surface = NULL;
++}
++
++static void appmenu_resource_destroy(struct wl_resource *resource) {
++	YohakuAppMenu *am = wl_resource_get_user_data(resource);
++	if (!am)
++		return;
++	if (am->surface) {
++		wl_list_remove(&am->surface_destroy.link);
++		clear_client_appmenu(am->surface);
++		am->surface = NULL;
++	}
++	free(am);
++}
++
++static void handle_appmenu_set_address(struct wl_client *wl_client,
++									   struct wl_resource *resource,
++									   const char *service_name,
++									   const char *object_path) {
++	YohakuAppMenu *am = wl_resource_get_user_data(resource);
++	if (!am || !am->surface)
++		return;
++
++	Client *c = NULL;
++	toplevel_from_wlr_surface(am->surface, &c, NULL);
++	if (!c)
++		return;
++
++	snprintf(c->appmenu_service, sizeof(c->appmenu_service), "%s",
++			 service_name ? service_name : "");
++	snprintf(c->appmenu_path, sizeof(c->appmenu_path), "%s",
++			 object_path ? object_path : "");
++	printstatus(IPC_WATCH_FOCUSING_CLIENT | IPC_WATCH_ALL_CLIENTS);
++}
++
++static void handle_appmenu_release(struct wl_client *wl_client,
++								   struct wl_resource *resource) {
++	wl_resource_destroy(resource);
++}
++
++static const struct org_kde_kwin_appmenu_interface appmenu_impl = {
++	.set_address = handle_appmenu_set_address,
++	.release = handle_appmenu_release,
++};
++
++static void handle_manager_create(struct wl_client *wl_client,
++								  struct wl_resource *manager_resource,
++								  uint32_t id,
++								  struct wl_resource *surface_resource) {
++	struct wlr_surface *surface = wlr_surface_from_resource(surface_resource);
++	struct wl_resource *res = wl_resource_create(
++		wl_client, &org_kde_kwin_appmenu_interface,
++		wl_resource_get_version(manager_resource), id);
++	if (!res) {
++		wl_client_post_no_memory(wl_client);
++		return;
++	}
++
++	YohakuAppMenu *am = calloc(1, sizeof(*am));
++	if (!am) {
++		wl_resource_destroy(res);
++		wl_client_post_no_memory(wl_client);
++		return;
++	}
++
++	am->resource = res;
++	am->surface = surface;
++	if (surface) {
++		am->surface_destroy.notify = handle_surface_destroy;
++		wl_signal_add(&surface->events.destroy, &am->surface_destroy);
++	}
++
++	wl_resource_set_implementation(res, &appmenu_impl, am,
++								   appmenu_resource_destroy);
++}
++
++static void handle_manager_release(struct wl_client *wl_client,
++								   struct wl_resource *resource) {
++	wl_resource_destroy(resource);
++}
++
++static const struct org_kde_kwin_appmenu_manager_interface manager_impl = {
++	.create = handle_manager_create,
++	.release = handle_manager_release,
++};
++
++static void appmenu_manager_bind(struct wl_client *wl_client, void *data,
++								 uint32_t version, uint32_t id) {
++	struct wl_resource *res = wl_resource_create(
++		wl_client, &org_kde_kwin_appmenu_manager_interface, version, id);
++	if (!res) {
++		wl_client_post_no_memory(wl_client);
++		return;
++	}
++	wl_resource_set_implementation(res, &manager_impl, NULL, NULL);
++}
++
++void yohaku_appmenu_init(void) {
++	if (!wl_global_create(server.display,
++						  &org_kde_kwin_appmenu_manager_interface, 2, NULL,
++						  appmenu_manager_bind)) {
++		mango_error(true, WLR_ERROR,
++					"Failed to create org_kde_kwin_appmenu_manager global");
++	}
++}
+diff --git a/src/ipc/ipc.c b/src/ipc/ipc.c
+index 593f31e..519d2d7 100644
+--- a/src/ipc/ipc.c
++++ b/src/ipc/ipc.c
+@@ -27,6 +27,9 @@
+ #include <wlr/types/wlr_input_device.h>
+ #include <wlr/types/wlr_keyboard.h>
+ #include <wlr/types/wlr_layer_shell_v1.h>
++#ifdef XWAYLAND
++#include <wlr/xwayland.h>
++#endif
+ 
+ static struct wl_list ipc_watch_clients;
+ static int ipc_device_watch_count;
+@@ -580,6 +583,12 @@ cJSON *build_client_json(Client *c) {
+ 
+ 	cJSON_AddNumberToObject(obj, "id", c->id);
+ 	cJSON_AddNumberToObject(obj, "pid", c->pid);
++#ifdef XWAYLAND
++	if (c->type == X11 && c->surface.xwayland)
++		cJSON_AddNumberToObject(obj, "x11_window_id", (double)c->surface.xwayland->window_id);
++#endif
++	cJSON_AddStringToObject(obj, "appmenu_service", c->appmenu_service);
++	cJSON_AddStringToObject(obj, "appmenu_path", c->appmenu_path);
+ 	cJSON_AddStringToObject(obj, "foreign_toplevel_id",
+ 							c->ext_foreign_toplevel->identifier);
+ 	cJSON_AddStringToObject(obj, "title", client_get_title(c));
+diff --git a/src/main.c b/src/main.c
+index bab5b1e..2ffb175 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -11,6 +11,7 @@
+ #include "mango/config/watcher.h"
+ #include "mango/dispatch/bind.h"
+ #include "mango/draw/text-node.h"
++#include "mango/ext-protocol/appmenu.h"
+ #include "mango/ext-protocol/ext-workspace.h"
+ #include "mango/ext-protocol/foreign-toplevel.h"
+ #include "mango/ext-protocol/hdr.h"
+@@ -913,6 +914,7 @@ void setup(void) {
+ 
+ 	// ext-workspace protocol.
+ 	workspaces_init();
++	yohaku_appmenu_init();
+ #ifdef XWAYLAND
+ 	/*
+ 	 * Initialise the XWayland X server.

@@ -1,0 +1,98 @@
+/* Generated from tokens/yohaku-tokens.json (Deep Moss) */
+@define-color accent_bg_color #79DB8D;
+@define-color accent_fg_color #003916;
+@define-color accent_color #79DB8D;
+@define-color window_bg_color #101413;
+@define-color window_fg_color #E0E3E1;
+@define-color view_bg_color #0B0F0E;
+@define-color view_fg_color #E0E3E1;
+@define-color headerbar_bg_color #181C1B;
+@define-color headerbar_fg_color #E0E3E1;
+@define-color card_bg_color #181C1B;
+@define-color card_fg_color #E0E3E1;
+@define-color popover_bg_color #0B0F0E;
+@define-color popover_fg_color #E0E3E1;
+@define-color destructive_bg_color #FFB4AB;
+@define-color destructive_fg_color #690005;
+
+* {
+  font-family: "Sora", "Ubuntu Sans", sans-serif;
+}
+
+window, .background {
+  background-color: #101413;
+  color: #E0E3E1;
+}
+
+headerbar {
+  background-color: #181C1B;
+  color: #E0E3E1;
+  border-bottom: 1px solid #3F493F;
+  box-shadow: none;
+}
+
+button {
+  border-radius: 9999px;
+  background-color: #1C201F;
+  color: #E0E3E1;
+  border: 1px solid #3F493F;
+}
+
+button:hover {
+  background-color: #313635;
+}
+
+button.suggested-action {
+  background-color: #79DB8D;
+  color: #003916;
+  border-color: #79DB8D;
+}
+
+scale trough {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #313635;
+}
+
+scale highlight {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #79DB8D;
+}
+
+scale slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: -5px 0;
+  border-radius: 9999px;
+  background-color: #0B0F0E;
+  border: 2px solid #79DB8D;
+}
+
+switch {
+  min-width: 44px;
+  min-height: 24px;
+  border-radius: 9999px;
+  background-color: #313635;
+  border: 1px solid #3F493F;
+}
+
+switch:checked {
+  background-color: #79DB8D;
+  border-color: #79DB8D;
+}
+
+switch slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 2px;
+  border-radius: 9999px;
+  background-color: #003916;
+}
+
+scrollbar slider {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 9999px;
+  background-color: #889487;
+}

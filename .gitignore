@@ -1,0 +1,23 @@
+# Build & Packaging Artifacts
+dist/
+build*/
+*.deb
+*.ddeb
+*.changes
+*.buildinfo
+*.tar.gz
+*.tar.xz
+
+# Upstream Cloned Compositor / Shell Sources
+compositor/upstream/
+/tmp/
+
+# IDE & OS Files
+.DS_Store
+*.swp
+*.swo
+*.user
+__pycache__/
+*.pyc
+.vscode/
+.idea/

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "appearance": {
+    "themeMode": "mineral",
+    "accentColor": "",
+    "useWallpaperPalette": false,
+    "wallpaperPath": "/usr/share/backgrounds/yohaku/mineral-sculptural.svg",
+    "iconTheme": "Yohaku-Mineral",
+    "cursorTheme": "Yohaku-Cursor",
+    "cursorSize": 24,
+    "fontDisplay": "Ubuntu Sans",
+    "fontUi": "Sora",
+    "fontMono": "Red Hat Mono",
+    "fontSize": 10,
+    "windowRadius": 16,
+    "blurEnabled": true,
+    "blurRadius": 8,
+    "shadowsEnabled": true,
+    "animationsEnabled": true,
+    "animationTypeOpen": "zoom",
+    "animationTypeClose": "zoom",
+    "animationScale": 1.0
+  },
+  "windowing": {
+    "workspaceMode": "hybrid",
+    "tilingLayout": "tile",
+    "gapsInner": 8,
+    "gapsOuter": 10,
+    "borderWidth": 2,
+    "floatingSnap": true,
+    "snapDistance": 28,
+    "sloppyFocus": true,
+    "touchpadGestures": true,
+    "naturalScroll": true,
+    "tapToClick": true,
+    "keyboardLayout": "us",
+    "repeatRate": 30,
+    "repeatDelay": 400
+  },
+  "shell": {
+    "dockPosition": "bottom",
+    "dockAutoHide": false,
+    "dockIconSize": 34,
+    "pinnedApps": [
+      "org.gnome.Nautilus",
+      "firefox",
+      "foot"
+    ],
+    "topBarGlobalMenu": true,
+    "topBarDynamicIsland": true,
+    "topBarWorkspaces": true,
+    "workspaceNames": [
+      "Focus",
+      "Code",
+      "Media",
+      "Design",
+      "Docs",
+      "Lab"
+    ],
+    "showGreeting": true,
+    "userName": ""
+  },
+  "power": {
+    "powerProfile": "balanced",
+    "screenLockTimeoutSec": 300,
+    "suspendTimeoutSec": 900,
+    "nightLightEnabled": false,
+    "nightLightTemp": 4200,
+    "btrfsAutoSnapshots": true
+  }
+}

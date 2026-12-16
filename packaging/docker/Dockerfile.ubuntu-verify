@@ -1,0 +1,17 @@
+FROM ubuntu:25.10
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    git cmake ninja-build meson pkg-config build-essential \
+    debhelper dpkg-dev python3 \
+    wayland-protocols libwayland-dev libinput-dev libxkbcommon-dev \
+    libdrm-dev libpixman-1-dev libcjson-dev libpcre2-dev libpango1.0-dev libcairo2-dev \
+    libgles-dev libegl-dev libxcb1-dev libxcb-icccm4-dev libxcb-randr0-dev \
+    libwlroots-0.18-dev \
+    qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+    qt6-wayland-dev qt6-svg-dev \
+    qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
