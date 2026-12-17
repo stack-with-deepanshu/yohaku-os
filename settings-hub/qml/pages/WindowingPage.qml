@@ -56,8 +56,12 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Always Show Window Titlebars (Min / Max / Close)"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubSwitch { checked: win.alwaysShowTitlebars !== false; onToggled: (c) => hub.setSetting("windowing.alwaysShowTitlebars", c) }
+            Column {
+                Layout.fillWidth: true
+                Text { text: "External Titlebar for Minimal Apps"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+                Text { text: "Off by default — Files, Firefox & System Settings keep controls inside"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+            }
+            HubSwitch { checked: win.alwaysShowTitlebars === true; onToggled: (c) => hub.setSetting("windowing.alwaysShowTitlebars", c) }
         }
 
         RowLayout {

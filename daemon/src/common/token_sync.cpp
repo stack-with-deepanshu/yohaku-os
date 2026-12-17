@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 
@@ -20,6 +21,55 @@ bool writeTextAtomic(const QString& path, const QByteArray& content) {
     }
     file.write(content);
     return file.commit();
+}
+
+void ensureMangoConfigSynced(const QString& cfgDir) {
+    const QString confPath = cfgDir + QStringLiteral("/mango/config.conf");
+    QFile f(confPath);
+    if (!f.exists() || !f.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    QString text = QString::fromUtf8(f.readAll());
+    f.close();
+    if (text.contains(QStringLiteral("yohaku-config-v1.3.2"))) {
+        return;
+    }
+
+    // Normalize legacy always_show_group_bar / floating_titlebar defaults
+    text.replace(QRegularExpression(QStringLiteral("(?m)^always_show_group_bar=1$")), QStringLiteral("always_show_group_bar=0"));
+    text.replace(QRegularExpression(QStringLiteral("(?m)^floating_titlebar=1$")), QStringLiteral("floating_titlebar=0"));
+
+    // Strip stale rules/shortcuts we are replacing cleanly (prevents conflict_check nag banners)
+    QStringList kept;
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (const QString& line : lines) {
+        const QString t = line.trimmed();
+        if (t.startsWith(QStringLiteral("bind=NONE,Print,spawn,yohaku screenshot")) ||
+            t.startsWith(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")) ||
+            t.startsWith(QStringLiteral("bind=SUPER+SHIFT,3,spawn,yohaku screenshot")) ||
+            t.startsWith(QStringLiteral("bind=SUPER+SHIFT,4,spawn,yohaku screenshot")) ||
+            t.contains(QStringLiteral("layer_name:yohaku-screenshot")) ||
+            (t.startsWith(QStringLiteral("window_rule=")) &&
+             (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")))) ||
+            (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
+            t.startsWith(QStringLiteral("# YohakuOS 1.3"))) {
+            continue;
+        }
+        kept.append(line);
+    }
+
+    QString out = kept.join(QLatin1Char('\n')).trimmed();
+    out += QStringLiteral(
+        "\n\n# yohaku-config-v1.3.2 — Integrated CSD Window Rules, Screenshot Shortcuts & Theme Hook\n"
+        "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "bind=NONE,Print,spawn,yohaku screenshot\n"
+        "bind=SUPER+SHIFT,s,spawn,yohaku screenshot\n"
+        "bind=SUPER+SHIFT,3,spawn,yohaku screenshot full\n"
+        "bind=SUPER+SHIFT,4,spawn,yohaku screenshot region\n"
+        "layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:1,layer_name:yohaku-screenshot\n"
+        "\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
+    writeTextAtomic(confPath, out.toUtf8());
 }
 
 } // namespace
@@ -239,8 +289,8 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         "enable_floating_snap=%26\n"
         "snap_distance=%27\n"
         "sloppy_focus=%28\n"
-        "floating_titlebar=1\n"
-        "always_show_group_bar=%35\n"
+        "floating_titlebar=%35\n"
+        "always_show_group_bar=0\n"
         "enable_border_resize=1\n"
         "border_resize_size=12\n"
         "group_bar_height=30\n"
@@ -292,7 +342,7 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
              toHexRgbaMango(pal.surfaceLow),
              toHexRgbaMango(pal.onSurface),
              toHexRgbaMango(pal.surfaceContainer))
-        .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(true) ? 1 : 0);
+        .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(false) ? 1 : 0);
 
     content += QStringLiteral(
         "animation_type_open=%1\n"
@@ -520,6 +570,8 @@ void TokenSync::triggerMangoReload() const {
 bool TokenSync::applyAll(bool reloadCompositor) const {
     const QJsonObject settings = m_store.loadSettings();
     const YohakuPalette pal = m_store.resolveActivePalette(settings);
+
+    ensureMangoConfigSynced(xdgConfigHome());
 
     bool ok = true;
     ok &= writeShellTokens(settings, pal);

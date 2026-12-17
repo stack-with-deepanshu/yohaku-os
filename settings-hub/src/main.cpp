@@ -72,6 +72,7 @@ private:
 #include "main.moc"
 
 int main(int argc, char* argv[]) {
+    qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("yohaku-hub"));
     app.setApplicationDisplayName(QStringLiteral("System Settings"));

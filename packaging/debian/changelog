@@ -1,3 +1,19 @@
+yohaku-desktop (1.3.2-1) unstable; urgency=high
+
+  * Screenshot shortcuts/save fix + integrated inside-window buttons:
+    - Fixed Quickshell IPC CLI flag ordering (`qs ipc --any-display -p <dir> call ...`)
+      across `yohaku` CLI (`screenshot`, `drawer`, `lock`) and `ScreenshotOverlay.qml`
+      so `Print` / `Super+Shift+S` / `3` / `4` trigger Screenshot Studio & OSD cleanly.
+    - Fixed `ScreenshotOverlay.qml` capture/folder commands (`bash` instead of `dash`
+      `sh`, POSIX `~/` expansion, detached pre-capture delay, `grim` missing alert).
+    - Integrated Minimize / Maximize / Close window controls directly inside
+      `System Settings` (`settings-hub`) header bar (`Main.qml`), disabled Qt generic
+      CSD frame on `yohaku-hub`, disabled external `always_show_group_bar` /
+      `floating_titlebar` by default, expanded `allow_csd:1` window rules (including
+      Snap Firefox & `yohaku-hub`) with automatic config migration in `TokenSync`.
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 18:10:00 +0530
+
 yohaku-desktop (1.3.1-1) unstable; urgency=high
 
   * Hotfix for YohakuOS Shell startup crash on login:

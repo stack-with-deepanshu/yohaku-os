@@ -159,15 +159,13 @@ QJsonObject SettingsStore::mergeObjects(const QJsonObject& base, const QJsonObje
 
 QJsonObject SettingsStore::defaultSettingsFallback() {
     return QJsonObject{
-        {QStringLiteral("version"), 2},
+        {QStringLiteral("version"), 3},
         {QStringLiteral("appearance"), QJsonObject{
             {QStringLiteral("themeMode"), QStringLiteral("twilight")},
             {QStringLiteral("accentColor"), QStringLiteral("")},
             {QStringLiteral("useWallpaperPalette"), false},
             {QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png")},
             {QStringLiteral("iconTheme"), QStringLiteral("Yohaku-Twilight")},
-        {QStringLiteral("cursorTheme"), QStringLiteral("Yohaku-Cursor")},
-        {QStringLiteral("cursorSize"), 24},
             {QStringLiteral("cursorTheme"), QStringLiteral("Yohaku-Cursor")},
             {QStringLiteral("cursorSize"), 24},
             {QStringLiteral("fontDisplay"), QStringLiteral("Ubuntu Sans")},
@@ -189,7 +187,7 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("gapsInner"), 8},
             {QStringLiteral("gapsOuter"), 10},
             {QStringLiteral("borderWidth"), 2},
-            {QStringLiteral("alwaysShowTitlebars"), true},
+            {QStringLiteral("alwaysShowTitlebars"), false},
             {QStringLiteral("floatingSnap"), true},
             {QStringLiteral("snapDistance"), 32},
         {QStringLiteral("enableHotarea"), true},
@@ -424,13 +422,16 @@ QJsonObject SettingsStore::loadSettings() const {
     const QJsonObject user = readJsonObjectFile(settingsPath());
     if (!user.isEmpty()) {
         base = mergeObjects(base, user);
-        if (user.value(QStringLiteral("version")).toInt(1) < 2) {
+        const int userVer = user.value(QStringLiteral("version")).toInt(1);
+        if (userVer < 3) {
             QJsonObject win = base.value(QStringLiteral("windowing")).toObject();
-            win.insert(QStringLiteral("sloppyFocus"), false);
-            win.insert(QStringLiteral("workspaceMode"), QStringLiteral("float"));
-            win.insert(QStringLiteral("alwaysShowTitlebars"), true);
+            if (userVer < 2) {
+                win.insert(QStringLiteral("sloppyFocus"), false);
+                win.insert(QStringLiteral("workspaceMode"), QStringLiteral("float"));
+            }
+            win.insert(QStringLiteral("alwaysShowTitlebars"), false);
             base.insert(QStringLiteral("windowing"), win);
-            base.insert(QStringLiteral("version"), 2);
+            base.insert(QStringLiteral("version"), 3);
             writeJsonObjectAtomic(settingsPath(), base);
         }
     }

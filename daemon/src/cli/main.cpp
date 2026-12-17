@@ -32,6 +32,15 @@ int callDaemonBool(const QString& method, const QVariantList& args = {}) {
     return 0;
 }
 
+QString resolveQuickshellBin() {
+    const QString qs = QStandardPaths::findExecutable(QStringLiteral("qs"));
+    if (!qs.isEmpty()) {
+        return qs;
+    }
+    const QString full = QStandardPaths::findExecutable(QStringLiteral("quickshell"));
+    return full.isEmpty() ? QStringLiteral("qs") : full;
+}
+
 QString resolveYohakuShellDir() {
     const QString env = qEnvironmentVariable("XDG_CONFIG_HOME");
     const QString cfg = (env.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : env)
@@ -222,21 +231,21 @@ int main(int argc, char* argv[]) {
     }
 
     if (cmd == QStringLiteral("drawer")) {
-        return QProcess::startDetached(QStringLiteral("qs"),
-                                       {QStringLiteral("-p"), resolveYohakuShellDir(),
-                                        QStringLiteral("--any-display"),
-                                        QStringLiteral("ipc"), QStringLiteral("call"),
-                                        QStringLiteral("yohaku"), QStringLiteral("toggleDrawer")})
+        return QProcess::startDetached(resolveQuickshellBin(),
+                                       {QStringLiteral("ipc"), QStringLiteral("--any-display"),
+                                        QStringLiteral("-p"), resolveYohakuShellDir(),
+                                        QStringLiteral("call"), QStringLiteral("yohaku"),
+                                        QStringLiteral("toggleDrawer")})
                    ? 0
                    : 1;
     }
 
     if (cmd == QStringLiteral("lock")) {
-        return QProcess::startDetached(QStringLiteral("qs"),
-                                       {QStringLiteral("-p"), resolveYohakuShellDir(),
-                                        QStringLiteral("--any-display"),
-                                        QStringLiteral("ipc"), QStringLiteral("call"),
-                                        QStringLiteral("yohaku"), QStringLiteral("lock")})
+        return QProcess::startDetached(resolveQuickshellBin(),
+                                       {QStringLiteral("ipc"), QStringLiteral("--any-display"),
+                                        QStringLiteral("-p"), resolveYohakuShellDir(),
+                                        QStringLiteral("call"), QStringLiteral("yohaku"),
+                                        QStringLiteral("lock")})
                    ? 0
                    : 1;
     }
@@ -251,43 +260,51 @@ int main(int argc, char* argv[]) {
     if (cmd == QStringLiteral("screenshot")) {
         const QString mode = args.size() >= 3 ? args.at(2).trimmed().toLower() : QStringLiteral("ui");
         if (mode == QStringLiteral("ui") || mode.isEmpty()) {
-            return QProcess::startDetached(QStringLiteral("qs"),
-                                           {QStringLiteral("-p"), resolveYohakuShellDir(),
-                                            QStringLiteral("--any-display"),
-                                            QStringLiteral("ipc"), QStringLiteral("call"),
-                                            QStringLiteral("yohaku"), QStringLiteral("toggleScreenshot")})
+            return QProcess::startDetached(resolveQuickshellBin(),
+                                           {QStringLiteral("ipc"), QStringLiteral("--any-display"),
+                                            QStringLiteral("-p"), resolveYohakuShellDir(),
+                                            QStringLiteral("call"), QStringLiteral("yohaku"),
+                                            QStringLiteral("toggleScreenshot")})
                        ? 0
                        : 1;
         }
         const yohaku::SettingsStore store;
         const QJsonObject sh = store.loadSettings().value(QStringLiteral("shell")).toObject();
         QString dir = sh.value(QStringLiteral("screenshotDir")).toString(QStringLiteral("~/Pictures/Screenshots"));
-        if (dir.startsWith(QStringLiteral("~/"))) {
+        if (dir == QStringLiteral("~")) {
+            dir = QDir::homePath();
+        } else if (dir.startsWith(QStringLiteral("~/"))) {
             dir = QDir::homePath() + dir.mid(1);
         }
         const bool copyClip = sh.value(QStringLiteral("screenshotCopyClipboard")).toBool(true);
         const bool includeCursor = sh.value(QStringLiteral("screenshotIncludeCursor")).toBool(false);
         const QString script = QStringLiteral(
             "set -e\n"
-            "DIR=\"$1\"; MODE=\"$2\"; CLIP=\"$3\"; CUR=\"$4\"\n"
+            "DIR=\"$1\"; MODE=\"$2\"; CLIP=\"$3\"; CUR=\"$4\"; SHELLDIR=\"$5\"\n"
             "mkdir -p \"$DIR\"\n"
             "if [ \"$MODE\" = \"folder\" ]; then exec xdg-open \"$DIR\"; fi\n"
+            "if ! command -v grim >/dev/null 2>&1; then\n"
+            "  command -v notify-send >/dev/null 2>&1 && notify-send -u critical 'YohakuOS Screenshot' 'grim not installed' || true\n"
+            "  exit 1\n"
+            "fi\n"
             "OUT=\"$DIR/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png\"\n"
-            "ARGS=\"\"; [ \"$CUR\" = \"1\" ] && ARGS=\"-c\"\n"
+            "ARGS=(); [ \"$CUR\" = \"1\" ] && ARGS+=(\"-c\")\n"
             "if [ \"$MODE\" = \"region\" ] && command -v slurp >/dev/null 2>&1; then\n"
             "  GEOM=$(slurp) || exit 0\n"
-            "  grim $ARGS -g \"$GEOM\" \"$OUT\"\n"
+            "  grim \"${ARGS[@]}\" -g \"$GEOM\" \"$OUT\"\n"
             "elif [ \"$MODE\" = \"delay\" ]; then\n"
             "  sleep 3\n"
-            "  grim $ARGS \"$OUT\"\n"
+            "  grim \"${ARGS[@]}\" \"$OUT\"\n"
             "else\n"
-            "  grim $ARGS \"$OUT\"\n"
+            "  grim \"${ARGS[@]}\" \"$OUT\"\n"
             "fi\n"
+            "[ -s \"$OUT\" ] || exit 1\n"
             "if [ \"$CLIP\" = \"1\" ] && command -v wl-copy >/dev/null 2>&1; then wl-copy --type image/png < \"$OUT\" || true; fi\n"
             "if command -v notify-send >/dev/null 2>&1; then notify-send -i camera-photo 'YohakuOS Screenshot' \"Saved $(basename \"$OUT\")\" || true; fi\n"
-            "if command -v qs >/dev/null 2>&1; then qs -p \"$5\" --any-display ipc call yohaku showOsd photo_camera 'Screenshot Saved' 1.0 >/dev/null 2>&1 || true; fi\n");
-        return QProcess::execute(QStringLiteral("sh"),
-                                 {QStringLiteral("-c"), script, QStringLiteral("sh"), dir, mode,
+            "QS_BIN=\"$(command -v qs || command -v quickshell || true)\"\n"
+            "if [ -n \"$QS_BIN\" ]; then \"$QS_BIN\" ipc --any-display -p \"$SHELLDIR\" call yohaku showOsd photo_camera 'Screenshot Saved' 1.0 >/dev/null 2>&1 || true; fi\n");
+        return QProcess::execute(QStringLiteral("bash"),
+                                 {QStringLiteral("-c"), script, QStringLiteral("bash"), dir, mode,
                                   copyClip ? QStringLiteral("1") : QStringLiteral("0"),
                                   includeCursor ? QStringLiteral("1") : QStringLiteral("0"),
                                   resolveYohakuShellDir()}) == 0

@@ -5,7 +5,7 @@ import "components"
 import "pages"
 
 // Standalone macOS System Settings-style unified app (combines Control Center + OS & Shell settings).
-// Uses native MangoWC floating titlebar controls (no duplicate QML min/max/close buttons).
+// Renders sleek native Minimize / Maximize / Close controls cleanly inside the unified header bar.
 ApplicationWindow {
     id: win
 
@@ -272,7 +272,7 @@ ApplicationWindow {
         }
 
         // ============================================================
-        // RIGHT: Unified Settings Content Area (No duplicate min/max/close buttons)
+        // RIGHT: Unified Settings Content Area (Integrated Window Controls)
         // ============================================================
         ColumnLayout {
             Layout.fillWidth: true
@@ -289,6 +289,16 @@ ApplicationWindow {
                     onActiveChanged: {
                         if (active) {
                             win.startSystemMove();
+                        }
+                    }
+                }
+
+                TapHandler {
+                    onDoubleTapped: {
+                        if (win.visibility === Window.Maximized) {
+                            win.showNormal();
+                        } else {
+                            win.showMaximized();
                         }
                     }
                 }
@@ -329,6 +339,73 @@ ApplicationWindow {
                         text: "Live Sync"
                         active: false
                         onClicked: hub.reloadState()
+                    }
+
+                    // Integrated Window Controls (inside header bar — no external detached bar)
+                    Row {
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 7
+
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            color: minWinMa.containsMouse ? "#F59E0B" : Qt.rgba(0.96, 0.62, 0.04, 0.85)
+                            Text {
+                                anchors.centerIn: parent
+                                text: "–"
+                                font.family: "Sora"; font.pixelSize: 11; font.weight: Font.Bold
+                                color: "#FFFFFF"
+                            }
+                            MouseArea {
+                                id: minWinMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.showMinimized()
+                            }
+                        }
+
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            color: maxWinMa.containsMouse ? "#10B981" : Qt.rgba(0.06, 0.72, 0.50, 0.85)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 7; height: 7; radius: 1.5
+                                color: "transparent"
+                                border.width: 1.5
+                                border.color: "#FFFFFF"
+                            }
+                            MouseArea {
+                                id: maxWinMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (win.visibility === Window.Maximized) {
+                                        win.showNormal();
+                                    } else {
+                                        win.showMaximized();
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            color: clsWinMa.containsMouse ? "#F43F5E" : Qt.rgba(0.95, 0.25, 0.37, 0.88)
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Bold
+                                color: "#FFFFFF"
+                            }
+                            MouseArea {
+                                id: clsWinMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.close()
+                            }
+                        }
                     }
                 }
             }

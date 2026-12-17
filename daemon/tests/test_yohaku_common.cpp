@@ -65,7 +65,8 @@ private slots:
         QVERIFY(mangoTheme.open(QIODevice::ReadOnly));
         const QString mangoText = QString::fromUtf8(mangoTheme.readAll());
         QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
-        QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=0")));
+        QVERIFY(mangoText.contains(QStringLiteral("floating_titlebar=0")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_border_resize=1")));
         QVERIFY(mangoText.contains(QStringLiteral("numlock_on=1")));
         QVERIFY(mangoText.contains(QStringLiteral("tap_and_drag=1")));
@@ -74,6 +75,22 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("axis_scroll_factor=1.00")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
+
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.3.2 screenshot binds + CSD rules
+        QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
+        QVERIFY(oldCfg.open(QIODevice::WriteOnly));
+        oldCfg.write("always_show_group_bar=1\nfloating_titlebar=1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
+        oldCfg.close();
+        QVERIFY(sync.applyAll(false));
+        QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
+        QVERIFY(newCfg.open(QIODevice::ReadOnly));
+        const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.3.2")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));
+        QCOMPARE(migratedCfg.count(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")), 1);
     }
 
     void testDBusMenuMnemonicAndHexConversion() {
@@ -118,9 +135,10 @@ private slots:
         v1File.close();
         yohaku::SettingsStore migStore(migCfg, migDir.path() + QStringLiteral("/data"));
         const QJsonObject migrated = migStore.loadSettings();
-        QCOMPARE(migrated.value(QStringLiteral("version")).toInt(), 2);
+        QCOMPARE(migrated.value(QStringLiteral("version")).toInt(), 3);
         QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), false);
         QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("workspaceMode")).toString(), QStringLiteral("float"));
+        QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("alwaysShowTitlebars")).toBool(), false);
         QVERIFY(migStore.setValue(QStringLiteral("windowing.sloppyFocus"), true));
         QCOMPARE(migStore.loadSettings().value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), true);
 

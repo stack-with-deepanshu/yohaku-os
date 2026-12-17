@@ -1,13 +1,11 @@
 {
-  "version": 2,
+  "version": 3,
   "appearance": {
     "themeMode": "twilight",
     "accentColor": "",
     "useWallpaperPalette": false,
     "wallpaperPath": "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png",
     "iconTheme": "Yohaku-Twilight",
-    "cursorTheme": "Yohaku-Cursor",
-    "cursorSize": 24,
     "cursorTheme": "Yohaku-Cursor",
     "cursorSize": 24,
     "fontDisplay": "Ubuntu Sans",
@@ -29,7 +27,7 @@
     "gapsInner": 8,
     "gapsOuter": 10,
     "borderWidth": 2,
-    "alwaysShowTitlebars": true,
+    "alwaysShowTitlebars": false,
     "floatingSnap": true,
     "snapDistance": 32,
     "enableHotarea": true,

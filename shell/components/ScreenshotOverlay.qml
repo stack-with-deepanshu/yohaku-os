@@ -75,7 +75,7 @@ PanelWindow {
             return;
         }
         ShellState.screenshotOpen = false;
-        captureDelayTimer.restart();
+        shotWin.runCaptureNow();
     }
 
     function runCaptureNow(): void {
@@ -88,18 +88,32 @@ PanelWindow {
 
         const script = [
             "set -e",
+            "sleep 0.25",
             "DIR=\"$1\"",
-            "DIR=\"${DIR/#\\~/$HOME}\"",
+            "case \"$DIR\" in",
+            "  '~') DIR=\"$HOME\" ;;",
+            "  '~/'*) DIR=\"$HOME/${DIR#\\~/}\" ;;",
+            "esac",
             "mkdir -p \"$DIR\"",
+            "if ! command -v grim >/dev/null 2>&1; then",
+            "  if command -v notify-send >/dev/null 2>&1; then",
+            "    notify-send -u critical 'YohakuOS Screenshot' 'grim is not installed (run: sudo apt install -y grim slurp wl-clipboard)' || true",
+            "  fi",
+            "  exit 1",
+            "fi",
             "OUT=\"$DIR/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png\"",
-            "ARGS=\"\"",
-            "[ \"$2\" = \"1\" ] && ARGS=\"$ARGS -c\"",
+            "ARGS=()",
+            "[ \"$2\" = \"1\" ] && ARGS+=(\"-c\")",
             "if [ \"$3\" = \"region\" ] && [ -n \"$4\" ]; then",
-            "  grim $ARGS -g \"$4\" \"$OUT\"",
+            "  grim \"${ARGS[@]}\" -g \"$4\" \"$OUT\"",
             "elif [ -n \"$5\" ] && [ \"$3\" = \"screen\" ]; then",
-            "  grim $ARGS -o \"$5\" \"$OUT\"",
+            "  grim \"${ARGS[@]}\" -o \"$5\" \"$OUT\" || grim \"${ARGS[@]}\" \"$OUT\"",
             "else",
-            "  grim $ARGS \"$OUT\"",
+            "  grim \"${ARGS[@]}\" \"$OUT\"",
+            "fi",
+            "if [ ! -s \"$OUT\" ]; then",
+            "  command -v notify-send >/dev/null 2>&1 && notify-send -u critical 'YohakuOS Screenshot' 'Capture failed' || true",
+            "  exit 1",
             "fi",
             "if [ \"$6\" = \"1\" ] && command -v wl-copy >/dev/null 2>&1; then",
             "  wl-copy --type image/png < \"$OUT\" || true",
@@ -107,19 +121,13 @@ PanelWindow {
             "if command -v notify-send >/dev/null 2>&1; then",
             "  notify-send -i camera-photo 'YohakuOS Screenshot' \"Saved $(basename \"$OUT\")\" || true",
             "fi",
-            "if command -v qs >/dev/null 2>&1; then",
-            "  qs -p /usr/share/yohaku/shell --any-display ipc call yohaku showOsd photo_camera \"Screenshot Saved\" 1.0 >/dev/null 2>&1 || true",
+            "QS_BIN=\"$(command -v qs || command -v quickshell || true)\"",
+            "if [ -n \"$QS_BIN\" ]; then",
+            "  \"$QS_BIN\" ipc --any-display -p /usr/share/yohaku/shell call yohaku showOsd photo_camera \"Screenshot Saved\" 1.0 >/dev/null 2>&1 || true",
             "fi"
         ].join("\n");
 
-        Quickshell.execDetached(["sh", "-c", script, "sh", dirRaw, includeCursor, mode, reg, outputName, copyClip]);
-    }
-
-    Timer {
-        id: captureDelayTimer
-        interval: 210
-        repeat: false
-        onTriggered: shotWin.runCaptureNow()
+        Quickshell.execDetached(["bash", "-c", script, "bash", dirRaw, includeCursor, mode, reg, outputName, copyClip]);
     }
 
     Timer {
@@ -131,7 +139,7 @@ PanelWindow {
             if (shotWin.countdownLeft <= 0) {
                 delayCountdownTimer.stop();
                 ShellState.screenshotOpen = false;
-                captureDelayTimer.restart();
+                shotWin.runCaptureNow();
             }
         }
     }
@@ -342,7 +350,7 @@ PanelWindow {
                     text: "Folder"
                     onClicked: {
                         ShellState.screenshotOpen = false;
-                        Quickshell.execDetached(["sh", "-c", "D=\"$1\"; D=\"${D/#\\~/$HOME}\"; mkdir -p \"$D\" && exec xdg-open \"$D\"", "sh", Theme.screenshotDir || "~/Pictures/Screenshots"]);
+                        Quickshell.execDetached(["bash", "-c", "D=\"$1\"; case \"$D\" in '~') D=\"$HOME\";; '~/'*) D=\"$HOME/${D#\\~/}\";; esac; mkdir -p \"$D\" && exec xdg-open \"$D\"", "bash", Theme.screenshotDir || "~/Pictures/Screenshots"]);
                     }
                 }
 
