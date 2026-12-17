@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1400" height="820" viewBox="0 0 1400 820">
+  <defs>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="473" y="34.2" width="454" height="378.63" data-vc-blend="screen" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha"><feFuncA type="linear" slope="255"/></feComponentTransfer><feMorphology operator="dilate" radius="0.25"/><feGaussianBlur stdDeviation="13.05" result="glow"/><feFlood flood-color="#ff7a94" flood-opacity="0.38"/><feComposite in2="glow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-1" x1="700" y1="75.6" x2="700" y2="446.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe6a8"/>
+      <stop offset="0.45" stop-color="#ff8878"/>
+      <stop offset="1" stop-color="#cc387b"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="700" y1="267" x2="700" y2="496.1" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5c229e"/>
+      <stop offset="1" stop-color="#260f4d" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-3" x1="697.1" y1="267" x2="410" y2="475.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffa6e8"/>
+      <stop offset="0.5" stop-color="#d452ce"/>
+      <stop offset="1" stop-color="#6422a8"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-4" x1="697.1" y1="267" x2="1004.5" y2="458.4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff9be2"/>
+      <stop offset="0.45" stop-color="#a43ab8"/>
+      <stop offset="1" stop-color="#451882"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-5" x1="697.1" y1="267" x2="682.6" y2="359.8" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe8fa"/>
+      <stop offset="1" stop-color="#ee7ad6"/>
+    </linearGradient>
+  </defs>
+  <title>yohaku-logo-twilight-emblem</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g filter="url(#filter-1)">
+      <polygon points="546.79,365.96 544.01,361.77 541.34,357.5 538.78,353.16 536.35,348.75 534.03,344.28 531.84,339.74 529.77,335.15 527.83,330.51 526.01,325.81 524.32,321.07 522.76,316.28 521.33,311.45 520.03,306.59 518.87,301.69 517.84,296.76 516.94,291.8 516.18,286.83 515.55,281.83 515.06,276.82 514.7,271.8 514.48,266.76 514.4,261.73 514.45,256.69 514.65,251.66 514.97,246.64 515.44,241.62 516.03,236.62 516.77,231.64 517.64,226.68 518.64,221.75 519.78,216.84 521.05,211.97 522.45,207.13 523.98,202.34 525.64,197.58 527.43,192.88 529.35,188.22 531.39,183.62 533.56,179.07 535.85,174.59 538.26,170.17 540.79,165.81 543.43,161.53 546.2,157.32 549.07,153.18 552.06,149.13 555.15,145.15 558.35,141.27 561.66,137.47 565.07,133.76 568.57,130.15 572.18,126.63 575.88,123.21 579.66,119.9 583.54,116.68 587.51,113.58 591.55,110.58 595.68,107.69 599.88,104.92 604.16,102.26 608.5,99.72 612.92,97.3 617.4,95 621.94,92.82 626.53,90.76 631.18,88.83 635.89,87.03 640.63,85.35 645.43,83.8 650.26,82.39 655.13,81.11 660.03,79.95 664.96,78.94 669.92,78.05 674.9,77.31 679.9,76.69 684.91,76.21 689.93,75.87 694.96,75.67 700,75.6 705.04,75.67 710.07,75.87 715.09,76.21 720.1,76.69 725.1,77.31 730.08,78.05 735.04,78.94 739.97,79.95 744.87,81.11 749.74,82.39 754.57,83.8 759.37,85.35 764.11,87.03 768.82,88.83 773.47,90.76 778.06,92.82 782.6,95 787.08,97.3 791.5,99.72 795.84,102.26 800.12,104.92 804.32,107.69 808.45,110.58 812.49,113.58 816.46,116.68 820.34,119.9 824.12,123.21 827.82,126.63 831.43,130.15 834.93,133.76 838.34,137.47 841.65,141.27 844.85,145.15 847.94,149.13 850.93,153.18 853.8,157.32 856.57,161.53 859.21,165.81 861.74,170.17 864.15,174.59 866.44,179.07 868.61,183.62 870.65,188.22 872.57,192.88 874.36,197.58 876.02,202.34 877.55,207.13 878.95,211.97 880.22,216.84 881.36,221.75 882.36,226.68 883.23,231.64 883.97,236.62 884.56,241.62 885.03,246.64 885.35,251.66 885.55,256.69 885.6,261.73 885.52,266.76 885.3,271.8 884.94,276.82 884.45,281.83 883.82,286.83 883.06,291.8 882.16,296.76 881.13,301.69 879.97,306.59 878.67,311.45 877.24,316.28 875.68,321.07 873.99,325.81 872.17,330.51 870.23,335.15 870.23,338.07 853.7,327.9 818.9,345.3 697.1,261.2 546.79,371.43" fill="url(#linear-gradient-1)"/>
+    </g>
+    <polygon points="199.75,475.8 460.75,359.8 523.1,380.1 697.1,249.6 818.9,336.6 853.7,316.3 929.1,365.6 1185.75,475.8 700,520.75" fill="#0f0c24"/>
+    <polygon points="214.25,475.8 460.75,371.4 523.1,390.25 697.1,267 816,351.1 853.7,330.8 926.2,377.2 1171.25,475.8 975.5,433.75 871.1,477.25 792.8,420.7 697.1,496.1 595.6,423.6 489.75,478.7 412.9,435.2" fill="url(#linear-gradient-2)"/>
+    <polygon points="344.75,438.1 460.75,371.4 523.1,390.25 697.1,267 697.1,429.4 601.4,391.7 494.1,475.8 552.1,409.1" fill="url(#linear-gradient-3)"/>
+    <polygon points="697.1,267 816,351.1 853.7,330.8 926.2,377.2 1084.25,449.7 910.25,423.6 837.75,458.4 769.6,394.6 697.1,429.4" fill="url(#linear-gradient-4)"/>
+    <polygon points="607.2,336.6 697.1,267 723.2,293.1 682.6,359.8" fill="url(#linear-gradient-5)"/>
+    <text transform="matrix(1 0 0 1 700 665.75)" x="21.344" y="0" xml:space="preserve" font-family="&apos;Avenir Next&apos;, sans-serif" font-size="133.4" fill="#ffffff" letter-spacing="42.688" text-anchor="middle"><tspan x="21.344" y="0">Yohaku</tspan></text>
+  </g>
+</svg>

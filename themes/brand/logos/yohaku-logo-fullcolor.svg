@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1800" height="1100" viewBox="0 0 1800 1100">
+  <defs>
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="607.61" y="92.09" width="584.78" height="461.44" data-vc-blend="screen" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha"><feFuncA type="linear" slope="255"/></feComponentTransfer><feMorphology operator="dilate" radius="0.25"/><feGaussianBlur stdDeviation="16.02" result="glow"/><feFlood flood-color="#ff7a94" flood-opacity="0.38"/><feComposite in2="glow" operator="in" result="paint"/><feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="linear-gradient-1" x1="900" y1="142.4" x2="900" y2="626.56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe0a3"/>
+      <stop offset="0.48" stop-color="#ff847a"/>
+      <stop offset="1" stop-color="#d94080"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="900" y1="334.64" x2="900" y2="667.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38186e"/>
+      <stop offset="0.62" stop-color="#200d4a"/>
+      <stop offset="1" stop-color="#11082b" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-3" x1="900" y1="334.64" x2="437.2" y2="630.12" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#f0d8ff"/>
+      <stop offset="1" stop-color="#b37df5"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-4" x1="900" y1="334.64" x2="1434" y2="626.56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9b5ff0"/>
+      <stop offset="0.6" stop-color="#642ab5"/>
+      <stop offset="1" stop-color="#2a115c" stop-opacity="0.75"/>
+    </linearGradient>
+    <filter id="filter-2" filterUnits="userSpaceOnUse" x="134.38" y="441.22" width="1531.24" height="352.88" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="23.14"/></filter>
+    <radialGradient id="radial-gradient-1" cx="900" cy="598.08" r="685.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#804ad1" stop-opacity="0.42"/>
+      <stop offset="0.48" stop-color="#55289e" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#26124d" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="filter-3" filterUnits="userSpaceOnUse" x="339.08" y="475.04" width="712.44" height="210.48" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="14.24"/></filter>
+    <radialGradient id="radial-gradient-2" cx="695.3" cy="580.28" r="311.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b27df5" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#b27df5" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="filter-4" filterUnits="userSpaceOnUse" x="712.88" y="482.16" width="748.04" height="217.6" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="14.24"/></filter>
+    <radialGradient id="radial-gradient-3" cx="1086.9" cy="590.96" r="329.3" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9a5ee0" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#9a5ee0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="filter-5" filterUnits="userSpaceOnUse" x="428.08" y="496.4" width="943.84" height="224.72" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="14.24"/></filter>
+    <radialGradient id="radial-gradient-4" cx="900" cy="608.76" r="427.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c694ff" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#c694ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <title>yohaku-logo-fullcolor-svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <g filter="url(#filter-1)">
+      <polygon points="686.55,498.67 683.53,492.84 680.67,486.93 677.97,480.94 675.43,474.88 673.06,468.75 670.86,462.57 668.83,456.32 666.96,450.02 665.27,443.68 663.75,437.29 662.4,430.86 661.23,424.4 660.24,417.9 659.42,411.39 658.78,404.85 658.31,398.3 658.03,391.74 657.92,385.17 657.99,378.6 658.24,372.04 658.67,365.49 659.27,358.95 660.05,352.43 661.01,345.93 662.14,339.46 663.45,333.02 664.94,326.62 666.59,320.27 668.42,313.96 670.42,307.7 672.58,301.5 674.92,295.36 677.42,289.29 680.08,283.29 682.91,277.36 685.9,271.51 689.04,265.74 692.34,260.06 695.79,254.48 699.39,248.98 703.14,243.59 707.04,238.3 711.07,233.12 715.25,228.05 719.56,223.1 724.01,218.26 728.58,213.55 733.28,208.96 738.1,204.5 743.04,200.18 748.1,195.99 753.27,191.94 758.55,188.03 763.93,184.26 769.41,180.64 774.99,177.18 780.66,173.86 786.42,170.7 792.26,167.7 798.18,164.85 804.18,162.17 810.24,159.66 816.37,157.3 822.57,155.12 828.82,153.1 835.12,151.26 841.47,149.58 847.87,148.08 854.3,146.75 860.77,145.6 867.26,144.62 873.78,143.82 880.32,143.2 886.87,142.76 893.43,142.49 900,142.4 906.57,142.49 913.13,142.76 919.68,143.2 926.22,143.82 932.74,144.62 939.23,145.6 945.7,146.75 952.13,148.08 958.53,149.58 964.88,151.26 971.18,153.1 977.43,155.12 983.63,157.3 989.76,159.66 995.82,162.17 1001.82,164.85 1007.74,167.7 1013.58,170.7 1019.34,173.86 1025.01,177.18 1030.59,180.64 1036.07,184.26 1041.45,188.03 1046.73,191.94 1051.9,195.99 1056.96,200.18 1061.9,204.5 1066.72,208.96 1071.42,213.55 1075.99,218.26 1080.44,223.1 1084.75,228.05 1088.93,233.12 1092.96,238.3 1096.86,243.59 1100.61,248.98 1104.21,254.48 1107.66,260.06 1110.96,265.74 1114.1,271.51 1117.09,277.36 1119.92,283.29 1122.58,289.29 1125.08,295.36 1127.42,301.5 1129.58,307.7 1131.58,313.96 1133.41,320.27 1135.06,326.62 1136.55,333.02 1137.86,339.46 1138.99,345.93 1139.95,352.43 1140.73,358.95 1141.33,365.49 1141.76,372.04 1142.01,378.6 1142.08,385.17 1141.97,391.74 1141.69,398.3 1141.22,404.85 1140.58,411.39 1139.76,417.9 1138.77,424.4 1137.6,430.86 1136.25,437.29 1134.73,443.68 1133.04,450.02 1131.17,456.32 1129.14,462.57 1129.14,466.43 1099.36,448.56 1049.52,466.36 900,348.88 686.55,503.22" fill="url(#linear-gradient-1)"/>
+    </g>
+    <polygon points="214.7,630.12 588.5,484.16 668.6,505.52 900,334.64 1049.52,455.68 1099.36,437.88 1206.16,501.96 1567.5,630.12 1273.8,637.24 900,667.5 526.2,637.24" fill="url(#linear-gradient-2)"/>
+    <polygon points="214.7,630.12 588.5,484.16 668.6,505.52 713.1,537.56 600.96,541.12 481.7,573.16" fill="url(#linear-gradient-3)"/>
+    <polygon points="517.3,598.08 704.2,498.4 778.96,452.12 850.16,501.96 754.04,530.44 654.36,598.08 700.64,537.56" fill="url(#linear-gradient-3)"/>
+    <polygon points="668.6,619.44 814.56,484.16 900,334.64 924.92,373.8 885.76,466.36 949.84,537.56 867.96,505.52 803.88,566.04 784.3,530.44" fill="url(#linear-gradient-3)"/>
+    <polygon points="900,334.64 1049.52,455.68 1099.36,437.88 1206.16,501.96 1531.9,626.56 1300.5,580.28 1158.1,526.88 1110.04,583.84 1013.92,494.84 939.16,420.08" fill="url(#linear-gradient-4)"/>
+    <polygon points="949.84,477.04 1099.36,590.96 1013.92,573.16 924.92,509.08" fill="url(#linear-gradient-4)"/>
+    <g filter="url(#filter-2)">
+      <ellipse cx="900" cy="617.66" rx="694.2" ry="105.02" fill="url(#radial-gradient-1)"/>
+    </g>
+    <g filter="url(#filter-3)">
+      <ellipse cx="695.3" cy="580.28" rx="311.5" ry="60.52" fill="url(#radial-gradient-2)"/>
+    </g>
+    <g filter="url(#filter-4)">
+      <ellipse cx="1086.9" cy="590.96" rx="329.3" ry="64.08" fill="url(#radial-gradient-3)"/>
+    </g>
+    <g filter="url(#filter-5)">
+      <ellipse cx="900" cy="608.76" rx="427.2" ry="67.64" fill="url(#radial-gradient-4)"/>
+    </g>
+    <text transform="matrix(1 0 0 1 900 863.3)" x="26.202" y="0" xml:space="preserve" font-family="&apos;Avenir Next&apos;, sans-serif" font-size="163.76" fill="#ffffff" letter-spacing="52.403" text-anchor="middle"><tspan x="26.202" y="0">Yohaku</tspan></text>
+  </g>
+</svg>
