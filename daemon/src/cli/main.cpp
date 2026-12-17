@@ -56,6 +56,8 @@ void printHelp(QTextStream& out) {
         << "  yohaku settings                 Launch Unified Control Hub (yohaku-hub)\n"
         << "  yohaku drawer                   Toggle Full App Drawer\n"
         << "  yohaku overview                 Toggle Mutter-style Workspace Overview\n"
+        << "  yohaku screenshot [ui|full|region|delay|folder]\n"
+        << "                                Open Screenshot Studio or capture immediately\n"
         << "  yohaku lock                     Lock Wayland session\n"
         << "  yohaku snapshot [list|create <desc>]\n"
         << "                                Manage Time Vault snapshots\n"
@@ -242,6 +244,53 @@ int main(int argc, char* argv[]) {
     if (cmd == QStringLiteral("overview")) {
         return QProcess::startDetached(QStringLiteral("mmsg"),
                                        {QStringLiteral("dispatch"), QStringLiteral("toggleworkspaceoverview,all")})
+                   ? 0
+                   : 1;
+    }
+
+    if (cmd == QStringLiteral("screenshot")) {
+        const QString mode = args.size() >= 3 ? args.at(2).trimmed().toLower() : QStringLiteral("ui");
+        if (mode == QStringLiteral("ui") || mode.isEmpty()) {
+            return QProcess::startDetached(QStringLiteral("qs"),
+                                           {QStringLiteral("-p"), resolveYohakuShellDir(),
+                                            QStringLiteral("--any-display"),
+                                            QStringLiteral("ipc"), QStringLiteral("call"),
+                                            QStringLiteral("yohaku"), QStringLiteral("toggleScreenshot")})
+                       ? 0
+                       : 1;
+        }
+        const yohaku::SettingsStore store;
+        const QJsonObject sh = store.loadSettings().value(QStringLiteral("shell")).toObject();
+        QString dir = sh.value(QStringLiteral("screenshotDir")).toString(QStringLiteral("~/Pictures/Screenshots"));
+        if (dir.startsWith(QStringLiteral("~/"))) {
+            dir = QDir::homePath() + dir.mid(1);
+        }
+        const bool copyClip = sh.value(QStringLiteral("screenshotCopyClipboard")).toBool(true);
+        const bool includeCursor = sh.value(QStringLiteral("screenshotIncludeCursor")).toBool(false);
+        const QString script = QStringLiteral(
+            "set -e\n"
+            "DIR=\"$1\"; MODE=\"$2\"; CLIP=\"$3\"; CUR=\"$4\"\n"
+            "mkdir -p \"$DIR\"\n"
+            "if [ \"$MODE\" = \"folder\" ]; then exec xdg-open \"$DIR\"; fi\n"
+            "OUT=\"$DIR/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png\"\n"
+            "ARGS=\"\"; [ \"$CUR\" = \"1\" ] && ARGS=\"-c\"\n"
+            "if [ \"$MODE\" = \"region\" ] && command -v slurp >/dev/null 2>&1; then\n"
+            "  GEOM=$(slurp) || exit 0\n"
+            "  grim $ARGS -g \"$GEOM\" \"$OUT\"\n"
+            "elif [ \"$MODE\" = \"delay\" ]; then\n"
+            "  sleep 3\n"
+            "  grim $ARGS \"$OUT\"\n"
+            "else\n"
+            "  grim $ARGS \"$OUT\"\n"
+            "fi\n"
+            "if [ \"$CLIP\" = \"1\" ] && command -v wl-copy >/dev/null 2>&1; then wl-copy --type image/png < \"$OUT\" || true; fi\n"
+            "if command -v notify-send >/dev/null 2>&1; then notify-send -i camera-photo 'YohakuOS Screenshot' \"Saved $(basename \"$OUT\")\" || true; fi\n"
+            "if command -v qs >/dev/null 2>&1; then qs -p \"$5\" --any-display ipc call yohaku showOsd photo_camera 'Screenshot Saved' 1.0 >/dev/null 2>&1 || true; fi\n");
+        return QProcess::execute(QStringLiteral("sh"),
+                                 {QStringLiteral("-c"), script, QStringLiteral("sh"), dir, mode,
+                                  copyClip ? QStringLiteral("1") : QStringLiteral("0"),
+                                  includeCursor ? QStringLiteral("1") : QStringLiteral("0"),
+                                  resolveYohakuShellDir()}) == 0
                    ? 0
                    : 1;
     }

@@ -7,16 +7,27 @@ ColumnLayout {
     readonly property var pal: hub.palette
     readonly property var pwr: (hub.settings && hub.settings.power) ? hub.settings.power : ({})
 
+    property var audioSinks: []
+    property var micInfo: ({ volume: 80, muted: false })
+
+    function refreshAudioExtras() {
+        audioSinks = hub.getAudioSinks();
+        micInfo = hub.getMicStatus();
+    }
+
+    Component.onCompleted: refreshAudioExtras()
+    onVisibleChanged: if (visible) refreshAudioExtras()
+
     Item { Layout.preferredHeight: 6 }
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "Sound (PipeWire / WirePlumber)"
-        subtitle: "Adjust default sink output level and mute status."
+        title: "Sound Output & Microphone (PipeWire)"
+        subtitle: "Switch default output sink, adjust speaker level & control microphone input."
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: `Master Volume (${hub.volumePercent}%)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            Text { Layout.fillWidth: true; text: `Master Output Volume (${hub.volumePercent}%)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
             HubChip { text: hub.audioMuted ? "Unmute" : "Mute"; active: hub.audioMuted; onClicked: hub.toggleAudioMute() }
         }
 
@@ -26,12 +37,74 @@ ColumnLayout {
             value: hub.volumePercent
             onValueCommitted: (v) => hub.setVolumePercent(Math.round(v))
         }
+
+        Text {
+            visible: audioSinks.length > 0
+            text: "Output Device"
+            font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium
+            color: pal.onSurface || "#181C1B"
+        }
+
+        Flow {
+            visible: audioSinks.length > 0
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: audioSinks
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.description || modelData.id
+                    active: modelData.active === true
+                    onClicked: {
+                        hub.setDefaultAudioSink(modelData.id);
+                        audioSinks = hub.getAudioSinks();
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: `Microphone Input (${micInfo.volume !== undefined ? micInfo.volume : 80}%)`
+                font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B"
+            }
+            HubChip {
+                text: micInfo.muted ? "Unmute Mic" : "Mute Mic"
+                active: micInfo.muted === true
+                onClicked: {
+                    hub.setMicMute(!(micInfo.muted === true));
+                    micInfo = hub.getMicStatus();
+                }
+            }
+        }
+
+        HubSlider {
+            Layout.fillWidth: true
+            from: 0; to: 120; stepSize: 2
+            value: micInfo.volume !== undefined ? micInfo.volume : 80
+            onValueCommitted: (v) => {
+                hub.setMicVolume(Math.round(v));
+                micInfo = hub.getMicStatus();
+            }
+        }
     }
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "Displays & Fractional Scaling (wlr-randr)"
-        subtitle: "Configure connected monitors and Night Light color temperature."
+        title: "Displays, Resolution, Scale & Rotation"
+        subtitle: "Configure connected monitors, refresh rate modes, fractional scale, brightness & Night Light."
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: `Built-in Backlight (${hub.brightnessPercent}%)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSlider {
+                from: 5; to: 100; stepSize: 1
+                value: hub.brightnessPercent
+                onValueCommitted: (v) => hub.setBrightnessPercent(Math.round(v))
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -42,22 +115,66 @@ ColumnLayout {
         Repeater {
             model: hub.displays
             delegate: Rectangle {
+                id: dispDel
                 required property var modelData
+                property string selectedMode: modelData.currentMode || ""
                 Layout.fillWidth: true
-                Layout.preferredHeight: 64
+                Layout.preferredHeight: dispCol.implicitHeight + 24
                 radius: 12
                 color: pal.surfaceLow || "#F1F4F2"
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 14; anchors.rightMargin: 14
-                    Column {
+
+                ColumnLayout {
+                    id: dispCol
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 12
+                    spacing: 8
+
+                    RowLayout {
                         Layout.fillWidth: true
-                        Text { text: modelData.name || "Output"; font.family: "Sora"; font.pixelSize: 13; font.weight: Font.DemiBold; color: pal.onSurface || "#181C1B" }
-                        Text { text: `Scale: ${modelData.scale || 1.0}x · ${modelData.transform || "normal"}`; font.family: "Red Hat Mono"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+                        Column {
+                            Layout.fillWidth: true
+                            Text {
+                                text: `${modelData.name || "Output"}${modelData.description ? " · " + modelData.description : ""}`
+                                font.family: "Sora"; font.pixelSize: 13; font.weight: Font.DemiBold; color: pal.onSurface || "#181C1B"
+                                elide: Text.ElideRight; width: parent.width
+                            }
+                            Text {
+                                text: `${modelData.resolution || "Auto"}  ·  Scale ${modelData.scale || 1.0}x  ·  Rot ${modelData.transform || "normal"}`
+                                font.family: "Red Hat Mono"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F"
+                            }
+                        }
                     }
-                    HubChip { text: "100%"; active: (modelData.scale || 1.0) === 1.0; onClicked: hub.applyDisplay(modelData.name, 1.0, modelData.transform || "normal") }
-                    HubChip { text: "125%"; active: (modelData.scale || 1.0) === 1.25; onClicked: hub.applyDisplay(modelData.name, 1.25, modelData.transform || "normal") }
-                    HubChip { text: "150%"; active: (modelData.scale || 1.0) === 1.5; onClicked: hub.applyDisplay(modelData.name, 1.5, modelData.transform || "normal") }
+
+                    Flow {
+                        visible: (modelData.modeStrings || []).length > 0
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: (modelData.modeStrings || []).slice(0, 6)
+                            delegate: HubChip {
+                                required property string modelData
+                                text: modelData
+                                active: (dispDel.selectedMode || dispDel.modelData.currentMode) === modelData
+                                onClicked: {
+                                    dispDel.selectedMode = modelData;
+                                    hub.applyDisplayFull(dispDel.modelData.name, modelData, dispDel.modelData.scale || 1.0, dispDel.modelData.transform || "normal");
+                                }
+                            }
+                        }
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        HubChip { text: "100%"; active: Math.abs((modelData.scale || 1.0) - 1.0) < 0.05; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, 1.0, modelData.transform || "normal") }
+                        HubChip { text: "125%"; active: Math.abs((modelData.scale || 1.0) - 1.25) < 0.05; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, 1.25, modelData.transform || "normal") }
+                        HubChip { text: "150%"; active: Math.abs((modelData.scale || 1.0) - 1.5) < 0.05; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, 1.5, modelData.transform || "normal") }
+                        HubChip { text: "200%"; active: Math.abs((modelData.scale || 1.0) - 2.0) < 0.05; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, 2.0, modelData.transform || "normal") }
+                        HubChip { text: "0°"; active: (modelData.transform || "normal") === "normal"; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "normal") }
+                        HubChip { text: "90°"; active: (modelData.transform || "") === "90"; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "90") }
+                        HubChip { text: "180°"; active: (modelData.transform || "") === "180"; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "180") }
+                        HubChip { text: "270°"; active: (modelData.transform || "") === "270"; onClicked: hub.applyDisplayFull(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "270") }
+                    }
                 }
             }
         }

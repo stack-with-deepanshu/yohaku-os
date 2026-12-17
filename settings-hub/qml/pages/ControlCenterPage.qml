@@ -193,5 +193,51 @@ ColumnLayout {
         }
     }
 
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Focus & Built-In Screenshot Studio"
+        subtitle: "Instant macOS-style capture tools and Notification Do Not Disturb"
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: "Do Not Disturb (Silence Popups)"
+                font.family: "Sora"; font.pixelSize: 13
+                color: pal.onSurface || "#181C1B"
+            }
+            HubSwitch {
+                checked: ((hub.settings && hub.settings.shell) ? hub.settings.shell : ({})).dndEnabled === true
+                onToggled: (v) => hub.setSetting("shell.dndEnabled", v)
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            HubChip {
+                text: "Screenshot Studio..."
+                active: true
+                onClicked: hub.launchScreenshot("")
+            }
+            HubChip {
+                text: "Capture Full Screen"
+                onClicked: hub.launchScreenshot("full")
+            }
+            HubChip {
+                text: "3s Delayed Shot"
+                onClicked: hub.launchScreenshot("delay")
+            }
+            HubChip {
+                text: "Screenshots Folder"
+                onClicked: hub.openScreenshotsFolder()
+            }
+            HubChip {
+                text: "Lock Screen"
+                onClicked: hub.sessionAction("lock")
+            }
+        }
+    }
+
     Item { Layout.preferredHeight: 24 }
 }

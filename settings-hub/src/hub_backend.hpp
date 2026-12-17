@@ -88,6 +88,30 @@ public:
     Q_INVOKABLE void refreshSnapshots();
     Q_INVOKABLE void createSnapshot(const QString& description);
     Q_INVOKABLE void launchTerminal();
+    Q_INVOKABLE QVariantMap getSystemSummary();
+    Q_INVOKABLE QVariantMap getBatteryInfo();
+    Q_INVOKABLE bool setHostName(const QString& newHost);
+    Q_INVOKABLE QVariantMap getDateTimeInfo();
+    Q_INVOKABLE void setNtpEnabled(bool enabled);
+    Q_INVOKABLE QVariantList getAudioSinks();
+    Q_INVOKABLE void setDefaultAudioSink(const QString& sinkName);
+    Q_INVOKABLE QVariantMap getMicStatus();
+    Q_INVOKABLE void setMicVolume(int pct);
+    Q_INVOKABLE void setMicMute(bool muted);
+    Q_INVOKABLE void disconnectWifi(const QString& iface);
+    Q_INVOKABLE void connectBluetoothDevice(const QString& mac);
+    Q_INVOKABLE void disconnectBluetoothDevice(const QString& mac);
+    Q_INVOKABLE void applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform);
+    Q_INVOKABLE QVariantMap getDefaultApps();
+    Q_INVOKABLE void setDefaultBrowser(const QString& desktopId);
+    Q_INVOKABLE QVariantList listInstalledApps();
+    Q_INVOKABLE void launchScreenshot(const QString& mode = QString());
+    Q_INVOKABLE void openScreenshotsFolder();
+    Q_INVOKABLE void clearClipboardHistory();
+    Q_INVOKABLE void reloadCompositor();
+    Q_INVOKABLE void restartShell();
+    Q_INVOKABLE QString runDoctor();
+    Q_INVOKABLE void sessionAction(const QString& action);
 
 signals:
     void stateChanged();

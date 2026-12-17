@@ -12,6 +12,8 @@ Singleton {
     property bool monitorOpen: false
     property bool powerMenuOpen: false
     property bool contextMenuOpen: false
+    property bool screenshotOpen: false
+    property string screenshotScreenName: ""
     property real contextMenuX: 160
     property real contextMenuY: 160
     property string contextMenuScreenName: ""
@@ -55,6 +57,7 @@ Singleton {
         powerMenuOpen = false;
         contextMenuOpen = false;
         promptDialogOpen = false;
+        screenshotOpen = false;
         activeGlobalMenuItem = null;
     }
 
@@ -100,6 +103,13 @@ Singleton {
         const next = !monitorOpen;
         closeAllPopups();
         monitorOpen = next;
+    }
+
+    function toggleScreenshot(screenName: string): void {
+        const next = !screenshotOpen;
+        closeAllPopups();
+        screenshotScreenName = screenName || "";
+        screenshotOpen = next;
     }
 
     function togglePowerMenu(): void {

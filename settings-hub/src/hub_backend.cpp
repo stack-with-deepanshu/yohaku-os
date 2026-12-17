@@ -1,5 +1,13 @@
 #include "hub_backend.hpp"
 
+#include <QDateTime>
+#include <QDirIterator>
+#include <QRegularExpression>
+#include <QStorageInfo>
+#include <QSysInfo>
+#include <QThread>
+#include <QTimeZone>
+
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -311,6 +319,17 @@ void HubBackend::refreshBluetooth() {
     if (!show.isEmpty()) {
         m_bluetoothEnabled = show.contains(QStringLiteral("Powered: yes"), Qt::CaseInsensitive);
     }
+    const QString connRaw = runCmd(QStringLiteral("bluetoothctl"), {QStringLiteral("devices"), QStringLiteral("Connected")});
+    QSet<QString> connectedMacs;
+    for (const QString& line : connRaw.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        if (line.startsWith(QStringLiteral("Device "))) {
+            const QString rest = line.mid(7);
+            const int sp = rest.indexOf(QLatin1Char(' '));
+            if (sp > 0) {
+                connectedMacs.insert(rest.left(sp).trimmed());
+            }
+        }
+    }
     const QString raw = runCmd(QStringLiteral("bluetoothctl"), {QStringLiteral("devices")});
     QVariantList devs;
     for (const QString& line : raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
@@ -318,9 +337,11 @@ void HubBackend::refreshBluetooth() {
             const QString rest = line.mid(7);
             const int sp = rest.indexOf(QLatin1Char(' '));
             if (sp > 0) {
+                const QString mac = rest.left(sp).trimmed();
                 devs.append(QVariantMap{
-                    {QStringLiteral("mac"), rest.left(sp)},
+                    {QStringLiteral("mac"), mac},
                     {QStringLiteral("name"), rest.mid(sp + 1)},
+                    {QStringLiteral("connected"), connectedMacs.contains(mac)},
                 });
             }
         }
@@ -393,12 +414,44 @@ void HubBackend::refreshDisplays() {
     const QString raw = runCmd(QStringLiteral("wlr-randr"), {QStringLiteral("--json")});
     const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
     if (doc.isArray()) {
-        m_displays = doc.array().toVariantList();
+        QVariantList normalized;
+        for (const QJsonValue& val : doc.array()) {
+            QVariantMap m = val.toObject().toVariantMap();
+            const QJsonArray modesArr = val.toObject().value(QStringLiteral("modes")).toArray();
+            QStringList modeStrings;
+            QString curMode;
+            QString resLabel = QStringLiteral("Auto");
+            for (const QJsonValue& mv : modesArr) {
+                const QJsonObject mo = mv.toObject();
+                const int w = mo.value(QStringLiteral("width")).toInt();
+                const int h = mo.value(QStringLiteral("height")).toInt();
+                const double r = mo.value(QStringLiteral("refresh")).toDouble();
+                if (w <= 0 || h <= 0) continue;
+                const QString mStr = r > 0.1
+                    ? QStringLiteral("%1x%2@%3Hz").arg(w).arg(h).arg(QString::number(r, 'f', 0))
+                    : QStringLiteral("%1x%2").arg(w).arg(h);
+                if (!modeStrings.contains(mStr)) {
+                    modeStrings.append(mStr);
+                }
+                if (mo.value(QStringLiteral("current")).toBool()) {
+                    curMode = mStr;
+                    resLabel = QStringLiteral("%1x%2 @ %3 Hz").arg(w).arg(h).arg(QString::number(r, 'f', 0));
+                }
+            }
+            m.insert(QStringLiteral("modeStrings"), modeStrings);
+            m.insert(QStringLiteral("currentMode"), curMode);
+            m.insert(QStringLiteral("resolution"), resLabel);
+            normalized.append(m);
+        }
+        m_displays = normalized;
     } else {
         m_displays = QVariantList{
             QVariantMap{
                 {QStringLiteral("name"), QStringLiteral("eDP-1")},
                 {QStringLiteral("description"), QStringLiteral("Built-in Display")},
+                {QStringLiteral("resolution"), QStringLiteral("Auto")},
+                {QStringLiteral("currentMode"), QString()},
+                {QStringLiteral("modeStrings"), QStringList{QStringLiteral("1920x1080@60Hz"), QStringLiteral("1600x900@60Hz")}},
                 {QStringLiteral("scale"), 1.0},
                 {QStringLiteral("transform"), QStringLiteral("normal")},
                 {QStringLiteral("enabled"), true},
@@ -495,6 +548,445 @@ void HubBackend::loadSystemInfo() {
         {QStringLiteral("hostname"), QSysInfo::machineHostName()},
     };
     emit systemInfoChanged();
+}
+
+QVariantMap HubBackend::getSystemSummary() {
+    QVariantMap out = m_systemInfo;
+    out.insert(QStringLiteral("hostName"), QSysInfo::machineHostName());
+    out.insert(QStringLiteral("kernel"), QSysInfo::kernelVersion());
+    out.insert(QStringLiteral("arch"), QSysInfo::currentCpuArchitecture());
+    out.insert(QStringLiteral("cpuCores"), QThread::idealThreadCount());
+    out.insert(QStringLiteral("compositor"), QStringLiteral("MangoWC (Wayland + SceneFX)"));
+    out.insert(QStringLiteral("shell"), QStringLiteral("Yohaku Shell (Quickshell v0.3.2)"));
+    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.3"));
+
+    // OS Release name
+    QFile osRel(QStringLiteral("/etc/os-release"));
+    if (osRel.open(QIODevice::ReadOnly)) {
+        const QString txt = QString::fromUtf8(osRel.readAll());
+        for (const QString& line : txt.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QStringLiteral("PRETTY_NAME="))) {
+                QString val = line.mid(12).trimmed();
+                if (val.startsWith(QLatin1Char('"')) && val.endsWith(QLatin1Char('"')) && val.size() >= 2) {
+                    val = val.mid(1, val.size() - 2);
+                }
+                out.insert(QStringLiteral("osName"), val);
+                break;
+            }
+        }
+    }
+
+    // Hardware vendor / model
+    auto readSysStr = [](const QString& p) {
+        QFile f(p);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        return QString::fromUtf8(f.readAll()).trimmed();
+    };
+    const QString vendor = readSysStr(QStringLiteral("/sys/class/dmi/id/sys_vendor"));
+    const QString prod = readSysStr(QStringLiteral("/sys/class/dmi/id/product_name"));
+    if (!prod.isEmpty()) {
+        out.insert(QStringLiteral("hardwareModel"), vendor.isEmpty() ? prod : (vendor + QStringLiteral(" ") + prod));
+    }
+
+    // CPU model
+    QFile cpuF(QStringLiteral("/proc/cpuinfo"));
+    if (cpuF.open(QIODevice::ReadOnly)) {
+        const QString txt = QString::fromUtf8(cpuF.readAll());
+        for (const QString& line : txt.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QStringLiteral("model name"))) {
+                const int col = line.indexOf(QLatin1Char(':'));
+                if (col > 0) {
+                    out.insert(QStringLiteral("cpuModel"), line.mid(col + 1).trimmed());
+                    break;
+                }
+            }
+        }
+    }
+
+    // Memory totals
+    QFile memF(QStringLiteral("/proc/meminfo"));
+    if (memF.open(QIODevice::ReadOnly)) {
+        const QString txt = QString::fromUtf8(memF.readAll());
+        double memTotalKb = 0.0;
+        double memAvailKb = 0.0;
+        for (const QString& line : txt.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QStringLiteral("MemTotal:"))) {
+                memTotalKb = line.section(QRegularExpression(QStringLiteral("\\s+")), 1, 1).toDouble();
+            } else if (line.startsWith(QStringLiteral("MemAvailable:"))) {
+                memAvailKb = line.section(QRegularExpression(QStringLiteral("\\s+")), 1, 1).toDouble();
+            }
+        }
+        if (memTotalKb > 0.0) {
+            const double totGb = memTotalKb / (1024.0 * 1024.0);
+            const double usedGb = qMax(0.0, (memTotalKb - memAvailKb) / (1024.0 * 1024.0));
+            out.insert(QStringLiteral("memTotalGb"), QString::number(totGb, 'f', 1));
+            out.insert(QStringLiteral("memUsedGb"), QString::number(usedGb, 'f', 1));
+        }
+    }
+
+    // Root storage
+    const QStorageInfo rootFs = QStorageInfo::root();
+    if (rootFs.isValid() && rootFs.bytesTotal() > 0) {
+        const double totGb = static_cast<double>(rootFs.bytesTotal()) / (1024.0 * 1024.0 * 1024.0);
+        const double freeGb = static_cast<double>(rootFs.bytesAvailable()) / (1024.0 * 1024.0 * 1024.0);
+        out.insert(QStringLiteral("diskTotalGb"), QString::number(totGb, 'f', 0));
+        out.insert(QStringLiteral("diskFreeGb"), QString::number(freeGb, 'f', 0));
+        out.insert(QStringLiteral("diskFs"), QString::fromUtf8(rootFs.fileSystemType()));
+    }
+    return out;
+}
+
+QVariantMap HubBackend::getBatteryInfo() {
+    QVariantMap out;
+    out.insert(QStringLiteral("present"), false);
+    QDir psDir(QStringLiteral("/sys/class/power_supply"));
+    if (!psDir.exists()) {
+        return out;
+    }
+
+    auto readLine = [](const QString& path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return QString();
+        return QString::fromUtf8(f.readAll()).trimmed();
+    };
+
+    bool acOnline = false;
+    for (const QString& name : psDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString p = psDir.filePath(name);
+        const QString type = readLine(p + QStringLiteral("/type"));
+        if (type == QStringLiteral("Mains") && readLine(p + QStringLiteral("/online")) == QStringLiteral("1")) {
+            acOnline = true;
+        }
+        if (type == QStringLiteral("Battery") && !out.value(QStringLiteral("present")).toBool()) {
+            const int cap = readLine(p + QStringLiteral("/capacity")).toInt();
+            const QString status = readLine(p + QStringLiteral("/status"));
+            const int cycles = readLine(p + QStringLiteral("/cycle_count")).toInt();
+            double eFull = readLine(p + QStringLiteral("/energy_full")).toDouble();
+            double eDesign = readLine(p + QStringLiteral("/energy_full_design")).toDouble();
+            if (eFull <= 0.0) {
+                eFull = readLine(p + QStringLiteral("/charge_full")).toDouble();
+                eDesign = readLine(p + QStringLiteral("/charge_full_design")).toDouble();
+            }
+            int healthPct = 0;
+            if (eFull > 0.0 && eDesign > 0.0) {
+                healthPct = qBound(1, qRound((eFull / eDesign) * 100.0), 100);
+            }
+            const double pNowUw = readLine(p + QStringLiteral("/power_now")).toDouble();
+            out.insert(QStringLiteral("present"), true);
+            out.insert(QStringLiteral("deviceName"), name);
+            out.insert(QStringLiteral("capacity"), cap);
+            out.insert(QStringLiteral("status"), status.isEmpty() ? QStringLiteral("Unknown") : status);
+            out.insert(QStringLiteral("cycleCount"), cycles);
+            out.insert(QStringLiteral("healthPct"), healthPct);
+            out.insert(QStringLiteral("powerWatts"), pNowUw > 0.0 ? QString::number(pNowUw / 1000000.0, 'f', 1) : QString());
+        }
+    }
+    out.insert(QStringLiteral("acOnline"), acOnline);
+    return out;
+}
+
+bool HubBackend::setHostName(const QString& newHost) {
+    const QString cleaned = newHost.trimmed();
+    static const QRegularExpression re(QStringLiteral("^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$"));
+    if (!re.match(cleaned).hasMatch()) {
+        emit statusBanner(QStringLiteral("Invalid hostname (use letters, digits, hyphens only)"));
+        return false;
+    }
+    if (QStandardPaths::findExecutable(QStringLiteral("hostnamectl")).isEmpty()) {
+        emit statusBanner(QStringLiteral("hostnamectl not installed"));
+        return false;
+    }
+    runCmd(QStringLiteral("hostnamectl"), {QStringLiteral("set-hostname"), cleaned}, 5000);
+    emit statusBanner(QStringLiteral("Hostname update requested: ") + cleaned);
+    return true;
+}
+
+QVariantMap HubBackend::getDateTimeInfo() {
+    QVariantMap out;
+    out.insert(QStringLiteral("localTime"), QDateTime::currentDateTime().toString(QStringLiteral("ddd MMM d, yyyy · hh:mm:ss AP")));
+    out.insert(QStringLiteral("timezone"), QTimeZone::systemTimeZoneId().isEmpty()
+                                               ? QStringLiteral("Local")
+                                               : QString::fromUtf8(QTimeZone::systemTimeZoneId()));
+    out.insert(QStringLiteral("ntp"), true);
+    out.insert(QStringLiteral("ntpSynced"), false);
+
+    if (!QStandardPaths::findExecutable(QStringLiteral("timedatectl")).isEmpty()) {
+        const QString raw = runCmd(QStringLiteral("timedatectl"),
+                                   {QStringLiteral("show"),
+                                    QStringLiteral("--property=Timezone"),
+                                    QStringLiteral("--property=NTP"),
+                                    QStringLiteral("--property=NTPSynchronized")},
+                                   2000);
+        for (const QString& line : raw.split(QLatin1Char('\n'))) {
+            if (line.startsWith(QStringLiteral("Timezone="))) {
+                out.insert(QStringLiteral("timezone"), line.mid(9).trimmed());
+            } else if (line.startsWith(QStringLiteral("NTP="))) {
+                out.insert(QStringLiteral("ntp"), line.mid(4).trimmed() == QStringLiteral("yes"));
+            } else if (line.startsWith(QStringLiteral("NTPSynchronized="))) {
+                out.insert(QStringLiteral("ntpSynced"), line.mid(16).trimmed() == QStringLiteral("yes"));
+            }
+        }
+    }
+    return out;
+}
+
+void HubBackend::setNtpEnabled(bool enabled) {
+    if (QStandardPaths::findExecutable(QStringLiteral("timedatectl")).isEmpty()) {
+        return;
+    }
+    runCmd(QStringLiteral("timedatectl"), {QStringLiteral("set-ntp"), enabled ? QStringLiteral("true") : QStringLiteral("false")}, 3000);
+    emit statusBanner(enabled ? QStringLiteral("Automatic NTP time enabled") : QStringLiteral("Automatic NTP time disabled"));
+}
+
+QVariantList HubBackend::getAudioSinks() {
+    QVariantList sinks;
+    if (!QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty()) {
+        const QString defSink = runCmd(QStringLiteral("pactl"), {QStringLiteral("get-default-sink")}, 1500).trimmed();
+        const QString rawJson = runCmd(QStringLiteral("pactl"), {QStringLiteral("-f"), QStringLiteral("json"), QStringLiteral("list"), QStringLiteral("sinks")}, 2000);
+        const QJsonDocument doc = QJsonDocument::fromJson(rawJson.toUtf8());
+        if (doc.isArray()) {
+            for (const QJsonValue& v : doc.array()) {
+                const QJsonObject obj = v.toObject();
+                const QString name = obj.value(QStringLiteral("name")).toString();
+                if (name.isEmpty()) continue;
+                QString desc = obj.value(QStringLiteral("description")).toString();
+                if (desc.isEmpty()) desc = name;
+                sinks.append(QVariantMap{
+                    {QStringLiteral("id"), name},
+                    {QStringLiteral("description"), desc},
+                    {QStringLiteral("active"), name == defSink}
+                });
+            }
+        }
+    }
+    return sinks;
+}
+
+void HubBackend::setDefaultAudioSink(const QString& sinkName) {
+    if (sinkName.trimmed().isEmpty()) return;
+    if (!QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty()) {
+        runCmd(QStringLiteral("pactl"), {QStringLiteral("set-default-sink"), sinkName}, 2000);
+        emit statusBanner(QStringLiteral("Switched audio output device"));
+        emit audioChanged();
+    }
+}
+
+QVariantMap HubBackend::getMicStatus() {
+    QVariantMap out{{QStringLiteral("volume"), 80}, {QStringLiteral("muted"), false}};
+    if (QStandardPaths::findExecutable(QStringLiteral("wpctl")).isEmpty()) {
+        return out;
+    }
+    const QString raw = runCmd(QStringLiteral("wpctl"), {QStringLiteral("get-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@")}, 1500);
+    // e.g. "Volume: 0.72 [MUTED]"
+    static const QRegularExpression volRe(QStringLiteral("Volume:\\s*([0-9.]+)"));
+    const QRegularExpressionMatch m = volRe.match(raw);
+    if (m.hasMatch()) {
+        out.insert(QStringLiteral("volume"), qBound(0, qRound(m.captured(1).toDouble() * 100.0), 150));
+    }
+    out.insert(QStringLiteral("muted"), raw.contains(QStringLiteral("[MUTED]")));
+    return out;
+}
+
+void HubBackend::setMicVolume(int pct) {
+    if (QStandardPaths::findExecutable(QStringLiteral("wpctl")).isEmpty()) return;
+    const int clamped = qBound(0, pct, 150);
+    QProcess::startDetached(QStringLiteral("wpctl"),
+                            {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"),
+                             QString::number(clamped / 100.0, 'f', 2)});
+}
+
+void HubBackend::setMicMute(bool muted) {
+    if (QStandardPaths::findExecutable(QStringLiteral("wpctl")).isEmpty()) return;
+    QProcess::startDetached(QStringLiteral("wpctl"),
+                            {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SOURCE@"),
+                             muted ? QStringLiteral("1") : QStringLiteral("0")});
+}
+
+void HubBackend::disconnectWifi(const QString& iface) {
+    if (QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty()) return;
+    QString targetDev = iface.trimmed();
+    if (targetDev.isEmpty()) {
+        const QString devs = runCmd(QStringLiteral("nmcli"),
+                                    {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("DEVICE,TYPE,STATE"), QStringLiteral("dev")},
+                                    2000);
+        for (const QString& line : devs.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList cols = line.split(QLatin1Char(':'));
+            if (cols.size() >= 3 && cols[1] == QStringLiteral("wifi") && cols[2] == QStringLiteral("connected")) {
+                targetDev = cols[0];
+                break;
+            }
+        }
+    }
+    if (!targetDev.isEmpty()) {
+        runCmd(QStringLiteral("nmcli"), {QStringLiteral("device"), QStringLiteral("disconnect"), targetDev}, 4000);
+        emit statusBanner(QStringLiteral("Disconnected Wi-Fi (") + targetDev + QLatin1Char(')'));
+    } else {
+        emit statusBanner(QStringLiteral("No active Wi-Fi connection"));
+    }
+    refreshWifi();
+}
+
+void HubBackend::connectBluetoothDevice(const QString& mac) {
+    if (mac.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("bluetoothctl")).isEmpty()) return;
+    runCmd(QStringLiteral("bluetoothctl"), {QStringLiteral("connect"), mac}, 8000);
+    refreshBluetooth();
+    emit statusBanner(QStringLiteral("Updated Bluetooth connection for ") + mac);
+}
+
+void HubBackend::disconnectBluetoothDevice(const QString& mac) {
+    if (mac.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("bluetoothctl")).isEmpty()) return;
+    runCmd(QStringLiteral("bluetoothctl"), {QStringLiteral("disconnect"), mac}, 5000);
+    refreshBluetooth();
+    emit statusBanner(QStringLiteral("Disconnected Bluetooth device ") + mac);
+}
+
+void HubBackend::applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform) {
+    if (name.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("wlr-randr")).isEmpty()) {
+        return;
+    }
+    QStringList args{
+        QStringLiteral("--output"), name,
+        QStringLiteral("--scale"), QString::number(qBound(0.5, scale, 3.0), 'f', 2),
+        QStringLiteral("--transform"), transform.isEmpty() ? QStringLiteral("normal") : transform
+    };
+    if (!mode.trimmed().isEmpty()) {
+        args << QStringLiteral("--mode") << mode.trimmed();
+    }
+    runCmd(QStringLiteral("wlr-randr"), args, 4000);
+    refreshDisplays();
+    emit statusBanner(QStringLiteral("Updated display ") + name);
+}
+
+QVariantMap HubBackend::getDefaultApps() {
+    QString curBrowser = QStringLiteral("firefox.desktop");
+    if (!QStandardPaths::findExecutable(QStringLiteral("xdg-settings")).isEmpty()) {
+        const QString out = runCmd(QStringLiteral("xdg-settings"), {QStringLiteral("get"), QStringLiteral("default-web-browser")}, 1500).trimmed();
+        if (!out.isEmpty()) curBrowser = out;
+    }
+
+    QVariantList browsers;
+    QSet<QString> seen;
+    const QStringList dirs{
+        QStringLiteral("/usr/share/applications"),
+        QDir::homePath() + QStringLiteral("/.local/share/applications")
+    };
+    for (const QString& d : dirs) {
+        QDirIterator it(d, {QStringLiteral("*.desktop")}, QDir::Files);
+        while (it.hasNext()) {
+            const QString file = it.next();
+            const QString id = QFileInfo(file).fileName();
+            if (seen.contains(id)) continue;
+            QFile f(file);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString raw = QString::fromUtf8(f.readAll());
+            if (!raw.contains(QStringLiteral("WebBrowser"))) continue;
+            QString name = id;
+            for (const QString& line : raw.split(QLatin1Char('\n'))) {
+                if (line.startsWith(QStringLiteral("Name="))) {
+                    name = line.mid(5).trimmed();
+                    break;
+                }
+            }
+            seen.insert(id);
+            browsers.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}});
+        }
+    }
+    return QVariantMap{
+        {QStringLiteral("currentBrowser"), curBrowser},
+        {QStringLiteral("browsers"), browsers}
+    };
+}
+
+void HubBackend::setDefaultBrowser(const QString& desktopId) {
+    if (desktopId.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("xdg-settings")).isEmpty()) return;
+    runCmd(QStringLiteral("xdg-settings"), {QStringLiteral("set"), QStringLiteral("default-web-browser"), desktopId}, 3000);
+    emit statusBanner(QStringLiteral("Default browser set to ") + desktopId);
+}
+
+QVariantList HubBackend::listInstalledApps() {
+    QVariantList apps;
+    QSet<QString> seen;
+    const QStringList dirs{
+        QStringLiteral("/usr/share/applications"),
+        QDir::homePath() + QStringLiteral("/.local/share/applications")
+    };
+    for (const QString& d : dirs) {
+        QDirIterator it(d, {QStringLiteral("*.desktop")}, QDir::Files);
+        while (it.hasNext()) {
+            const QString file = it.next();
+            const QString base = QFileInfo(file).completeBaseName();
+            if (seen.contains(base)) continue;
+            QFile f(file);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString raw = QString::fromUtf8(f.readAll());
+            if (raw.contains(QStringLiteral("NoDisplay=true")) || raw.contains(QStringLiteral("Hidden=true"))) continue;
+            if (!raw.contains(QStringLiteral("Type=Application"))) continue;
+            QString name = base;
+            for (const QString& line : raw.split(QLatin1Char('\n'))) {
+                if (line.startsWith(QStringLiteral("Name="))) {
+                    name = line.mid(5).trimmed();
+                    break;
+                }
+            }
+            seen.insert(base);
+            apps.append(QVariantMap{{QStringLiteral("id"), base}, {QStringLiteral("name"), name}});
+        }
+    }
+    std::sort(apps.begin(), apps.end(), [](const QVariant& a, const QVariant& b) {
+        return a.toMap().value(QStringLiteral("name")).toString().compare(
+                   b.toMap().value(QStringLiteral("name")).toString(), Qt::CaseInsensitive) < 0;
+    });
+    return apps;
+}
+
+void HubBackend::launchScreenshot(const QString& mode) {
+    QStringList args{QStringLiteral("screenshot")};
+    if (!mode.trimmed().isEmpty()) {
+        args << mode.trimmed();
+    }
+    QProcess::startDetached(QStringLiteral("yohaku"), args);
+}
+
+void HubBackend::openScreenshotsFolder() {
+    QProcess::startDetached(QStringLiteral("yohaku"), {QStringLiteral("screenshot"), QStringLiteral("folder")});
+}
+
+void HubBackend::clearClipboardHistory() {
+    QProcess::startDetached(QStringLiteral("sh"),
+                            {QStringLiteral("-c"),
+                             QStringLiteral("command -v cliphist >/dev/null 2>&1 && cliphist wipe; command -v wl-copy >/dev/null 2>&1 && wl-copy -c || true")});
+    emit statusBanner(QStringLiteral("Clipboard history cleared"));
+}
+
+void HubBackend::reloadCompositor() {
+    m_sync.applyAll(true);
+    emit statusBanner(QStringLiteral("MangoWC compositor reloaded"));
+}
+
+void HubBackend::restartShell() {
+    QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("restart"), QStringLiteral("yohaku-shell.service")});
+    emit statusBanner(QStringLiteral("Restarting Yohaku Shell..."));
+}
+
+QString HubBackend::runDoctor() {
+    if (QStandardPaths::findExecutable(QStringLiteral("yohaku")).isEmpty()) {
+        return QStringLiteral("yohaku CLI binary not found in PATH");
+    }
+    return runCmd(QStringLiteral("yohaku"), {QStringLiteral("doctor")}, 5000);
+}
+
+void HubBackend::sessionAction(const QString& action) {
+    if (action == QStringLiteral("lock")) {
+        QProcess::startDetached(QStringLiteral("yohaku"), {QStringLiteral("lock")});
+    } else if (action == QStringLiteral("sleep")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("suspend")});
+    } else if (action == QStringLiteral("logout")) {
+        QProcess::startDetached(QStringLiteral("mmsg"), {QStringLiteral("dispatch"), QStringLiteral("quit")});
+    } else if (action == QStringLiteral("reboot")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
+    } else if (action == QStringLiteral("poweroff")) {
+        QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("poweroff")});
+    }
 }
 
 } // namespace yohaku

@@ -114,6 +114,7 @@ PanelWindow {
             { id: "arrange_icons", icon: "grid_view", label: "Arrange Icons in Grid", danger: false },
             { id: "toggle_sysmon", icon: "monitoring", label: Theme.showSystemMonitor ? "Hide System Monitor" : "Show System Monitor", danger: false },
             { id: "move_dock", icon: Theme.dockPosition === "left" ? "dock_to_bottom" : "dock_to_left", label: Theme.dockPosition === "left" ? "Move Dock to Bottom Notch" : "Move Dock into Left Sidebar", danger: false },
+            { id: "screenshot", icon: "photo_camera", label: "Take Screenshot...", danger: false },
             { id: "sep3", separator: true },
             { id: "wallpaper_settings", icon: "wallpaper", label: "Change Wallpaper...", danger: false },
             { id: "shell_settings", icon: "settings", label: "Desktop & Dock Settings...", danger: false },
@@ -166,6 +167,8 @@ PanelWindow {
             Theme.openSettingsHub("appearance");
         } else if (actId === "shell_settings") {
             Theme.openSettingsHub("shell");
+        } else if (actId === "screenshot") {
+            ShellState.toggleScreenshot(sname);
         } else if (actId === "refresh") {
             DesktopItems.refresh();
         } else if (actId === "dock_open" && tgt) {

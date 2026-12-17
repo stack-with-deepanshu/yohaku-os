@@ -69,7 +69,7 @@ WlSessionLock {
                 Text {
                     id: lockTime
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.formatTime(new Date(), "HH:mm")
+                    text: Qt.formatTime(new Date(), Theme.clock24h ? "HH:mm" : "hh:mm AP")
                     font.family: Theme.fontDisplay
                     font.pixelSize: 72
                     font.weight: Font.Bold
@@ -78,7 +78,7 @@ WlSessionLock {
                         interval: 10000
                         running: ShellState.locked
                         repeat: true
-                        onTriggered: lockTime.text = Qt.formatTime(new Date(), "HH:mm")
+                        onTriggered: lockTime.text = Qt.formatTime(new Date(), Theme.clock24h ? "HH:mm" : "hh:mm AP")
                     }
                 }
 
@@ -117,7 +117,7 @@ WlSessionLock {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
-                            text: Quickshell.env("USER") || "User"
+                            text: Theme.showUserOnLockScreen ? (Theme.shellCfg.userName || Quickshell.env("USER") || "User") : "Session Locked"
                             font.family: Theme.fontDisplay
                             font.pixelSize: 16
                             font.weight: Font.DemiBold

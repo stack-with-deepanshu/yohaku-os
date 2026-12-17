@@ -22,23 +22,38 @@ ApplicationWindow {
     readonly property var info: hub.systemInfo
     property int currentSection: hub.requestedSection
     property string searchQuery: ""
+    property string toastMessage: ""
+
+    Timer {
+        id: toastHideTimer
+        interval: 3200
+        onTriggered: win.toastMessage = ""
+    }
 
     Connections {
         target: hub
         function onRequestedSectionChanged() {
             win.currentSection = hub.requestedSection;
         }
+        function onStatusBanner(message) {
+            win.toastMessage = message;
+            toastHideTimer.restart();
+        }
     }
 
     readonly property var navItems: [
-        { idx: 0, title: "Control Center", icon: "tune", badge: "#00652C", keys: "control center hub quick wifi bluetooth volume brightness theme float tile power" },
-        { idx: 1, title: "Appearance & Wallpaper", icon: "palette", badge: "#5856D6", keys: "appearance theme mineral moss dark light wallpaper picture accent matugen font icon" },
-        { idx: 2, title: "Animations & Effects", icon: "animation", badge: "#FF9500", keys: "animations motion duration speed zoom slide fade blur shadow corner radius scenefx" },
-        { idx: 3, title: "Desktop, Dock & Menu", icon: "dock_to_bottom", badge: "#0D9488", keys: "dock bar global menu dynamic island greeting launcher workspaces" },
-        { idx: 4, title: "Windowing & Trackpad", icon: "grid_view", badge: "#007AFF", keys: "windowing mango mutter tile float layout gaps border snap trackpad scroll tap" },
-        { idx: 5, title: "Network & Bluetooth", icon: "wifi", badge: "#0284C7", keys: "network wifi ssid password bluetooth devices" },
-        { idx: 6, title: "Sound & Displays", icon: "volume_up", badge: "#E11D48", keys: "sound volume mute audio pipewire display scale monitor resolution night light" },
-        { idx: 7, title: "Power, Vault & About", icon: "bolt", badge: "#16A34A", keys: "power battery lock snapshot timeshift vault system info about kernel os" }
+        { idx: 0, title: "Control Center", icon: "tune", badge: "#00652C", keys: "control center hub quick wifi bluetooth volume brightness theme float tile power screenshot focus dnd" },
+        { idx: 1, title: "Appearance & Cursors", icon: "palette", badge: "#5856D6", keys: "appearance theme twilight sakura mineral moss dark light wallpaper picture accent font icon cursor pointer size" },
+        { idx: 2, title: "Motion & Blur", icon: "animation", badge: "#FF9500", keys: "animations motion duration speed zoom slide fade blur shadow corner radius scenefx" },
+        { idx: 3, title: "Desktop, Dock & Shot", icon: "dock_to_bottom", badge: "#0D9488", keys: "dock bar global menu dynamic island greeting launcher workspaces pinned apps screenshot region capture" },
+        { idx: 4, title: "Windows & Spaces", icon: "grid_view", badge: "#007AFF", keys: "windowing mango mutter tile float layout gaps border snap hot corner workspaces names spaces" },
+        { idx: 5, title: "Keyboard & Trackpad", icon: "keyboard", badge: "#6366F1", keys: "keyboard layout repeat delay numlock trackpad tap natural scroll speed mouse wheel shortcuts" },
+        { idx: 6, title: "Notifications & Focus", icon: "notifications", badge: "#EC4899", keys: "notifications alerts focus dnd do not disturb timeout banner clock 24h menu bar date battery" },
+        { idx: 7, title: "Wi-Fi & Bluetooth", icon: "wifi", badge: "#0284C7", keys: "network wifi ssid password disconnect bluetooth devices pair connect" },
+        { idx: 8, title: "Sound & Displays", icon: "volume_up", badge: "#E11D48", keys: "sound volume mute audio output sink pipewire mic microphone input display scale monitor resolution refresh night light" },
+        { idx: 9, title: "Privacy & Lock Screen", icon: "lock", badge: "#7C3AED", keys: "privacy lock screen password auto lock timeout sleep clipboard history clear username" },
+        { idx: 10, title: "Battery & Time Vault", icon: "battery_5_bar", badge: "#16A34A", keys: "power battery health cycle ac suspend sleep snapshot timeshift vault shutdown reboot" },
+        { idx: 11, title: "General & About", icon: "info", badge: "#475569", keys: "general about hostname rename date time ntp timezone default browser apps system doctor reload" }
     ]
 
     readonly property var filteredNav: {
@@ -286,11 +301,28 @@ ApplicationWindow {
 
                     Text {
                         Layout.fillWidth: true
-                        text: win.navItems[win.currentSection].title
+                        text: win.navItems[Math.max(0, Math.min(win.navItems.length - 1, win.currentSection))].title
                         font.family: "Ubuntu Sans"
                         font.pixelSize: 20
                         font.weight: Font.DemiBold
                         color: pal.onSurface || "#181C1B"
+                    }
+
+                    Rectangle {
+                        visible: win.toastMessage !== ""
+                        implicitWidth: toastLbl.implicitWidth + 20
+                        implicitHeight: 28
+                        radius: 14
+                        color: pal.primaryContainer || "#CFEFD4"
+                        Text {
+                            id: toastLbl
+                            anchors.centerIn: parent
+                            text: win.toastMessage
+                            font.family: "Sora"
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            color: pal.onPrimaryContainer || "#00210A"
+                        }
                     }
 
                     HubChip {
@@ -316,9 +348,13 @@ ApplicationWindow {
                     AnimationsPage {}
                     ShellDockPage {}
                     WindowingPage {}
+                    InputDevicesPage {}
+                    NotificationsFocusPage {}
                     NetworkBluetoothPage {}
                     SoundDisplayPage {}
+                    PrivacySecurityPage {}
                     PowerVaultPage {}
+                    GeneralAboutPage {}
                 }
             }
         }

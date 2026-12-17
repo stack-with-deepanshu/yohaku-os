@@ -314,6 +314,7 @@ PanelWindow {
 
             // Interactive Live Telemetry Pill (opens System Monitor HUD anytime)
             Rectangle {
+                visible: Theme.showTelemetryInBar
                 height: 26
                 width: monChipRow.implicitWidth + 16
                 radius: Theme.radiusPill
@@ -356,6 +357,32 @@ PanelWindow {
                 onClicked: MangoIpc.toggleWorkspaceMode()
             }
 
+            // Built-in Screenshot Studio trigger
+            Rectangle {
+                height: 26
+                width: 28
+                radius: Theme.radiusPill
+                color: ShellState.screenshotOpen || shotChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer
+                border.width: 1
+                border.color: ShellState.screenshotOpen ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+                anchors.verticalCenter: parent.verticalCenter
+
+                YohakuGlyph {
+                    anchors.centerIn: parent
+                    icon: "photo_camera"
+                    size: 14
+                    color: ShellState.screenshotOpen || shotChipMa.containsMouse ? Theme.primary : Theme.fgOnSurface
+                }
+
+                MouseArea {
+                    id: shotChipMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleScreenshot(topBar.modelData.name || "")
+                }
+            }
+
             Rectangle {
                 height: 26
                 width: statusRow.implicitWidth + 16
@@ -384,6 +411,14 @@ PanelWindow {
                     }
 
                     YohakuGlyph {
+                        visible: Theme.dndEnabled
+                        icon: "notifications_off"
+                        size: 13
+                        color: Theme.primary
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    YohakuGlyph {
                         visible: UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
                         icon: UPower.onBattery ? "battery_5_bar" : "battery_charging_full"
                         size: 14
@@ -391,9 +426,20 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
-                    Rectangle { width: 1; height: 12; color: Theme.outlineVariant; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        visible: Theme.showBatteryPercent && UPower.displayDevice.ready && UPower.displayDevice.isLaptopBattery
+                        text: UPower.displayDevice.ready ? `${Math.round(UPower.displayDevice.percentage * 100)}%` : ""
+                        font.family: Theme.fontMono
+                        font.pixelSize: 10
+                        font.weight: Font.Medium
+                        color: Theme.fgOnSurfaceVariant
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    Rectangle { visible: Theme.showDateInBar; width: 1; height: 12; color: Theme.outlineVariant; anchors.verticalCenter: parent.verticalCenter }
 
                     Text {
+                        visible: Theme.showDateInBar
                         text: topBar.dateText
                         font.family: Theme.fontUi
                         font.pixelSize: 11
@@ -458,6 +504,7 @@ PanelWindow {
                         { id: "settings", label: "System Settings...", icon: "settings", sep: false },
                         { id: "sep1", label: "", icon: "", sep: true },
                         { id: "drawer", label: "App Launcher", icon: "apps", sep: false },
+                        { id: "screenshot", label: "Screenshot Studio...", icon: "photo_camera", sep: false },
                         { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", sep: false },
                         { id: "theme", label: Theme.isDark ? "Daylight Mineral Mode" : "Deep Moss Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", sep: false },
                         { id: "sep2", label: "", icon: "", sep: true },
@@ -515,10 +562,14 @@ PanelWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     topBar.yohakuMenuOpen = false;
-                                    if (modelData.id === "about" || modelData.id === "settings") {
+                                    if (modelData.id === "about") {
+                                        Theme.openSettingsHub("general");
+                                    } else if (modelData.id === "settings") {
                                         Theme.openSettingsHub();
                                     } else if (modelData.id === "drawer") {
                                         ShellState.toggleDrawer();
+                                    } else if (modelData.id === "screenshot") {
+                                        ShellState.toggleScreenshot(topBar.modelData.name || "");
                                     } else if (modelData.id === "mode") {
                                         MangoIpc.toggleWorkspaceMode();
                                     } else if (modelData.id === "theme") {

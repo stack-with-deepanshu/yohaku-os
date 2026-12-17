@@ -110,6 +110,17 @@ layer_rule=no_shadow:1,no_blur:1,layer_name:yohaku-osd
 layer_rule=no_shadow:1,no_blur:0,layer_name:yohaku-polkit
 EOF
   fi
+  if ! grep -q 'yohaku-screenshot' "${MANGO_CFG_DIR}/config.conf"; then
+    cat >> "${MANGO_CFG_DIR}/config.conf" <<'EOF'
+
+# YohakuOS 1.3 Built-in Screenshot Studio Shortcuts & Overlay Layer Rule
+bind=NONE,Print,spawn,yohaku screenshot
+bind=SUPER+SHIFT,s,spawn,yohaku screenshot
+bind=SUPER+SHIFT,3,spawn,yohaku screenshot full
+bind=SUPER+SHIFT,4,spawn,yohaku screenshot region
+layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:1,layer_name:yohaku-screenshot
+EOF
+  fi
   if ! tail -n 12 "${MANGO_CFG_DIR}/config.conf" | grep -q 'yohaku-theme\.conf'; then
     sed -i -E '/^source_optional=.*yohaku-theme\.conf$/d' "${MANGO_CFG_DIR}/config.conf" || true
     printf '\nsource_optional=~/.config/mango/yohaku-theme.conf\n' >> "${MANGO_CFG_DIR}/config.conf"

@@ -10,6 +10,13 @@ Scope {
     id: notifScope
 
     required property var screen
+    property bool toastActive: false
+
+    Timer {
+        id: toastTimer
+        repeat: false
+        onTriggered: notifScope.toastActive = false
+    }
 
     NotificationServer {
         id: server
@@ -18,13 +25,22 @@ Scope {
         actionsSupported: true
         onNotification: (notif) => {
             notif.tracked = true;
+            if (!Theme.dndEnabled) {
+                notifScope.toastActive = true;
+                if (Theme.notifTimeoutSec > 0) {
+                    toastTimer.interval = Theme.notifTimeoutSec * 1000;
+                    toastTimer.restart();
+                } else {
+                    toastTimer.stop();
+                }
+            }
         }
     }
 
     // Live Popup Toasts + Notification History Drawer
     PanelWindow {
         screen: notifScope.screen
-        visible: server.trackedNotifications.values.length > 0 || ShellState.notificationsOpen
+        visible: ShellState.notificationsOpen || (!Theme.dndEnabled && notifScope.toastActive && server.trackedNotifications.values.length > 0)
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-notifications"
@@ -66,11 +82,17 @@ Scope {
                     anchors.rightMargin: 12
                     Text {
                         Layout.fillWidth: true
-                        text: "Notifications"
+                        text: Theme.dndEnabled ? "Notifications (DND)" : "Notifications"
                         font.family: Theme.fontDisplay
                         font.pixelSize: 15
                         font.weight: Font.DemiBold
                         color: Theme.fgOnSurface
+                    }
+                    YohakuChip {
+                        iconName: Theme.dndEnabled ? "notifications_off" : "notifications_active"
+                        text: Theme.dndEnabled ? "DND On" : "Focus"
+                        active: Theme.dndEnabled
+                        onClicked: Theme.setSetting("shell.dndEnabled", !Theme.dndEnabled)
                     }
                     YohakuChip {
                         visible: server.trackedNotifications.values.length > 0

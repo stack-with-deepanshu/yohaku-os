@@ -310,6 +310,47 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         .arg(durClose)
         .arg(durFocus);
 
+    content += QStringLiteral(
+        "\n# Extended macOS-Parity Input, Hot Corner & Workspace Sync\n"
+        "enable_hotarea=%1\n"
+        "xkb_rules_layout=%2\n"
+        "repeat_rate=%3\n"
+        "repeat_delay=%4\n"
+        "numlock_on=%5\n"
+        "tap_to_click=%6\n"
+        "tap_and_drag=%7\n"
+        "trackpad_natural_scrolling=%8\n"
+        "trackpad_disable_while_typing=%9\n"
+        "trackpad_accel_speed=%10\n"
+        "trackpad_scroll_factor=%11\n"
+        "trackpad_left_handed=%12\n"
+        "mouse_natural_scrolling=%13\n"
+        "mouse_accel_speed=%14\n"
+        "axis_scroll_factor=%15\n"
+        "mouse_left_handed=%16\n"
+        "disable_middle_paste=%17\n"
+        "cursor_theme=%18\n"
+        "cursor_size=%19\n")
+        .arg(win.value(QStringLiteral("enableHotarea")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("keyboardLayout")).toString(QStringLiteral("us")))
+        .arg(win.value(QStringLiteral("repeatRate")).toInt(30))
+        .arg(win.value(QStringLiteral("repeatDelay")).toInt(400))
+        .arg(win.value(QStringLiteral("numlockOn")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("tapToClick")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("tapAndDrag")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("trackpadNaturalScroll")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("trackpadDisableWhileTyping")).toBool(true) ? 1 : 0)
+        .arg(QString::number(win.value(QStringLiteral("trackpadSpeed")).toDouble(0.0), 'f', 2))
+        .arg(QString::number(win.value(QStringLiteral("trackpadScrollFactor")).toDouble(1.0), 'f', 2))
+        .arg(win.value(QStringLiteral("trackpadLeftHanded")).toBool(false) ? 1 : 0)
+        .arg(win.value(QStringLiteral("mouseNaturalScroll")).toBool(false) ? 1 : 0)
+        .arg(QString::number(win.value(QStringLiteral("mouseSpeed")).toDouble(0.0), 'f', 2))
+        .arg(QString::number(win.value(QStringLiteral("mouseScrollFactor")).toDouble(1.0), 'f', 2))
+        .arg(win.value(QStringLiteral("mouseLeftHanded")).toBool(false) ? 1 : 0)
+        .arg(win.value(QStringLiteral("disableMiddlePaste")).toBool(false) ? 1 : 0)
+        .arg(app.value(QStringLiteral("cursorTheme")).toString(QStringLiteral("Yohaku-Cursor")))
+        .arg(app.value(QStringLiteral("cursorSize")).toInt(24));
+
     return writeTextAtomic(xdgConfigHome() + QStringLiteral("/mango/yohaku-theme.conf"), content.toUtf8());
 }
 

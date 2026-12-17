@@ -18,6 +18,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Wi-Fi Radio"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip { text: "Disconnect"; onClicked: hub.disconnectWifi("") }
             HubChip { text: "Scan"; onClicked: hub.refreshWifi() }
             HubSwitch { checked: hub.wifiEnabled; onToggled: (c) => hub.setWifiEnabled(c) }
         }
@@ -102,11 +103,39 @@ ColumnLayout {
 
         Repeater {
             model: hub.bluetoothDevices
-            delegate: RowLayout {
+            delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: modelData.name; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-                Text { text: modelData.mac; font.family: "Red Hat Mono"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+                Layout.preferredHeight: 46
+                radius: 10
+                color: modelData.connected ? (pal.surfaceVariant || "#DAE6D7") : (pal.surfaceLow || "#F1F4F2")
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+                    spacing: 8
+                    Column {
+                        Layout.fillWidth: true
+                        Text {
+                            text: modelData.name + (modelData.connected ? " (Connected)" : "")
+                            font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B"
+                        }
+                        Text {
+                            text: modelData.mac
+                            font.family: "Red Hat Mono"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F"
+                        }
+                    }
+                    HubChip {
+                        visible: !modelData.connected
+                        text: "Connect"
+                        active: true
+                        onClicked: hub.connectBluetoothDevice(modelData.mac)
+                    }
+                    HubChip {
+                        visible: modelData.connected === true
+                        text: "Disconnect"
+                        onClicked: hub.disconnectBluetoothDevice(modelData.mac)
+                    }
+                }
             }
         }
     }

@@ -30,6 +30,10 @@ ShellRoot {
             ShellState.toggleMonitor();
         }
 
+        function toggleScreenshot(): void {
+            ShellState.toggleScreenshot("");
+        }
+
         function togglePowerMenu(): void {
             ShellState.togglePowerMenu();
         }
@@ -61,6 +65,7 @@ ShellRoot {
             Dock { modelData: screenScope.modelData }
             AppDrawer { modelData: screenScope.modelData }
             ControlPopup { modelData: screenScope.modelData }
+            ScreenshotOverlay { modelData: screenScope.modelData }
             DesktopContextMenu { modelData: screenScope.modelData }
             NotificationCenter { screen: screenScope.modelData }
             OsdOverlay { modelData: screenScope.modelData }

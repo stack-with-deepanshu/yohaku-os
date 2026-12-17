@@ -1,3 +1,26 @@
+yohaku-desktop (1.3.0-1) unstable; urgency=medium
+
+  * YohakuOS 1.3 True Circular Corner Collar, Built-in Screenshot Studio & macOS Settings Parity:
+    - PowerCornerButton: mathematically exact G1-tangent concentric circular collar arc
+      around the bottom-left red power button (no asymmetrical Bezier oval), plus extra
+      clearance for the LeftRail vertical clock.
+    - Built-in YohakuOS Screenshot Studio (ScreenshotOverlay.qml): interactive Wayland
+      Overlay with drag-to-select WxH marquee, Full Screen, 3s Delayed Countdown, auto
+      clipboard copy, save folder chooser, desktop/TopBar/ControlPopup triggers, CLI
+      (`yohaku screenshot [ui|full|region|delay|folder]`), and shortcuts (`Print`,
+      `Super+Shift+S`, `Super+Shift+3`, `Super+Shift+4`).
+    - System Settings (yohaku-hub) expanded from 8 to 12 full macOS-equivalent panels:
+      Control Center, Appearance & Cursors, Motion & Blur, Desktop/Dock/Screenshot Studio
+      (with Pinned Dock Apps manager), Windows & Spaces (custom 1..6 Space names, Hot
+      Corner, Border/Snap tuning), Keyboard & Trackpad & Mouse, Notifications & Focus
+      (DND, alert timeout, 12h/24h & Menu Bar toggles), Wi-Fi & Bluetooth (disconnect &
+      BT pair/connect controls), Sound Output & Microphone & Multi-Monitor Resolution/Scale/
+      Rotation, Privacy & Lock Screen (username, wake lock, clipboard wipe), Battery Health &
+      Time Vault, and General & About (hardware specs, hostname, NTP Date & Time, Default
+      Browser, yohaku doctor).
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 17:35:00 +0530
+
 yohaku-desktop (1.2.0-1) unstable; urgency=medium
 
   * YohakuOS 1.2 mouse-first desktop, infused notch/left dock, and polish:

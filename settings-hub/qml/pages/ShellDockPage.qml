@@ -175,5 +175,111 @@ ColumnLayout {
         }
     }
 
+    property var installedAppsCache: []
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Pinned Dock Applications"
+        subtitle: "Click a pinned app chip to unpin, or browse installed desktop apps to pin."
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: sh.pinnedApps || []
+                delegate: HubChip {
+                    required property string modelData
+                    text: `${modelData}  ×`
+                    active: true
+                    onClicked: {
+                        const cur = (sh.pinnedApps || []).slice();
+                        hub.setSetting("shell.pinnedApps", cur.filter(x => x !== modelData));
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            HubChip {
+                text: installedAppsCache.length === 0 ? "Browse Installed Apps to Pin..." : "Refresh App List"
+                onClicked: installedAppsCache = hub.listInstalledApps()
+            }
+        }
+
+        Flow {
+            visible: installedAppsCache.length > 0
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: installedAppsCache
+                delegate: HubChip {
+                    required property var modelData
+                    readonly property var pList: sh.pinnedApps || []
+                    readonly property bool isPinned: pList.indexOf(modelData.id) >= 0
+                    text: isPinned ? `✓ ${modelData.name}` : `+ ${modelData.name}`
+                    active: isPinned
+                    onClicked: {
+                        const cur = (sh.pinnedApps || []).slice();
+                        const idx = cur.indexOf(modelData.id);
+                        if (idx >= 0) cur.splice(idx, 1);
+                        else cur.push(modelData.id);
+                        hub.setSetting("shell.pinnedApps", cur);
+                    }
+                }
+            }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Built-in Screenshot Studio"
+        subtitle: "Shortcuts: Print / Super+Shift+S (Studio) · Super+Shift+3 (Full) · Super+Shift+4 (Area)"
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            HubChip { text: "Open Screenshot Studio"; active: true; onClicked: hub.launchScreenshot("") }
+            HubChip { text: "Full Screen Now"; onClicked: hub.launchScreenshot("full") }
+            HubChip { text: "3s Delayed Shot"; onClicked: hub.launchScreenshot("delay") }
+            HubChip { text: "Open Saved Folder"; onClicked: hub.openScreenshotsFolder() }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Auto-Copy Captures to Clipboard"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch {
+                checked: sh.screenshotCopyClipboard !== false
+                onToggled: (v) => hub.setSetting("shell.screenshotCopyClipboard", v)
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Include Pointer Cursor in Captures"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch {
+                checked: sh.screenshotIncludeCursor === true
+                onToggled: (v) => hub.setSetting("shell.screenshotIncludeCursor", v)
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text { Layout.fillWidth: true; text: "Save Directory"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip {
+                text: "~/Pictures/Screenshots"
+                active: (sh.screenshotDir || "~/Pictures/Screenshots") === "~/Pictures/Screenshots"
+                onClicked: hub.setSetting("shell.screenshotDir", "~/Pictures/Screenshots")
+            }
+            HubChip {
+                text: "~/Desktop"
+                active: (sh.screenshotDir || "") === "~/Desktop"
+                onClicked: hub.setSetting("shell.screenshotDir", "~/Desktop")
+            }
+        }
+    }
+
     Item { Layout.preferredHeight: 28 }
 }

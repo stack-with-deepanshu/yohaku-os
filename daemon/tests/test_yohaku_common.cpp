@@ -67,6 +67,13 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
         QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_border_resize=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("numlock_on=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("tap_and_drag=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("trackpad_disable_while_typing=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("mouse_natural_scrolling=0")));
+        QVERIFY(mangoText.contains(QStringLiteral("axis_scroll_factor=1.00")));
+        QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
     }
 
     void testDBusMenuMnemonicAndHexConversion() {

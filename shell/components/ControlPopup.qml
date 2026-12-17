@@ -280,6 +280,97 @@ PanelWindow {
                         onClicked: Theme.toggleTheme()
                     }
                 }
+
+                // Do Not Disturb / Focus Tile
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 58
+                    radius: Theme.radiusMd
+                    color: Theme.dndEnabled ? Theme.colorWithAlpha(Theme.primary, 0.14) : Theme.surfaceLow
+                    border.width: 1
+                    border.color: Theme.dndEnabled ? Theme.primary : Theme.outlineVariant
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 10
+                        YohakuGlyph {
+                            icon: Theme.dndEnabled ? "notifications_off" : "notifications_active"
+                            size: 20
+                            color: Theme.dndEnabled ? Theme.primary : Theme.fgOnSurfaceVariant
+                        }
+                        Column {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Focus"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                color: Theme.fgOnSurface
+                            }
+                            Text {
+                                text: Theme.dndEnabled ? "DND Active" : "Alerts On"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 11
+                                color: Theme.fgOnSurfaceVariant
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Theme.setSetting("shell.dndEnabled", !Theme.dndEnabled)
+                    }
+                }
+
+                // Built-in Screenshot Studio Tile
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 58
+                    radius: Theme.radiusMd
+                    color: shotTileMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceLow
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 10
+                        YohakuGlyph {
+                            icon: "photo_camera"
+                            size: 20
+                            color: Theme.secondary
+                        }
+                        Column {
+                            Layout.fillWidth: true
+                            Text {
+                                text: "Screenshot"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                color: Theme.fgOnSurface
+                            }
+                            Text {
+                                text: "Area / Full / 3s"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 11
+                                color: Theme.fgOnSurfaceVariant
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: shotTileMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            ShellState.controlCenterOpen = false;
+                            ShellState.toggleScreenshot(ctrl.modelData.name || "");
+                        }
+                    }
+                }
             }
 
             // Audio Output Slider

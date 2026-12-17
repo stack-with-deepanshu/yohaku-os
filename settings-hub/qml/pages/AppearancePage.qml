@@ -238,5 +238,40 @@ ColumnLayout {
         }
     }
 
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Pointer & Cursor"
+        subtitle: "Live XCursor theme & pointer size synced across MangoWC, GTK & Qt"
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: ["Yohaku-Cursor", "Adwaita", "Breeze", "DMZ-White"]
+                delegate: HubChip {
+                    required property string modelData
+                    text: modelData
+                    active: (app.cursorTheme || "Yohaku-Cursor") === modelData
+                    onClicked: hub.setSetting("appearance.cursorTheme", modelData)
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: `Cursor Pointer Size (${app.cursorSize !== undefined ? app.cursorSize : 24}px)`
+                font.family: "Sora"; font.pixelSize: 13
+                color: pal.onSurface || "#181C1B"
+            }
+            HubSlider {
+                from: 16; to: 48; stepSize: 4
+                value: app.cursorSize !== undefined ? app.cursorSize : 24
+                onValueCommitted: (v) => hub.setSetting("appearance.cursorSize", Math.round(v))
+            }
+        }
+    }
+
     Item { Layout.preferredHeight: 24 }
 }

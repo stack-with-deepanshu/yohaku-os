@@ -8,79 +8,52 @@ ColumnLayout {
     readonly property var pwr: (hub.settings && hub.settings.power) ? hub.settings.power : ({})
     readonly property var info: hub.systemInfo
 
+    property var batInfo: ({ present: false, acOnline: false })
+
+    Component.onCompleted: batInfo = hub.getBatteryInfo()
+    onVisibleChanged: if (visible) batInfo = hub.getBatteryInfo()
+
     Item { Layout.preferredHeight: 4 }
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "About This YohakuOS"
-        subtitle: "Complete Debian/Ubuntu Desktop Environment (MangoWC + Quickshell + Global Token Sync)"
+        title: "Battery Health & Power Adapter"
+        subtitle: batInfo.present
+                  ? `${batInfo.deviceName || "BAT0"} · ${batInfo.status || "Ready"} · ${batInfo.acOnline ? "AC Plugged In" : "On Battery"}`
+                  : "Live power supply status from /sys/class/power_supply"
 
         RowLayout {
+            visible: batInfo.present === true
             Layout.fillWidth: true
-            spacing: 14
-
-            Image {
-                Layout.preferredWidth: 58
-                Layout.preferredHeight: 58
-                source: {
-                    const tid = pal.id || "twilight";
-                    if (tid === "sakura" || tid === "mineral") return "qrc:/brand/icon-mineral.png";
-                    if (tid === "moss") return "qrc:/brand/icon-moss.png";
-                    return "qrc:/brand/icon-scenic.png";
-                }
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-            }
+            spacing: 16
 
             Column {
-                Layout.fillWidth: true
-                spacing: 3
-                RowLayout {
-                    spacing: 8
-                    Image {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 16
-                        source: "qrc:/brand/emblem.png"
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                    }
-                    Text {
-                        text: "YohakuOS · 余白"
-                        font.family: "Ubuntu Sans"
-                        font.pixelSize: 16
-                        font.weight: Font.Bold
-                        color: pal.primary || "#C48BFF"
-                    }
-                }
-                Text {
-                    text: "Theme: " + (pal.label || "Twilight Dusk") + " · Icons: " + ((hub.settings && hub.settings.appearance && hub.settings.appearance.iconTheme) ? hub.settings.appearance.iconTheme : "Yohaku-Twilight")
-                    font.family: "Sora"
-                    font.pixelSize: 12
-                    color: pal.onSurfaceVariant || "#3F493F"
-                }
+                spacing: 2
+                Text { text: "Charge"; font.family: "Sora"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F" }
+                Text { text: `${batInfo.capacity || 0}%`; font.family: "Red Hat Mono"; font.pixelSize: 18; font.weight: Font.Bold; color: pal.primary || "#00652C" }
+            }
+            Column {
+                spacing: 2
+                Text { text: "Battery Health"; font.family: "Sora"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F" }
+                Text { text: (batInfo.healthPct > 0) ? `${batInfo.healthPct}%` : "Normal"; font.family: "Red Hat Mono"; font.pixelSize: 14; color: pal.onSurface || "#181C1B" }
+            }
+            Column {
+                spacing: 2
+                Text { text: "Cycle Count"; font.family: "Sora"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F" }
+                Text { text: (batInfo.cycleCount > 0) ? String(batInfo.cycleCount) : "-"; font.family: "Red Hat Mono"; font.pixelSize: 14; color: pal.onSurface || "#181C1B" }
+            }
+            Column {
+                visible: !!(batInfo.powerWatts)
+                spacing: 2
+                Text { text: "Draw"; font.family: "Sora"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F" }
+                Text { text: `${batInfo.powerWatts} W`; font.family: "Red Hat Mono"; font.pixelSize: 14; color: pal.onSurface || "#181C1B" }
             }
         }
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            rowSpacing: 8
-            columnSpacing: 20
-
-            Text { text: "Desktop"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F" }
-            Text { text: info.desktop || "YohakuOS 1.0 (Wayland)"; font.family: "Red Hat Mono"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
-
-            Text { text: "Base OS"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F" }
-            Text { text: info.os || "Ubuntu / Debian"; font.family: "Red Hat Mono"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
-
-            Text { text: "Compositor"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F" }
-            Text { text: info.compositor || "Yohaku-Mango (wlroots + scenefx)"; font.family: "Red Hat Mono"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
-
-            Text { text: "Shell"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F" }
-            Text { text: info.shell || "Yohaku Shell (Quickshell v0.3.2)"; font.family: "Red Hat Mono"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
-
-            Text { text: "Kernel"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F" }
-            Text { text: `${info.kernel || ""} (${info.arch || ""})`; font.family: "Red Hat Mono"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
+        Text {
+            visible: batInfo.present !== true
+            text: "AC Workstation / Desktop Mode — no internal battery reported."
+            font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F"
         }
     }
 
@@ -106,6 +79,25 @@ ColumnLayout {
                 value: pwr.screenLockTimeoutSec !== undefined ? pwr.screenLockTimeoutSec : 300
                 onValueCommitted: (v) => hub.setSetting("power.screenLockTimeoutSec", Math.round(v))
             }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text { Layout.fillWidth: true; text: "Auto Suspend on Idle"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip { text: "15 min"; active: (pwr.autoSuspendSec || 0) === 900; onClicked: hub.setSetting("power.autoSuspendSec", 900) }
+            HubChip { text: "30 min"; active: (pwr.autoSuspendSec || 0) === 1800; onClicked: hub.setSetting("power.autoSuspendSec", 1800) }
+            HubChip { text: "Never"; active: (pwr.autoSuspendSec || 0) === 0; onClicked: hub.setSetting("power.autoSuspendSec", 0) }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            HubChip { text: "Sleep"; onClicked: hub.sessionAction("sleep") }
+            HubChip { text: "Lock Screen"; onClicked: hub.sessionAction("lock") }
+            HubChip { text: "Log Out"; onClicked: hub.sessionAction("logout") }
+            HubChip { text: "Restart"; onClicked: hub.sessionAction("reboot") }
+            HubChip { text: "Shut Down"; active: true; onClicked: hub.sessionAction("poweroff") }
         }
     }
 

@@ -4,8 +4,8 @@ import Quickshell.Wayland
 import "../services"
 import "widgets"
 
-// Larger Red-Palette Power Button sculpted into a smooth Caelestia Morph corner ear.
-// Curves seamlessly out past LeftRail & BottomBezel to overlay the wallpaper corner cleanly.
+// Red-Palette Power Button nestled inside a true G1-tangent circular Caelestia Morph corner collar.
+// Concentric circular rim (R = 29px) around the 46px red pill smoothly joins LeftRail & BottomBezel.
 PanelWindow {
     id: powerCorner
 
@@ -23,17 +23,24 @@ PanelWindow {
     }
 
     readonly property int railW: Theme.leftRailWidth
-    implicitWidth: railW + 18
-    implicitHeight: 68
-    mask: Region { item: pwrCircle; radius: 24 }
+    readonly property int btnRadius: 23
+    readonly property int collarRadius: btnRadius + 6
+    readonly property int bezelH: 8
+
+    implicitWidth: railW + 46
+    implicitHeight: 84
+    mask: Region { item: pwrCircle; radius: powerCorner.btnRadius }
     color: "transparent"
+
+    readonly property int centerX: railW - 6
+    readonly property int centerY: implicitHeight - bezelH - 19
 
     readonly property color crimsonBase: Theme.isDark ? "#E0314B" : "#C9213B"
     readonly property color crimsonHover: Theme.isDark ? "#F2445E" : "#DE2B47"
     readonly property color crimsonHalo: Theme.isDark ? "#66FF546C" : "#44D92D45"
     readonly property color crimsonBorder: Theme.isDark ? "#FF92A2" : "#9E162B"
 
-    // Organic Caelestia Morph collar curving smoothly from LeftRail around the button to BottomBezel (8px)
+    // True circular Caelestia corner collar with G1-tangent circular fillets
     Canvas {
         id: collarCanvas
         anchors.fill: parent
@@ -51,6 +58,28 @@ PanelWindow {
             const w = width;
             const h = height;
             const r = rw;
+            const baseY = h - powerCorner.bezelH;
+            const cx = powerCorner.centerX;
+            const cy = powerCorner.centerY;
+            const R = powerCorner.collarRadius;
+            const rf1 = 14;
+            const rf2 = 14;
+
+            const x1 = r + rf1;
+            const dx1 = x1 - cx;
+            const dy1 = Math.sqrt(Math.max(1, (R + rf1) * (R + rf1) - dx1 * dx1));
+            const y1 = cy - dy1;
+
+            const y2 = baseY - rf2;
+            const dy2 = y2 - cy;
+            const dx2 = Math.sqrt(Math.max(1, (R + rf2) * (R + rf2) - dy2 * dy2));
+            const x2 = cx + dx2;
+
+            const angTop = Math.atan2(y1 - cy, x1 - cx);
+            const angBot = Math.atan2(y2 - cy, x2 - cx);
+            const f1End = Math.atan2(cy - y1, cx - x1);
+            const f2Start = Math.atan2(cy - y2, cx - x2);
+
             ctx.reset();
             ctx.fillStyle = fillCol.toString();
             ctx.strokeStyle = lineCol.toString();
@@ -59,8 +88,11 @@ PanelWindow {
             ctx.beginPath();
             ctx.moveTo(0, 0);
             ctx.lineTo(r, 0);
-            ctx.bezierCurveTo(r, 14, r + 13, 14, r + 13, 36);
-            ctx.bezierCurveTo(r + 13, 51, r + 15, h - 8, w, h - 8);
+            ctx.lineTo(r, y1);
+            ctx.arc(x1, y1, rf1, Math.PI, f1End, true);
+            ctx.arc(cx, cy, R, angTop, angBot, false);
+            ctx.arc(x2, y2, rf2, f2Start, Math.PI / 2, true);
+            ctx.lineTo(w, baseY);
             ctx.lineTo(w, h);
             ctx.lineTo(0, h);
             ctx.closePath();
@@ -68,17 +100,20 @@ PanelWindow {
 
             ctx.beginPath();
             ctx.moveTo(r - 0.5, 0);
-            ctx.bezierCurveTo(r - 0.5, 14, r + 12.5, 14, r + 12.5, 36);
-            ctx.bezierCurveTo(r + 12.5, 51, r + 14.5, h - 8.5, w, h - 8.5);
+            ctx.lineTo(r - 0.5, y1);
+            ctx.arc(x1, y1, rf1 - 0.5, Math.PI, f1End, true);
+            ctx.arc(cx, cy, R + 0.5, angTop, angBot, false);
+            ctx.arc(x2, y2, rf2 - 0.5, f2Start, Math.PI / 2, true);
+            ctx.lineTo(w, baseY + 0.5);
             ctx.stroke();
         }
     }
 
-    // Soft outer crimson halo hugging the power pill
+    // Soft outer crimson halo hugging the circular button
     Rectangle {
-        width: 52
-        height: 52
-        radius: 26
+        width: powerCorner.btnRadius * 2 + 4
+        height: powerCorner.btnRadius * 2 + 4
+        radius: powerCorner.btnRadius + 2
         anchors.centerIn: pwrCircle
         color: "transparent"
         border.width: pwrMa.containsMouse || ShellState.powerMenuOpen ? 3 : 2
@@ -87,14 +122,14 @@ PanelWindow {
         Behavior on border.width { NumberAnimation { duration: Theme.animFast } }
     }
 
-    // Large Red Palette Circular Power Button overlaying onto the wallpaper curve
+    // Red-Palette Circular Power Button centered concentrically inside the circular collar
     Rectangle {
         id: pwrCircle
-        x: Math.max(4, Math.round((powerCorner.railW - 44) / 2) + 4)
-        y: 14
-        width: 48
-        height: 48
-        radius: 24
+        x: powerCorner.centerX - powerCorner.btnRadius
+        y: powerCorner.centerY - powerCorner.btnRadius
+        width: powerCorner.btnRadius * 2
+        height: powerCorner.btnRadius * 2
+        radius: powerCorner.btnRadius
         color: (pwrMa.containsMouse || ShellState.powerMenuOpen) ? powerCorner.crimsonHover : powerCorner.crimsonBase
         border.width: 1.5
         border.color: powerCorner.crimsonBorder
@@ -106,7 +141,7 @@ PanelWindow {
         YohakuGlyph {
             anchors.centerIn: parent
             icon: "power_settings_new"
-            size: 23
+            size: 22
             color: "#FFFFFF"
         }
 

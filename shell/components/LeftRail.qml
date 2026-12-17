@@ -33,9 +33,23 @@ PanelWindow {
     implicitWidth: Theme.leftRailWidth
     color: Theme.surfaceLow
 
-    property string hourText: Qt.formatDateTime(new Date(), "HH")
+    property string hourText: Qt.formatDateTime(new Date(), Theme.clock24h ? "HH" : "hh")
     property string minText: Qt.formatDateTime(new Date(), "mm")
     property int currentHour: new Date().getHours()
+
+    function updateClock(): void {
+        const now = new Date();
+        rail.hourText = Qt.formatDateTime(now, Theme.clock24h ? "HH" : "hh");
+        rail.minText = Qt.formatDateTime(now, "mm");
+        rail.currentHour = now.getHours();
+    }
+
+    Connections {
+        target: Theme
+        function onClock24hChanged() {
+            rail.updateClock();
+        }
+    }
 
     readonly property bool leftDockActive: Theme.dockPosition === "left"
 
@@ -132,12 +146,7 @@ PanelWindow {
         interval: 15000
         running: true
         repeat: true
-        onTriggered: {
-            const now = new Date();
-            rail.hourText = Qt.formatDateTime(now, "HH");
-            rail.minText = Qt.formatDateTime(now, "mm");
-            rail.currentHour = now.getHours();
-        }
+        onTriggered: rail.updateClock()
     }
 
     // Background Right-Click Catcher on LeftRail
@@ -163,7 +172,7 @@ PanelWindow {
     ColumnLayout {
         anchors.fill: parent
         anchors.topMargin: 10
-        anchors.bottomMargin: 56
+        anchors.bottomMargin: 66
         spacing: rail.leftDockActive ? 6 : 10
 
         // Top: Workspace Overview Trigger

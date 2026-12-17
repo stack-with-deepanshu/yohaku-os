@@ -108,7 +108,11 @@ Depends: ${misc:Depends},
          pipewire,
          wireplumber,
          network-manager,
-         bluez
+         bluez,
+         grim,
+         slurp,
+         wl-clipboard
+Recommends: libnotify-bin
 Conflicts: vayu-desktop
 Replaces: vayu-desktop
 Provides: vayu-desktop

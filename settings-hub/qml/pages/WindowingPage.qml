@@ -74,14 +74,83 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Natural Trackpad Scrolling"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubSwitch { checked: win.naturalScroll !== false; onToggled: (c) => hub.setSetting("windowing.naturalScroll", c) }
+            Text { Layout.fillWidth: true; text: "Top-Left Hot Corner Opens Overview"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch { checked: win.enableHotarea !== false; onToggled: (c) => hub.setSetting("windowing.enableHotarea", c) }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Tap to Click"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubSwitch { checked: win.tapToClick !== false; onToggled: (c) => hub.setSetting("windowing.tapToClick", c) }
+            Text { Layout.fillWidth: true; text: `Active Border Width (${win.borderWidth !== undefined ? win.borderWidth : 2}px)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSlider { from: 0; to: 6; stepSize: 1; value: win.borderWidth !== undefined ? win.borderWidth : 2; onValueCommitted: (v) => hub.setSetting("windowing.borderWidth", Math.round(v)) }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: `Edge Snap Pull (${win.snapDistance !== undefined ? win.snapDistance : 32}px)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSlider { from: 8; to: 64; stepSize: 4; value: win.snapDistance !== undefined ? win.snapDistance : 32; onValueCommitted: (v) => hub.setSetting("windowing.snapDistance", Math.round(v)) }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Workspace Labels (Spaces 1 – 6)"
+        subtitle: "Name your 6 virtual desktops for Workspace Overview & tooltips"
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 12
+            rowSpacing: 8
+
+            Repeater {
+                model: 6
+                delegate: RowLayout {
+                    required property int index
+                    readonly property var namesArr: win.workspaceNames || ["1 · Focus", "2 · Code", "3 · Web", "4 · Media", "5 · Notes", "6 · Misc"]
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        text: `S${index + 1}`
+                        font.family: "Red Hat Mono"; font.pixelSize: 11; font.weight: Font.Bold
+                        color: pal.primary || "#00652C"
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 32
+                        radius: 8
+                        color: pal.surfaceContainer || "#EBEFED"
+                        border.width: wsField.activeFocus ? 2 : 1
+                        border.color: wsField.activeFocus ? (pal.primary || "#00652C") : (pal.outlineVariant || "#BECABC")
+                        TextInput {
+                            id: wsField
+                            anchors.fill: parent
+                            anchors.leftMargin: 10; anchors.rightMargin: 10
+                            verticalAlignment: TextInput.AlignVCenter
+                            font.family: "Sora"; font.pixelSize: 12
+                            color: pal.onSurface || "#181C1B"
+                            text: namesArr[index] || `${index + 1}`
+                            clip: true
+                            onAccepted: {
+                                const arr = namesArr.slice();
+                                while (arr.length < 6) arr.push(String(arr.length + 1));
+                                arr[index] = text.trim() || `${index + 1}`;
+                                hub.setSetting("windowing.workspaceNames", arr);
+                            }
+                            onEditingFinished: {
+                                const arr = namesArr.slice();
+                                while (arr.length < 6) arr.push(String(arr.length + 1));
+                                const v = text.trim() || `${index + 1}`;
+                                if (arr[index] !== v) {
+                                    arr[index] = v;
+                                    hub.setSetting("windowing.workspaceNames", arr);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
