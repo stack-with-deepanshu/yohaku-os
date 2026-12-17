@@ -52,6 +52,7 @@ ShellRoot {
             required property var modelData
 
             WallpaperBackdrop { modelData: screenScope.modelData }
+            DesktopLayer { modelData: screenScope.modelData }
             SystemMonitor { modelData: screenScope.modelData }
             TopBar { modelData: screenScope.modelData }
             LeftRail { modelData: screenScope.modelData }
@@ -60,6 +61,7 @@ ShellRoot {
             Dock { modelData: screenScope.modelData }
             AppDrawer { modelData: screenScope.modelData }
             ControlPopup { modelData: screenScope.modelData }
+            DesktopContextMenu { modelData: screenScope.modelData }
             NotificationCenter { screen: screenScope.modelData }
             OsdOverlay { modelData: screenScope.modelData }
             PowerMenu { modelData: screenScope.modelData }

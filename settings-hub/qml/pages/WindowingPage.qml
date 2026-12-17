@@ -17,8 +17,8 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Active Workspace Mode"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubChip { text: "Hybrid Tile"; active: (win.workspaceMode || "hybrid") !== "float"; onClicked: hub.setWorkspaceMode("hybrid") }
-            HubChip { text: "Free Float"; active: (win.workspaceMode || "hybrid") === "float"; onClicked: hub.setWorkspaceMode("float") }
+            HubChip { text: "Free Float (Mouse-First)"; active: (win.workspaceMode || "float") === "float"; onClicked: hub.setWorkspaceMode("float") }
+            HubChip { text: "Hybrid Tile"; active: (win.workspaceMode || "float") !== "float"; onClicked: hub.setWorkspaceMode("hybrid") }
         }
 
         RowLayout {
@@ -52,6 +52,18 @@ ColumnLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: `Outer Gaps (${win.gapsOuter || 14}px)`; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
             HubSlider { from: 0; to: 36; stepSize: 1; value: win.gapsOuter !== undefined ? win.gapsOuter : 14; onValueCommitted: (v) => hub.setSetting("windowing.gapsOuter", Math.round(v)) }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Always Show Window Titlebars (Min / Max / Close)"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch { checked: win.alwaysShowTitlebars !== false; onToggled: (c) => hub.setSetting("windowing.alwaysShowTitlebars", c) }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Focus Follows Mouse (Off = Click to Focus)"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch { checked: win.sloppyFocus === true; onToggled: (c) => hub.setSetting("windowing.sloppyFocus", c) }
         }
 
         RowLayout {

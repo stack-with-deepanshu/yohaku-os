@@ -1,0 +1,170 @@
+diff --git a/src/draw/text-node.c b/src/draw/text-node.c
+index 3d6c24a..811e9b2 100644
+--- a/src/draw/text-node.c
++++ b/src/draw/text-node.c
+@@ -1164,7 +1164,8 @@ int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
+ 
+ 	int32_t start_x = 0, y = 0, size = 0, gap = 0, total_w = 0;
+ 	yohaku_bar_button_metrics(node, &start_x, &y, &size, &gap, &total_w);
+-	if (ly < y || ly >= y + size || lx < start_x || lx >= start_x + total_w)
++	if (ly < 0 || ly >= node->target_height || lx < start_x - 4 ||
++		lx >= node->target_width)
+ 		return 0;
+ 
+ 	if (total_w <= size)
+@@ -1172,13 +1173,12 @@ int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
+ 
+ 	int32_t step = size + gap;
+ 	double rel_x = lx - start_x;
+-	if (rel_x < size)
++	double half_gap = gap * 0.5;
++	if (rel_x < size + half_gap)
+ 		return 1; /* minimize */
+-	if (rel_x >= step && rel_x < step + size)
++	if (rel_x < step + size + half_gap)
+ 		return 2; /* maximize */
+-	if (rel_x >= 2 * step && rel_x < 2 * step + size)
+-		return 3; /* close */
+-	return 0;
++	return 3; /* close */
+ }
+ 
+ bool mango_bar_decoration_close_contains(MangoBarDecoration *node, double lx,
+diff --git a/src/ext-protocol/foreign-toplevel.c b/src/ext-protocol/foreign-toplevel.c
+index 05253f8..4d3eabe 100644
+--- a/src/ext-protocol/foreign-toplevel.c
++++ b/src/ext-protocol/foreign-toplevel.c
+@@ -44,11 +44,7 @@ void handle_foreign_minimize_request(struct wl_listener *listener, void *data) {
+ 	}
+ 
+ 	if (c->isminimized && !event->minimized) {
+-		c->is_in_scratchpad = 0;
+-		c->isnamedscratchpad = 0;
+-		client_update_border_color(c);
+-		show_hide_client(c);
+-		arrange(c->mon, true, false);
++		unminimize(c);
+ 		return;
+ 	}
+ }
+diff --git a/src/input/pointer.c b/src/input/pointer.c
+index 1b180af..9abb965 100644
+--- a/src/input/pointer.c
++++ b/src/input/pointer.c
+@@ -1378,8 +1378,10 @@ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,
+ 	if (server.cursor_mode != CurMove && server.cursor_mode != CurResize) {
+ 		MangoBarDecoration *hover = NULL;
+ 		if (bar) {
+-			double lx = server.cursor->x - bar->scene->node.x;
+-			double ly = server.cursor->y - bar->scene->node.y;
++			int bx = 0, by = 0;
++			wlr_scene_node_coords(&bar->scene->node, &bx, &by);
++			double lx = server.cursor->x - bx;
++			double ly = server.cursor->y - by;
+ 			if (mango_bar_decoration_close_contains(bar, lx, ly))
+ 				hover = bar;
+ 		}
+@@ -1802,21 +1804,40 @@ bool pointer_process_button_press(struct wlr_pointer_button_event *event) {
+ 		if (bar && !bar->is_tab && bar->node_data &&
+ 			event->button == BTN_LEFT) {
+ 			Client *tc = bar->node_data;
+-			double lx = server.cursor->x - bar->scene->node.x;
+-			double ly = server.cursor->y - bar->scene->node.y;
++			int bx = 0, by = 0;
++			wlr_scene_node_coords(&bar->scene->node, &bx, &by);
++			double lx = server.cursor->x - bx;
++			double ly = server.cursor->y - by;
++
++			static Client *last_bar_click_client = NULL;
++			static uint32_t last_bar_click_msec = 0;
+ 
+ 			int32_t bar_btn = mango_bar_decoration_button_at(bar, lx, ly);
+ 			if (bar_btn == 1) {
++				last_bar_click_client = NULL;
+ 				minimize_window(&(Arg){.tc = tc});
+ 				return true;
+ 			} else if (bar_btn == 2) {
++				last_bar_click_client = NULL;
+ 				toggle_maximize_screen(&(Arg){.tc = tc});
+ 				return true;
+ 			} else if (bar_btn == 3) {
++				last_bar_click_client = NULL;
+ 				pending_kill_client(tc);
+ 				return true;
+ 			}
+ 
++			if (tc == last_bar_click_client &&
++				event->time_msec - last_bar_click_msec <= 380) {
++				last_bar_click_client = NULL;
++				last_bar_click_msec = 0;
++				client_handle_decorate_click(bar);
++				toggle_maximize_screen(&(Arg){.tc = tc});
++				return true;
++			}
++			last_bar_click_client = tc;
++			last_bar_click_msec = event->time_msec;
++
+ 			client_handle_decorate_click(bar);
+ 
+ 			if (!client_is_unmanaged(tc)) {
+diff --git a/src/manage/client.c b/src/manage/client.c
+index 447d99c..b10e1e3 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -1557,8 +1557,8 @@ void reset_fixed_rule_properties(Client *c) {
+ 	c->isopensilent = 0;
+ 	c->istagsilent = 0;
+ 	c->shield_when_capture = 0;
+-	c->ignore_maximize = 1;
+-	c->ignore_minimize = 1;
++	c->ignore_maximize = 0;
++	c->ignore_minimize = 0;
+ 	c->no_size_hint = 0;
+ 	c->idleinhibit_when_focus = 0;
+ 	c->vrr_only_fullscreen = 0;
+@@ -2257,8 +2257,8 @@ void init_client_properties(Client *c) {
+ 	c->no_size_hint = 0;
+ 	c->no_radius = 0;
+ 	c->no_shadow = 0;
+-	c->ignore_maximize = 1;
+-	c->ignore_minimize = 1;
++	c->ignore_maximize = 0;
++	c->ignore_minimize = 0;
+ 	c->iscustomsize = 0;
+ 	c->iscustompos = 0;
+ 	c->iscustom_scroller_proportion = 0;
+@@ -3688,6 +3688,16 @@ void client_set_maximize_screen(Client *c, int32_t maximizescreen,
+ 	if (c->mon->isoverview)
+ 		return;
+ 
++	bool was_maximized = c->ismaximizescreen != 0;
++	if (maximizescreen && !was_maximized && c->isfloating &&
++		c->geom.width > 0 && c->geom.height > 0) {
++		maximize_screen_gaps(c, &gappoh, &gappov);
++		if (c->geom.width < c->mon->w.width - 2 * gappoh ||
++			c->geom.height < c->mon->w.height - 2 * gappov) {
++			c->float_geom = c->geom;
++		}
++	}
++
+ 	client_pending_maximized_state(c, maximizescreen);
+ 
+ 	if (maximizescreen) {
+@@ -4523,11 +4533,13 @@ bool client_wants_group_bar(Client *c) {
+ 		return false;
+ 	if (client_is_group_member(c))
+ 		return true;
+-	if (config.floating_titlebar && c->isfloating && !c->isfullscreen &&
+-		!client_is_unmanaged(c) && !c->allow_csd &&
+-		(c->decoration != NULL || client_is_x11(c)))
++	if (c->isfullscreen || client_is_unmanaged(c) || c->allow_csd)
++		return false;
++	if (config.always_show_group_bar)
++		return true;
++	if (config.floating_titlebar && c->isfloating)
+ 		return true;
+-	return config.always_show_group_bar;
++	return false;
+ }
+ 
+ void client_add_group_bar(Client *c) {

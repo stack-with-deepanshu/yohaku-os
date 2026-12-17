@@ -1,3 +1,27 @@
+yohaku-desktop (1.2.0-1) unstable; urgency=medium
+
+  * YohakuOS 1.2 mouse-first desktop, infused notch/left dock, and polish:
+    - MangoWC patch 0004: enable window minimize/maximize requests (clear
+      ignore_minimize/ignore_maximize defaults), fix group_bar scene
+      coordinates & wider min/max/close hitboxes, add titlebar double-click
+      maximize, support unminimize cleanly, and show titlebar controls by
+      default for non-CSD windows.
+    - Mouse-first default windowing: click-to-focus (sloppy_focus=0),
+      Free Float workspace 1 default, edge resize enabled (12px grab strip),
+      and Alt+Drag / Super+Drag window move & resize.
+    - Interactive Desktop Layer (`~/Desktop` folders & files): right-click
+      context menu everywhere (New Folder, New File, Rename, Move to Trash,
+      Open Terminal Here, Arrange Icons, Wallpaper & Dock shortcuts) plus
+      drag-to-reposition desktop icons.
+    - Movable System Monitor desktop widget with drag handle & saved coords.
+    - Infused Bottom Bezel Notch Dock (seamless concave/convex Curve, zero
+      bottom detachment) OR Left-Sidebar Infused Dock (toggleable via UI,
+      context menu, or Settings -> Desktop, Dock & Menu).
+    - Preserved curved Caelestia borders & eliminated square blur/shadow
+      artifacts when opening PowerMenu or AppDrawer.
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 15:25:00 +0530
+
 yohaku-desktop (1.1.0-1) unstable; urgency=medium
 
   * YohakuOS 1.1 visual & interactive upgrade:

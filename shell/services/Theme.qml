@@ -105,6 +105,8 @@ Singleton {
     readonly property bool showGlobalMenu: shellCfg.topBarGlobalMenu !== false
     readonly property bool showDynamicIsland: shellCfg.topBarDynamicIsland !== false
     readonly property bool showWorkspaces: shellCfg.topBarWorkspaces !== false
+    readonly property string dockPosition: shellCfg.dockPosition === "left" ? "left" : "bottom"
+    readonly property int leftRailWidth: dockPosition === "left" ? 52 : 46
     readonly property bool dockAutoHide: shellCfg.dockAutoHide === true
     readonly property int dockIconSize: shellCfg.dockIconSize || 34
     readonly property var pinnedApps: shellCfg.pinnedApps || ["org.gnome.Nautilus", "firefox", "foot"]
@@ -114,9 +116,21 @@ Singleton {
     readonly property string railGreetingMode: shellCfg.railGreetingMode || "auto"
     readonly property string railGreetingCustom: shellCfg.railGreetingCustom || ""
     readonly property bool showSystemMonitor: shellCfg.showSystemMonitor !== false
+    readonly property bool showDesktopIcons: shellCfg.showDesktopIcons !== false
+    readonly property real sysmonX: shellCfg.sysmonX !== undefined ? Number(shellCfg.sysmonX) : -1
+    readonly property real sysmonY: shellCfg.sysmonY !== undefined ? Number(shellCfg.sysmonY) : -1
+    readonly property var desktopIconPositions: shellCfg.desktopIconPositions || ({})
 
     function toggleTheme(): void {
         Quickshell.execDetached(["yohaku", "theme", "toggle"]);
+    }
+
+    function setSetting(dottedKey: string, val: var): void {
+        Quickshell.execDetached(["yohaku", "set", dottedKey, JSON.stringify(val)]);
+    }
+
+    function toggleDockPosition(): void {
+        setSetting("shell.dockPosition", dockPosition === "left" ? "bottom" : "left");
     }
 
     function openSettingsHub(section: string): void {

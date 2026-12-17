@@ -11,6 +11,17 @@ Singleton {
     property bool notificationsOpen: false
     property bool monitorOpen: false
     property bool powerMenuOpen: false
+    property bool contextMenuOpen: false
+    property real contextMenuX: 160
+    property real contextMenuY: 160
+    property string contextMenuScreenName: ""
+    property string contextMenuKind: "desktop"
+    property var contextMenuTarget: null
+    property bool promptDialogOpen: false
+    property string promptMode: "newFolder"
+    property string promptTitle: "New Folder"
+    property string promptDefaultValue: "New Folder"
+    property string promptTargetName: ""
     property bool locked: false
     property var activeGlobalMenuItem: null
 
@@ -42,7 +53,29 @@ Singleton {
         notificationsOpen = false;
         monitorOpen = false;
         powerMenuOpen = false;
+        contextMenuOpen = false;
+        promptDialogOpen = false;
         activeGlobalMenuItem = null;
+    }
+
+    function openContextMenu(screenName: string, x: real, y: real, kind: string, target: var): void {
+        closeAllPopups();
+        contextMenuScreenName = screenName || "";
+        contextMenuX = x;
+        contextMenuY = y;
+        contextMenuKind = kind || "desktop";
+        contextMenuTarget = target || null;
+        contextMenuOpen = true;
+    }
+
+    function openPromptDialog(mode: string, title: string, defaultValue: string, targetName: string, screenName: string): void {
+        closeAllPopups();
+        contextMenuScreenName = screenName || "";
+        promptMode = mode || "newFolder";
+        promptTitle = title || "New Folder";
+        promptDefaultValue = defaultValue || "";
+        promptTargetName = targetName || "";
+        promptDialogOpen = true;
     }
 
     function toggleDrawer(): void {

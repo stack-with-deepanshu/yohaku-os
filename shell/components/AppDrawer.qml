@@ -25,10 +25,14 @@ PanelWindow {
         left: true
         right: true
     }
+    margins {
+        top: 36
+        bottom: 8
+        left: Theme.leftRailWidth
+        right: 8
+    }
 
-    color: Theme.isDark
-           ? Qt.rgba(0.04, 0.07, 0.06, 0.42)
-           : Qt.rgba(0.95, 0.97, 0.96, 0.36)
+    color: "transparent"
 
     property string searchQuery: ""
     property string activeCategory: "All"
@@ -65,18 +69,30 @@ PanelWindow {
         return out;
     }
 
-    MouseArea {
+    Rectangle {
         anchors.fill: parent
-        onClicked: ShellState.drawerOpen = false
-    }
+        topLeftRadius: 18
+        topRightRadius: 18
+        bottomRightRadius: 18
+        bottomLeftRadius: 28
+        color: Theme.isDark
+               ? Qt.rgba(0.05, 0.04, 0.11, 0.46)
+               : Qt.rgba(0.96, 0.94, 0.99, 0.44)
+        border.width: 1
+        border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
 
-    Item {
-        anchors.fill: parent
-        anchors.topMargin: 52
-        anchors.bottomMargin: 96
-        anchors.leftMargin: 72
-        anchors.rightMargin: 36
-        Keys.onEscapePressed: ShellState.drawerOpen = false
+        MouseArea {
+            anchors.fill: parent
+            onClicked: ShellState.drawerOpen = false
+        }
+
+        Item {
+            anchors.fill: parent
+            anchors.topMargin: 28
+            anchors.bottomMargin: 64
+            anchors.leftMargin: 36
+            anchors.rightMargin: 36
+            Keys.onEscapePressed: ShellState.drawerOpen = false
 
         ColumnLayout {
             anchors.centerIn: parent
@@ -266,6 +282,7 @@ PanelWindow {
                     }
                 }
             }
+        }
         }
     }
 }

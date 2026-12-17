@@ -5,13 +5,15 @@ import Quickshell.Widgets
 import "../services"
 import "widgets"
 
-// Sleek Concept-matched Bottom Floating Pill Dock nestled seamlessly on top of the Caelestia 8px bottom bezel.
-// Uses ExclusionMode.Ignore so it never shifts frame panels; ReserveBottom reserves workspace clearance.
+// Infused Bottom Bezel Notch Dock:
+// Molds directly upward out of the 8px Caelestia bottom border with organic concave fillets (zero detached gap).
+// Automatically hides when the user moves the Dock into the Left Sidebar (`shell.dockPosition === "left"`).
 PanelWindow {
     id: dock
 
     required property var modelData
     screen: modelData
+    visible: Theme.dockPosition !== "left"
 
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "yohaku-dock"
@@ -21,13 +23,18 @@ PanelWindow {
         bottom: true
     }
     margins {
-        bottom: 10
+        bottom: 0
     }
 
     readonly property int slotSize: Math.min(Math.max(Theme.dockIconSize, 30), 46)
-    implicitWidth: dockFrame.implicitWidth + 60
-    implicitHeight: dockFrame.implicitHeight + 40
-    mask: Region { item: dockFrame }
+    readonly property int earW: 16
+    readonly property int bezelH: 8
+    readonly property int notchWidth: dockRow.implicitWidth + 24
+    readonly property int notchHeight: slotSize + 20
+
+    implicitWidth: notchWidth + earW * 2 + 40
+    implicitHeight: notchHeight + 24
+    mask: Region { item: notchMask }
     color: "transparent"
 
     readonly property var settingsToplevel: {
@@ -111,22 +118,97 @@ PanelWindow {
         return "web_asset";
     }
 
-    Rectangle {
-        id: dockFrame
+    // Visual Caelestia Bottom-Border Infused Notch + Concave Left/Right Bezels
+    Item {
+        id: dockShell
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        // Centered within inner Caelestia viewport [46 .. W-8] -> +(46-8)/2 = +19px
-        anchors.horizontalCenterOffset: 19
-        implicitWidth: dockRow.implicitWidth + 18
-        implicitHeight: dock.slotSize + 14
-        radius: 16
-        color: Theme.colorWithAlpha(Theme.surfaceLow, 0.92)
-        border.width: 1
-        border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.55)
+        anchors.horizontalCenterOffset: Math.round((Theme.leftRailWidth - 8) / 2)
+        width: dock.notchWidth + dock.earW * 2
+        height: dock.notchHeight
+
+        // Hit-test mask hugs the convex notch cleanly (concave corners stay pass-through)
+        Item {
+            id: notchMask
+            x: dock.earW
+            y: 0
+            width: dock.notchWidth
+            height: dock.notchHeight
+        }
+
+        // Right-click anywhere on empty dock notch area
+        MouseArea {
+            anchors.fill: notchMask
+            acceptedButtons: Qt.RightButton
+            onClicked: (mouse) => {
+                const approxX = Math.round(dock.screen.width * 0.5 - Theme.leftRailWidth - 60);
+                const approxY = Math.round(dock.screen.height - 230);
+                ShellState.openContextMenu(dock.modelData.name || "", approxX, approxY, "dock", null);
+            }
+        }
+
+        Canvas {
+            id: notchCanvas
+            anchors.fill: parent
+
+            readonly property color fillCol: Theme.surfaceLow
+            readonly property color lineCol: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
+            readonly property int nw: dock.notchWidth
+            readonly property int nh: dock.notchHeight
+
+            onFillColChanged: requestPaint()
+            onLineColChanged: requestPaint()
+            onNwChanged: requestPaint()
+            onNhChanged: requestPaint()
+
+            onPaint: {
+                const ctx = getContext("2d");
+                const w = width;
+                const h = height;
+                const ew = dock.earW;
+                const bh = dock.bezelH;
+                const r = 16;
+                const baseY = h - bh;
+
+                ctx.reset();
+                ctx.fillStyle = fillCol.toString();
+                ctx.strokeStyle = lineCol.toString();
+                ctx.lineWidth = 1;
+
+                // Continuous notch shape grounded flush onto bottom bezel (0..w at y=h)
+                ctx.beginPath();
+                ctx.moveTo(0, h);
+                ctx.lineTo(0, baseY);
+                ctx.bezierCurveTo(ew * 0.72, baseY, ew, baseY - ew * 0.72, ew, Math.min(baseY - 4, r + 4));
+                ctx.lineTo(ew, r);
+                ctx.quadraticCurveTo(ew, 0, ew + r, 0);
+                ctx.lineTo(w - ew - r, 0);
+                ctx.quadraticCurveTo(w - ew, 0, w - ew, r);
+                ctx.lineTo(w - ew, Math.min(baseY - 4, r + 4));
+                ctx.bezierCurveTo(w - ew, baseY - ew * 0.72, w - ew * 0.72, baseY, w, baseY);
+                ctx.lineTo(w, h);
+                ctx.closePath();
+                ctx.fill();
+
+                // Continuous top/corner hairline matching BottomBezel top edge seamlessly
+                ctx.beginPath();
+                ctx.moveTo(0, baseY + 0.5);
+                ctx.bezierCurveTo(ew * 0.72, baseY + 0.5, ew + 0.5, baseY - ew * 0.72, ew + 0.5, Math.min(baseY - 4, r + 4));
+                ctx.lineTo(ew + 0.5, r);
+                ctx.quadraticCurveTo(ew + 0.5, 0.5, ew + r, 0.5);
+                ctx.lineTo(w - ew - r, 0.5);
+                ctx.quadraticCurveTo(w - ew - 0.5, 0.5, w - ew - 0.5, r);
+                ctx.lineTo(w - ew - 0.5, Math.min(baseY - 4, r + 4));
+                ctx.bezierCurveTo(w - ew - 0.5, baseY - ew * 0.72, w - ew * 0.72, baseY + 0.5, w, baseY + 0.5);
+                ctx.stroke();
+            }
+        }
 
         Row {
             id: dockRow
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 6
             spacing: 8
 
             // Zone 1: Pinned + Live Open / Minimized Applications
@@ -222,8 +304,17 @@ PanelWindow {
                             id: appMa
                             anchors.fill: parent
                             hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: dock.launchOrActivate(modelData)
+                            onClicked: (mouse) => {
+                                if (mouse.button === Qt.RightButton) {
+                                    const approxX = Math.round((dock.screen.width * 0.5) - 100);
+                                    const approxY = Math.round(dock.screen.height - 230);
+                                    ShellState.openContextMenu(dock.modelData.name || "", approxX, approxY, "dockApp", modelData);
+                                } else {
+                                    dock.launchOrActivate(modelData);
+                                }
+                            }
                         }
                     }
                 }
@@ -231,7 +322,7 @@ PanelWindow {
 
             Rectangle { width: 1; height: 22; color: Theme.colorWithAlpha(Theme.outlineVariant, 0.7); anchors.verticalCenter: parent.verticalCenter }
 
-            // Zone 2: Compact Accent Apps Launchpad Pill (matches Concept #1 center pill)
+            // Zone 2: Accent Apps Launchpad Pill
             Rectangle {
                 id: appsBtn
                 height: dock.slotSize
@@ -274,7 +365,7 @@ PanelWindow {
 
             Rectangle { width: 1; height: 22; color: Theme.colorWithAlpha(Theme.outlineVariant, 0.7); anchors.verticalCenter: parent.verticalCenter }
 
-            // Zone 3: Standalone System Settings & Theme Switch
+            // Zone 3: System Settings, Theme Toggle & Dock Move Button (Bottom <-> Left Sidebar)
             Row {
                 spacing: 6
                 anchors.verticalCenter: parent.verticalCenter
@@ -282,7 +373,8 @@ PanelWindow {
                 Repeater {
                     model: [
                         { id: "settings", icon: "settings", tip: "System Settings" },
-                        { id: "theme", icon: Theme.isDark ? "light_mode" : "dark_mode", tip: Theme.isDark ? "Daylight Mineral" : "Deep Moss" }
+                        { id: "theme", icon: Theme.isDark ? "light_mode" : "dark_mode", tip: "Switch Theme" },
+                        { id: "movedock", icon: "dock_to_left", tip: "Move Dock to Left Sidebar" }
                     ]
                     delegate: Item {
                         required property var modelData
@@ -365,6 +457,8 @@ PanelWindow {
                                     } else {
                                         Theme.openSettingsHub();
                                     }
+                                } else if (modelData.id === "movedock") {
+                                    Theme.toggleDockPosition();
                                 } else {
                                     Theme.toggleTheme();
                                 }

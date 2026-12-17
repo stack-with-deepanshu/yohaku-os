@@ -240,6 +240,9 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         "snap_distance=%27\n"
         "sloppy_focus=%28\n"
         "floating_titlebar=1\n"
+        "always_show_group_bar=%35\n"
+        "enable_border_resize=1\n"
+        "border_resize_size=12\n"
         "group_bar_height=30\n"
         "group_bar_close_button_enable=1\n"
         "group_bar_button_size=14\n"
@@ -281,14 +284,15 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         .arg(win.value(QStringLiteral("tapToClick")).toBool(true) ? 1 : 0)
         .arg(win.value(QStringLiteral("naturalScroll")).toBool(true) ? 1 : 0)
         .arg(win.value(QStringLiteral("floatingSnap")).toBool(true) ? 1 : 0)
-        .arg(win.value(QStringLiteral("snapDistance")).toInt(28))
-        .arg(win.value(QStringLiteral("sloppyFocus")).toBool(true) ? 1 : 0)
+        .arg(win.value(QStringLiteral("snapDistance")).toInt(32))
+        .arg(win.value(QStringLiteral("sloppyFocus")).toBool(false) ? 1 : 0)
         .arg(toHexRgbaMango(pal.error),
              app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")),
              toHexRgbaMango(pal.onSurfaceVariant),
              toHexRgbaMango(pal.surfaceLow),
              toHexRgbaMango(pal.onSurface),
-             toHexRgbaMango(pal.surfaceContainer));
+             toHexRgbaMango(pal.surfaceContainer))
+        .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(true) ? 1 : 0);
 
     content += QStringLiteral(
         "animation_type_open=%1\n"

@@ -11,7 +11,7 @@ Scope {
     required property var modelData
 
     readonly property int topThickness: 36
-    readonly property int leftThickness: 46
+    readonly property int leftThickness: Theme.leftRailWidth
     readonly property int edgeThickness: 8
     readonly property int innerRadius: 18
 
@@ -60,10 +60,10 @@ Scope {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "yohaku-reserve-bottom"
         exclusionMode: ExclusionMode.Normal
-        exclusiveZone: Theme.dockAutoHide ? frameScope.edgeThickness : 62
+        exclusiveZone: (Theme.dockPosition === "bottom" && !Theme.dockAutoHide) ? (Theme.dockIconSize + 26) : frameScope.edgeThickness
         anchors { bottom: true }
         implicitWidth: 1
-        implicitHeight: Theme.dockAutoHide ? frameScope.edgeThickness : 62
+        implicitHeight: (Theme.dockPosition === "bottom" && !Theme.dockAutoHide) ? (Theme.dockIconSize + 26) : frameScope.edgeThickness
         mask: Region {}
         color: "transparent"
     }

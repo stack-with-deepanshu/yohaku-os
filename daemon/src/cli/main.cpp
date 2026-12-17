@@ -52,6 +52,7 @@ void printHelp(QTextStream& out) {
         << "                                Switch active workspace between Hybrid Tile and Free Float\n"
         << "  yohaku layout <tile|scroller|dwindle|grid|monocle>\n"
         << "                                Switch MangoWC layout for active workspace\n"
+        << "  yohaku set <key> <jsonValue>  Update any dotted setting key cleanly\n"
         << "  yohaku settings                 Launch Unified Control Hub (yohaku-hub)\n"
         << "  yohaku drawer                   Toggle Full App Drawer\n"
         << "  yohaku overview                 Toggle Mutter-style Workspace Overview\n"
@@ -193,6 +194,25 @@ int main(int argc, char* argv[]) {
                                     {QStringLiteral("dispatch"), QStringLiteral("setlayout,") + args.at(2)});
         }
         return 0;
+    }
+
+    if (cmd == QStringLiteral("set") && args.size() >= 4) {
+        const QString key = args.at(2);
+        const QString rawVal = args.at(3);
+        const int res = callDaemonBool(QStringLiteral("setSetting"), {key, rawVal});
+        if (res >= 0) {
+            return res;
+        }
+        QJsonParseError err{};
+        const QJsonDocument doc = QJsonDocument::fromJson(QByteArray("{\"v\":") + rawVal.toUtf8() + "}", &err);
+        const QVariant val = (err.error == QJsonParseError::NoError)
+                                 ? doc.object().value(QStringLiteral("v")).toVariant()
+                                 : QVariant(rawVal);
+        yohaku::SettingsStore store;
+        if (!store.setValue(key, val)) {
+            return 1;
+        }
+        return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
     }
 
     if (cmd == QStringLiteral("settings")) {

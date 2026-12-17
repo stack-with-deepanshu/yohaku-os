@@ -159,7 +159,7 @@ QJsonObject SettingsStore::mergeObjects(const QJsonObject& base, const QJsonObje
 
 QJsonObject SettingsStore::defaultSettingsFallback() {
     return QJsonObject{
-        {QStringLiteral("version"), 1},
+        {QStringLiteral("version"), 2},
         {QStringLiteral("appearance"), QJsonObject{
             {QStringLiteral("themeMode"), QStringLiteral("twilight")},
             {QStringLiteral("accentColor"), QStringLiteral("")},
@@ -182,14 +182,15 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("animationScale"), 1.0},
         }},
         {QStringLiteral("windowing"), QJsonObject{
-            {QStringLiteral("workspaceMode"), QStringLiteral("hybrid")},
+            {QStringLiteral("workspaceMode"), QStringLiteral("float")},
             {QStringLiteral("tilingLayout"), QStringLiteral("tile")},
             {QStringLiteral("gapsInner"), 8},
             {QStringLiteral("gapsOuter"), 10},
             {QStringLiteral("borderWidth"), 2},
+            {QStringLiteral("alwaysShowTitlebars"), true},
             {QStringLiteral("floatingSnap"), true},
-            {QStringLiteral("snapDistance"), 28},
-            {QStringLiteral("sloppyFocus"), true},
+            {QStringLiteral("snapDistance"), 32},
+            {QStringLiteral("sloppyFocus"), false},
             {QStringLiteral("touchpadGestures"), true},
             {QStringLiteral("naturalScroll"), true},
             {QStringLiteral("tapToClick"), true},
@@ -210,6 +211,10 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("railGreetingMode"), QStringLiteral("auto")},
             {QStringLiteral("railGreetingCustom"), QStringLiteral("")},
             {QStringLiteral("showSystemMonitor"), true},
+            {QStringLiteral("showDesktopIcons"), true},
+            {QStringLiteral("sysmonX"), -1},
+            {QStringLiteral("sysmonY"), -1},
+            {QStringLiteral("desktopIconPositions"), QJsonObject{}},
             {QStringLiteral("userName"), QStringLiteral("")},
         }},
         {QStringLiteral("power"), QJsonObject{
@@ -383,6 +388,15 @@ QJsonObject SettingsStore::loadSettings() const {
     const QJsonObject user = readJsonObjectFile(settingsPath());
     if (!user.isEmpty()) {
         base = mergeObjects(base, user);
+        if (user.value(QStringLiteral("version")).toInt(1) < 2) {
+            QJsonObject win = base.value(QStringLiteral("windowing")).toObject();
+            win.insert(QStringLiteral("sloppyFocus"), false);
+            win.insert(QStringLiteral("workspaceMode"), QStringLiteral("float"));
+            win.insert(QStringLiteral("alwaysShowTitlebars"), true);
+            base.insert(QStringLiteral("windowing"), win);
+            base.insert(QStringLiteral("version"), 2);
+            writeJsonObjectAtomic(settingsPath(), base);
+        }
     }
     return base;
 }

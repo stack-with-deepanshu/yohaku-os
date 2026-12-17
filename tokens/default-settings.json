@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "appearance": {
     "themeMode": "twilight",
     "accentColor": "",
@@ -22,14 +22,15 @@
     "animationScale": 1.0
   },
   "windowing": {
-    "workspaceMode": "hybrid",
+    "workspaceMode": "float",
     "tilingLayout": "tile",
     "gapsInner": 8,
     "gapsOuter": 10,
     "borderWidth": 2,
+    "alwaysShowTitlebars": true,
     "floatingSnap": true,
-    "snapDistance": 28,
-    "sloppyFocus": true,
+    "snapDistance": 32,
+    "sloppyFocus": false,
     "touchpadGestures": true,
     "naturalScroll": true,
     "tapToClick": true,
@@ -61,6 +62,10 @@
     "railGreetingMode": "auto",
     "railGreetingCustom": "",
     "showSystemMonitor": true,
+    "showDesktopIcons": true,
+    "sysmonX": -1,
+    "sysmonY": -1,
+    "desktopIconPositions": {},
     "userName": ""
   },
   "power": {

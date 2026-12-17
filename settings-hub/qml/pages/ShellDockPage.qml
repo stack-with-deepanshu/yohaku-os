@@ -132,8 +132,16 @@ ColumnLayout {
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "Concept Dock & Desktop Widgets"
-        subtitle: "Adjust dock icon dimensions and toggle the interactive System Monitor card."
+        title: "Concept Dock, Desktop Folders & Widgets"
+        subtitle: "Switch between an infused bottom bezel notch or left sidebar dock, and manage movable desktop widgets & folders."
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            Text { Layout.fillWidth: true; text: "Dock Placement"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip { text: "Bottom Notch"; active: (sh.dockPosition || "bottom") !== "left"; onClicked: hub.setSetting("shell.dockPosition", "bottom") }
+            HubChip { text: "Left Sidebar"; active: (sh.dockPosition || "bottom") === "left"; onClicked: hub.setSetting("shell.dockPosition", "left") }
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -143,13 +151,26 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Auto-Hide Dock (reclaims bottom spacing)"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            Text { Layout.fillWidth: true; text: "Auto-Hide Bottom Dock Notch"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
             HubSwitch { checked: sh.dockAutoHide === true; onToggled: (c) => hub.setSetting("shell.dockAutoHide", c) }
         }
 
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "Show Interactive System Monitor on Desktop"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            Text { Layout.fillWidth: true; text: "Show Folders & Files on Desktop (~/Desktop)"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubSwitch { checked: sh.showDesktopIcons !== false; onToggled: (c) => hub.setSetting("shell.showDesktopIcons", c) }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "Show Movable System Monitor on Desktop"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip {
+                text: "Reset Pos"
+                onClicked: {
+                    hub.setSetting("shell.sysmonX", -1);
+                    hub.setSetting("shell.sysmonY", -1);
+                }
+            }
             HubSwitch { checked: sh.showSystemMonitor !== false; onToggled: (c) => hub.setSetting("shell.showSystemMonitor", c) }
         }
     }

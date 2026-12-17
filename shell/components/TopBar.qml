@@ -59,7 +59,7 @@ PanelWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 46 + 18
+        anchors.leftMargin: Theme.leftRailWidth + 18
         anchors.rightMargin: 8 + 18
         height: 1
         color: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)

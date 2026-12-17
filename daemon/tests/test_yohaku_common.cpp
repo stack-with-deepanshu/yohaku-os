@@ -60,6 +60,13 @@ private slots:
         const QString cssText = QString::fromUtf8(gtkCss.readAll());
         QVERIFY(cssText.contains(QStringLiteral("scale slider")));
         QVERIFY(cssText.contains(QStringLiteral("#C48BFF")));
+
+        QFile mangoTheme(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
+        QVERIFY(mangoTheme.open(QIODevice::ReadOnly));
+        const QString mangoText = QString::fromUtf8(mangoTheme.readAll());
+        QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
+        QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("enable_border_resize=1")));
     }
 
     void testDBusMenuMnemonicAndHexConversion() {
@@ -92,6 +99,23 @@ private slots:
                  QStringLiteral("twilight"));
         QCOMPARE(yohaku::SettingsStore::matchedThemeForWallpaper(QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-sakura-dawn.png")),
                  QStringLiteral("sakura"));
+
+        // Verify v1 -> v2 mouse-first migration updates legacy v1 settings without overwriting v2 explicit choices
+        QTemporaryDir migDir;
+        QVERIFY(migDir.isValid());
+        const QString migCfg = migDir.path() + QStringLiteral("/cfg");
+        QDir().mkpath(migCfg);
+        QFile v1File(migCfg + QStringLiteral("/settings.json"));
+        QVERIFY(v1File.open(QIODevice::WriteOnly));
+        v1File.write("{\"version\":1,\"windowing\":{\"sloppyFocus\":true,\"workspaceMode\":\"hybrid\"}}");
+        v1File.close();
+        yohaku::SettingsStore migStore(migCfg, migDir.path() + QStringLiteral("/data"));
+        const QJsonObject migrated = migStore.loadSettings();
+        QCOMPARE(migrated.value(QStringLiteral("version")).toInt(), 2);
+        QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), false);
+        QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("workspaceMode")).toString(), QStringLiteral("float"));
+        QVERIFY(migStore.setValue(QStringLiteral("windowing.sloppyFocus"), true));
+        QCOMPARE(migStore.loadSettings().value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), true);
 
         // Preserve user-chosen custom wallpaper across mode toggles
         QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();

@@ -4,45 +4,12 @@ import Quickshell.Wayland
 import "../services"
 import "widgets"
 
-// Dual-mode Interactive System Monitor:
-// 1) Calm persistent interactive desktop widget on WlrLayer.Bottom (stays behind windows).
-// 2) On-demand interactive Overlay HUD triggered anytime via TopBar live telemetry pill.
+// TopBar Interactive Popover HUD for System Monitor (accessible even over fullscreen / tiled apps).
+// The calm, movable desktop card lives directly inside DesktopLayer (WlrLayer.Bottom) for smooth 60 FPS dragging.
 Scope {
     id: monScope
     required property var modelData
 
-    // 1. Desktop Widget Layer (interactive when desktop visible, automatically behind open windows)
-    PanelWindow {
-        screen: monScope.modelData
-        visible: Theme.showSystemMonitor
-
-        WlrLayershell.layer: WlrLayer.Bottom
-        WlrLayershell.namespace: "yohaku-sysmon-desktop"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        exclusionMode: ExclusionMode.Ignore
-
-        anchors {
-            top: true
-            right: true
-        }
-        margins {
-            top: 52
-            right: 22
-        }
-
-        implicitWidth: desktopCard.implicitWidth
-        implicitHeight: desktopCard.implicitHeight
-        color: "transparent"
-
-        SystemMonitorCard {
-            id: desktopCard
-            anchors.fill: parent
-            showCloseButton: false
-            expanded: true
-        }
-    }
-
-    // 2. TopBar Interactive Popover HUD (accessible even over fullscreen / tiled apps)
     PanelWindow {
         screen: monScope.modelData
         visible: ShellState.monitorOpen
@@ -62,6 +29,7 @@ Scope {
 
         implicitWidth: overlayCard.implicitWidth
         implicitHeight: overlayCard.implicitHeight
+        mask: Region { item: overlayCard; radius: Theme.radiusLg }
         color: "transparent"
 
         SystemMonitorCard {
@@ -69,6 +37,7 @@ Scope {
             anchors.fill: parent
             showCloseButton: true
             expanded: true
+            screenName: monScope.modelData.name || ""
             onCloseRequested: ShellState.monitorOpen = false
         }
     }

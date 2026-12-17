@@ -5,14 +5,14 @@ import "../services"
 import "widgets"
 
 // Larger Red-Palette Power Button sculpted into a smooth Caelestia Morph corner ear.
-// Curves seamlessly out past LeftRail (46px) & BottomBezel (8px) to overlay the wallpaper corner.
+// Curves seamlessly out past LeftRail & BottomBezel to overlay the wallpaper corner cleanly.
 PanelWindow {
     id: powerCorner
 
     required property var modelData
     screen: modelData
 
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: (ShellState.powerMenuOpen || ShellState.drawerOpen) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "yohaku-power-corner"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
@@ -22,7 +22,8 @@ PanelWindow {
         bottom: true
     }
 
-    implicitWidth: 64
+    readonly property int railW: Theme.leftRailWidth
+    implicitWidth: railW + 18
     implicitHeight: 68
     mask: Region { item: pwrCircle; radius: 24 }
     color: "transparent"
@@ -32,21 +33,24 @@ PanelWindow {
     readonly property color crimsonHalo: Theme.isDark ? "#66FF546C" : "#44D92D45"
     readonly property color crimsonBorder: Theme.isDark ? "#FF92A2" : "#9E162B"
 
-    // Organic Caelestia Morph collar curving smoothly from LeftRail (46px) around the button to BottomBezel (8px)
+    // Organic Caelestia Morph collar curving smoothly from LeftRail around the button to BottomBezel (8px)
     Canvas {
         id: collarCanvas
         anchors.fill: parent
 
         readonly property color fillCol: Theme.surfaceLow
         readonly property color lineCol: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
+        readonly property int rw: powerCorner.railW
 
         onFillColChanged: requestPaint()
         onLineColChanged: requestPaint()
+        onRwChanged: requestPaint()
 
         onPaint: {
             const ctx = getContext("2d");
             const w = width;
             const h = height;
+            const r = rw;
             ctx.reset();
             ctx.fillStyle = fillCol.toString();
             ctx.strokeStyle = lineCol.toString();
@@ -54,18 +58,18 @@ PanelWindow {
 
             ctx.beginPath();
             ctx.moveTo(0, 0);
-            ctx.lineTo(46, 0);
-            ctx.bezierCurveTo(46, 14, 59, 14, 59, 36);
-            ctx.bezierCurveTo(59, 51, 61, h - 8, w, h - 8);
+            ctx.lineTo(r, 0);
+            ctx.bezierCurveTo(r, 14, r + 13, 14, r + 13, 36);
+            ctx.bezierCurveTo(r + 13, 51, r + 15, h - 8, w, h - 8);
             ctx.lineTo(w, h);
             ctx.lineTo(0, h);
             ctx.closePath();
             ctx.fill();
 
             ctx.beginPath();
-            ctx.moveTo(45.5, 0);
-            ctx.bezierCurveTo(45.5, 14, 58.5, 14, 58.5, 36);
-            ctx.bezierCurveTo(58.5, 51, 60.5, h - 8.5, w, h - 8.5);
+            ctx.moveTo(r - 0.5, 0);
+            ctx.bezierCurveTo(r - 0.5, 14, r + 12.5, 14, r + 12.5, 36);
+            ctx.bezierCurveTo(r + 12.5, 51, r + 14.5, h - 8.5, w, h - 8.5);
             ctx.stroke();
         }
     }
@@ -86,7 +90,7 @@ PanelWindow {
     // Large Red Palette Circular Power Button overlaying onto the wallpaper curve
     Rectangle {
         id: pwrCircle
-        x: 6
+        x: Math.max(4, Math.round((powerCorner.railW - 44) / 2) + 4)
         y: 14
         width: 48
         height: 48

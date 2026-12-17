@@ -22,13 +22,31 @@ PanelWindow {
         left: true
         right: true
     }
-
-    color: Theme.colorWithAlpha(Theme.surface, 0.72)
-
-    MouseArea {
-        anchors.fill: parent
-        onClicked: ShellState.powerMenuOpen = false
+    margins {
+        top: 36
+        bottom: 8
+        left: Theme.leftRailWidth
+        right: 8
     }
+
+    color: "transparent"
+
+    Rectangle {
+        anchors.fill: parent
+        topLeftRadius: 18
+        topRightRadius: 18
+        bottomRightRadius: 18
+        bottomLeftRadius: 28
+        color: Theme.colorWithAlpha(Theme.surface, Theme.isDark ? 0.56 : 0.48)
+        border.width: 1
+        border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
+        focus: ShellState.powerMenuOpen
+        Keys.onEscapePressed: ShellState.powerMenuOpen = false
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: ShellState.powerMenuOpen = false
+        }
 
     Rectangle {
         anchors.centerIn: parent
@@ -111,6 +129,7 @@ PanelWindow {
                     }
                 }
             }
+        }
         }
     }
 }

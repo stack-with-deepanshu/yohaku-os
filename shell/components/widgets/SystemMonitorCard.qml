@@ -10,7 +10,11 @@ Rectangle {
     property bool showCloseButton: false
     property bool expanded: true
     property int activeTab: 0 // 0: Overview, 1: Processes, 2: Disk & Net
+    property Item dragTarget: null
+    property string screenName: ""
     signal closeRequested()
+    signal dragFinished(real xPos, real yPos)
+    signal resetPositionRequested()
 
     implicitWidth: 336
     implicitHeight: mainCol.implicitHeight + 28
@@ -41,35 +45,95 @@ Rectangle {
         spacing: 12
 
         // ============================================================
-        // Header Row: Pulse Title + Uptime + Pause / Expand / Terminal
+        // Header Row: Movable Drag Handle + Pulse Title + Controls
         // ============================================================
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
-            Rectangle {
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                radius: 9
-                color: Theme.colorWithAlpha(Theme.primary, 0.16)
-                YohakuGlyph { anchors.centerIn: parent; icon: "monitoring"; size: 17; color: Theme.primary }
-            }
-
-            Column {
+            Item {
                 Layout.fillWidth: true
-                spacing: 0
-                Text {
-                    text: "System Monitor"
-                    font.family: Theme.fontDisplay
-                    font.pixelSize: 13
-                    font.weight: Font.Bold
-                    color: Theme.fgOnSurface
+                Layout.preferredHeight: 30
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Rectangle {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        radius: 9
+                        color: dragMa.containsMouse || dragMa.drag.active
+                               ? Theme.colorWithAlpha(Theme.primary, 0.28)
+                               : Theme.colorWithAlpha(Theme.primary, 0.16)
+                        YohakuGlyph {
+                            anchors.centerIn: parent
+                            icon: (card.dragTarget && (dragMa.containsMouse || dragMa.drag.active)) ? "open_with" : "monitoring"
+                            size: 16
+                            color: Theme.primary
+                        }
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: "System Monitor"
+                            font.family: Theme.fontDisplay
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
+                            color: Theme.fgOnSurface
+                        }
+                        Text {
+                            text: `Up ${SystemStats.uptimeText} · Load ${SystemStats.loadText}`
+                            font.family: Theme.fontMono
+                            font.pixelSize: 10
+                            color: Theme.fgOnSurfaceVariant
+                            elide: Text.ElideRight
+                            width: parent.width
+                        }
+                    }
+
+                    YohakuGlyph {
+                        visible: card.dragTarget !== null
+                        icon: "drag_indicator"
+                        size: 15
+                        color: dragMa.containsMouse ? Theme.primary : Theme.outline
+                    }
                 }
-                Text {
-                    text: `Up ${SystemStats.uptimeText} · Load ${SystemStats.loadText}`
-                    font.family: Theme.fontMono
-                    font.pixelSize: 10
-                    color: Theme.fgOnSurfaceVariant
+
+                MouseArea {
+                    id: dragMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: card.dragTarget
+                                 ? (drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+                                 : Qt.ArrowCursor
+                    drag.target: card.dragTarget
+                    drag.axis: Drag.XAndYAxis
+                    drag.minimumX: 10
+                    drag.maximumX: (card.dragTarget && card.dragTarget.parent)
+                                   ? Math.max(10, card.dragTarget.parent.width - card.dragTarget.width - 10)
+                                   : 4000
+                    drag.minimumY: 10
+                    drag.maximumY: (card.dragTarget && card.dragTarget.parent)
+                                   ? Math.max(10, card.dragTarget.parent.height - card.dragTarget.height - 14)
+                                   : 4000
+                    onClicked: (mouse) => {
+                        if (mouse.button === Qt.RightButton && card.dragTarget) {
+                            const pt = mapToItem(card.dragTarget.parent, mouse.x, mouse.y);
+                            ShellState.openContextMenu(card.screenName, pt.x, pt.y, "sysmon", null);
+                        }
+                    }
+                    onDoubleClicked: {
+                        if (card.dragTarget) card.resetPositionRequested();
+                    }
+                    onReleased: {
+                        if (card.dragTarget) {
+                            card.dragFinished(card.dragTarget.x, card.dragTarget.y);
+                        }
+                    }
                 }
             }
 
