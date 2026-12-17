@@ -100,7 +100,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: "Cutefish App Global Menu Bar"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
-            HubSwitch { checked: shellCfg.globalMenuEnabled !== false; onToggled: (v) => hub.setSetting("shell.globalMenuEnabled", v) }
+            HubSwitch { checked: shellCfg.topBarGlobalMenu !== false; onToggled: (v) => hub.setSetting("shell.topBarGlobalMenu", v) }
         }
     }
 

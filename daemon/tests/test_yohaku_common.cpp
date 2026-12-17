@@ -53,6 +53,12 @@ private slots:
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/gtk-4.0/gtk.css")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/qt6ct/qt6ct.conf")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/foot/yohaku.ini")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/foot/foot.ini")));
+        QFile footYohaku(home + QStringLiteral("/.config/foot/yohaku.ini"));
+        QVERIFY(footYohaku.open(QIODevice::ReadOnly));
+        const QString footText = QString::fromUtf8(footYohaku.readAll());
+        QVERIFY(footText.contains(QStringLiteral("[csd]")));
+        QVERIFY(footText.contains(QStringLiteral("preferred=client")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/fish/conf.d/yohaku.fish")));
 
         QFile gtkCss(home + QStringLiteral("/.config/gtk-4.0/gtk.css"));
@@ -66,7 +72,7 @@ private slots:
         const QString mangoText = QString::fromUtf8(mangoTheme.readAll());
         QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
         QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=0")));
-        QVERIFY(mangoText.contains(QStringLiteral("floating_titlebar=0")));
+        QVERIFY(mangoText.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_border_resize=1")));
         QVERIFY(mangoText.contains(QStringLiteral("numlock_on=1")));
         QVERIFY(mangoText.contains(QStringLiteral("tap_and_drag=1")));
@@ -76,19 +82,20 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.3.2 screenshot binds + CSD rules
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.3.3 screenshot binds + CSD rules
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
-        oldCfg.write("always_show_group_bar=1\nfloating_titlebar=1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
+        oldCfg.write("always_show_group_bar=1\nfloating_titlebar=0\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
         oldCfg.close();
         QVERIFY(sync.applyAll(false));
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.3.2")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.3.3")));
         QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=0")));
-        QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("foot|footclient")));
         QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));
         QCOMPARE(migratedCfg.count(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")), 1);
     }
@@ -135,10 +142,10 @@ private slots:
         v1File.close();
         yohaku::SettingsStore migStore(migCfg, migDir.path() + QStringLiteral("/data"));
         const QJsonObject migrated = migStore.loadSettings();
-        QCOMPARE(migrated.value(QStringLiteral("version")).toInt(), 3);
+        QCOMPARE(migrated.value(QStringLiteral("version")).toInt(), 4);
         QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), false);
         QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("workspaceMode")).toString(), QStringLiteral("float"));
-        QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("alwaysShowTitlebars")).toBool(), false);
+        QCOMPARE(migrated.value(QStringLiteral("windowing")).toObject().value(QStringLiteral("alwaysShowTitlebars")).toBool(), true);
         QVERIFY(migStore.setValue(QStringLiteral("windowing.sloppyFocus"), true));
         QCOMPARE(migStore.loadSettings().value(QStringLiteral("windowing")).toObject().value(QStringLiteral("sloppyFocus")).toBool(), true);
 

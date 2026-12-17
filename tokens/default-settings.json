@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "appearance": {
     "themeMode": "twilight",
     "accentColor": "",
@@ -27,7 +27,7 @@
     "gapsInner": 8,
     "gapsOuter": 10,
     "borderWidth": 2,
-    "alwaysShowTitlebars": false,
+    "alwaysShowTitlebars": true,
     "floatingSnap": true,
     "snapDistance": 32,
     "enableHotarea": true,

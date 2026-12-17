@@ -31,13 +31,14 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
     }
     QString text = QString::fromUtf8(f.readAll());
     f.close();
-    if (text.contains(QStringLiteral("yohaku-config-v1.3.2"))) {
+    if (text.contains(QStringLiteral("yohaku-config-v1.3.3"))) {
         return;
     }
 
-    // Normalize legacy always_show_group_bar / floating_titlebar defaults
+    // Normalize legacy always_show_group_bar / floating_titlebar defaults:
+    // keep always_show_group_bar=0 (never double CSD windows) and floating_titlebar=1 (non-CSD fallback)
     text.replace(QRegularExpression(QStringLiteral("(?m)^always_show_group_bar=1$")), QStringLiteral("always_show_group_bar=0"));
-    text.replace(QRegularExpression(QStringLiteral("(?m)^floating_titlebar=1$")), QStringLiteral("floating_titlebar=0"));
+    text.replace(QRegularExpression(QStringLiteral("(?m)^floating_titlebar=0$")), QStringLiteral("floating_titlebar=1"));
 
     // Strip stale rules/shortcuts we are replacing cleanly (prevents conflict_check nag banners)
     QStringList kept;
@@ -52,7 +53,8 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
             (t.startsWith(QStringLiteral("window_rule=")) &&
              (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")))) ||
             (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
-            t.startsWith(QStringLiteral("# YohakuOS 1.3"))) {
+            t.startsWith(QStringLiteral("# YohakuOS 1.3")) ||
+            t.startsWith(QStringLiteral("# yohaku-config-v1.3"))) {
             continue;
         }
         kept.append(line);
@@ -60,9 +62,9 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 
     QString out = kept.join(QLatin1Char('\n')).trimmed();
     out += QStringLiteral(
-        "\n\n# yohaku-config-v1.3.2 — Integrated CSD Window Rules, Screenshot Shortcuts & Theme Hook\n"
+        "\n\n# yohaku-config-v1.3.3 — Integrated CSD Window Rules (incl. Foot), Screenshot Shortcuts & Theme Hook\n"
         "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
-        "window_rule=app_id:^(firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(foot|footclient|firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "bind=NONE,Print,spawn,yohaku screenshot\n"
         "bind=SUPER+SHIFT,s,spawn,yohaku screenshot\n"
         "bind=SUPER+SHIFT,3,spawn,yohaku screenshot full\n"
@@ -342,7 +344,7 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
              toHexRgbaMango(pal.surfaceLow),
              toHexRgbaMango(pal.onSurface),
              toHexRgbaMango(pal.surfaceContainer))
-        .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(false) ? 1 : 0);
+        .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(true) ? 1 : 0);
 
     content += QStringLiteral(
         "animation_type_open=%1\n"
@@ -481,10 +483,15 @@ bool TokenSync::writeQtPaletteAndCt(const QJsonObject& settings, const YohakuPal
 bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPalette& pal) const {
     const QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
     const QString monoFont = app.value(QStringLiteral("fontMono")).toString(QStringLiteral("Red Hat Mono"));
+    const QString uiFont = app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora"));
     const int fontSize = app.value(QStringLiteral("fontSize")).toInt(10) + 1;
 
     auto stripHash = [](const QString& hex) {
         return hex.startsWith(QLatin1Char('#')) ? hex.mid(1) : hex;
+    };
+    auto argbHex = [&stripHash](const QString& hex) {
+        const QString h = stripHash(hex);
+        return h.size() == 6 ? (QStringLiteral("ff") + h) : h;
     };
 
     const QString footIni = QStringLiteral(
@@ -492,6 +499,20 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
         "[main]\n"
         "font=%1:size=%2\n"
         "pad=14x14\n"
+        "\n"
+        "[csd]\n"
+        "preferred=client\n"
+        "size=28\n"
+        "font=%9\n"
+        "color=%10\n"
+        "hide-when-maximized=no\n"
+        "double-click-to-maximize=yes\n"
+        "border-width=0\n"
+        "button-width=28\n"
+        "button-color=%11\n"
+        "button-minimize-color=ffD97706\n"
+        "button-maximize-color=ff059669\n"
+        "button-close-color=ffE11D48\n"
         "\n"
         "[colors]\n"
         "alpha=0.95\n"
@@ -509,7 +530,10 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
              stripHash(pal.primary),
              stripHash(pal.secondary),
              stripHash(pal.error),
-             stripHash(pal.onPrimary));
+             stripHash(pal.onPrimary),
+             uiFont,
+             argbHex(pal.surfaceContainer),
+             argbHex(pal.onSurface));
 
     const QString fishConf = QStringLiteral(
         "# Auto-generated by yohakud TokenSync\n"
@@ -523,8 +547,25 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
              stripHash(pal.error));
 
     const QString cfg = xdgConfigHome();
+    const QString yohakuFootPath = cfg + QStringLiteral("/foot/yohaku.ini");
+    const QString mainFootPath = cfg + QStringLiteral("/foot/foot.ini");
     bool ok = true;
-    ok &= writeTextAtomic(cfg + QStringLiteral("/foot/yohaku.ini"), footIni.toUtf8());
+    ok &= writeTextAtomic(yohakuFootPath, footIni.toUtf8());
+
+    QString mainFootText;
+    QFile mainFootFile(mainFootPath);
+    if (mainFootFile.exists() && mainFootFile.open(QIODevice::ReadOnly)) {
+        mainFootText = QString::fromUtf8(mainFootFile.readAll());
+        mainFootFile.close();
+    }
+    if (!mainFootText.contains(QStringLiteral("yohaku.ini"))) {
+        if (!mainFootText.isEmpty() && !mainFootText.endsWith(QLatin1Char('\n'))) {
+            mainFootText += QLatin1Char('\n');
+        }
+        mainFootText += QStringLiteral("include=%1\n").arg(yohakuFootPath);
+        ok &= writeTextAtomic(mainFootPath, mainFootText.toUtf8());
+    }
+
     ok &= writeTextAtomic(cfg + QStringLiteral("/fish/conf.d/yohaku.fish"), fishConf.toUtf8());
     return ok;
 }
@@ -558,10 +599,20 @@ void TokenSync::applyGSettings(const QJsonObject& settings, const YohakuPalette&
 }
 
 void TokenSync::triggerMangoReload() const {
-    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE")) {
+    if (QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
         return;
     }
-    if (QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
+    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE")) {
+        const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        if (!runtimeDir.isEmpty()) {
+            const QFileInfoList socks = QDir(runtimeDir).entryInfoList(
+                {QStringLiteral("mango-*.sock")}, QDir::System, QDir::Time);
+            if (!socks.isEmpty()) {
+                qputenv("MANGO_INSTANCE_SIGNATURE", socks.first().absoluteFilePath().toUtf8());
+            }
+        }
+    }
+    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE")) {
         return;
     }
     QProcess::startDetached(QStringLiteral("mmsg"), {QStringLiteral("dispatch"), QStringLiteral("reload_config")});

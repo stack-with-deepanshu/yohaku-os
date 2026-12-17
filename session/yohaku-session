@@ -110,20 +110,21 @@ layer_rule=no_shadow:1,no_blur:1,layer_name:yohaku-osd
 layer_rule=no_shadow:1,no_blur:0,layer_name:yohaku-polkit
 EOF
   fi
-  if ! grep -q 'yohaku-config-v1.3.2' "${MANGO_CFG_DIR}/config.conf"; then
+  if ! grep -q 'yohaku-config-v1.3.3' "${MANGO_CFG_DIR}/config.conf"; then
     sed -i -E \
       -e 's/^always_show_group_bar=1$/always_show_group_bar=0/' \
-      -e 's/^floating_titlebar=1$/floating_titlebar=0/' \
+      -e 's/^floating_titlebar=0$/floating_titlebar=1/' \
       -e '/^bind=NONE,Print,spawn,yohaku screenshot/d' \
       -e '/^bind=SUPER\+SHIFT,(s|3|4),spawn,yohaku screenshot/d' \
       -e '/^layer_rule=.*layer_name:yohaku-screenshot$/d' \
       -e '/^window_rule=app_id:.*(allow_csd:1|yohaku-hub|org\.yohaku\.Hub)/d' \
+      -e '/^# yohaku-config-v1\.3/d' \
       "${MANGO_CFG_DIR}/config.conf" || true
     cat >> "${MANGO_CFG_DIR}/config.conf" <<'EOF'
 
-# yohaku-config-v1.3.2 — Integrated CSD Window Rules, Screenshot Shortcuts & Theme Hook
+# yohaku-config-v1.3.3 — Integrated CSD Window Rules (incl. Foot), Screenshot Shortcuts & Theme Hook
 window_rule=app_id:^(yohaku-hub|org\.yohaku\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0
-window_rule=app_id:^(firefox.*|Navigator|org\.mozilla\..*|org\.gnome\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\.kde\..*|electron.*|discord|Spotify|spotify|com\.mitchellh\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0
+window_rule=app_id:^(foot|footclient|firefox.*|Navigator|org\.mozilla\..*|org\.gnome\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\.kde\..*|electron.*|discord|Spotify|spotify|com\.mitchellh\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0
 bind=NONE,Print,spawn,yohaku screenshot
 bind=SUPER+SHIFT,s,spawn,yohaku screenshot
 bind=SUPER+SHIFT,3,spawn,yohaku screenshot full

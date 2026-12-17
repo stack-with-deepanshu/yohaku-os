@@ -159,7 +159,7 @@ QJsonObject SettingsStore::mergeObjects(const QJsonObject& base, const QJsonObje
 
 QJsonObject SettingsStore::defaultSettingsFallback() {
     return QJsonObject{
-        {QStringLiteral("version"), 3},
+        {QStringLiteral("version"), 4},
         {QStringLiteral("appearance"), QJsonObject{
             {QStringLiteral("themeMode"), QStringLiteral("twilight")},
             {QStringLiteral("accentColor"), QStringLiteral("")},
@@ -187,7 +187,7 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("gapsInner"), 8},
             {QStringLiteral("gapsOuter"), 10},
             {QStringLiteral("borderWidth"), 2},
-            {QStringLiteral("alwaysShowTitlebars"), false},
+            {QStringLiteral("alwaysShowTitlebars"), true},
             {QStringLiteral("floatingSnap"), true},
             {QStringLiteral("snapDistance"), 32},
         {QStringLiteral("enableHotarea"), true},
@@ -423,15 +423,15 @@ QJsonObject SettingsStore::loadSettings() const {
     if (!user.isEmpty()) {
         base = mergeObjects(base, user);
         const int userVer = user.value(QStringLiteral("version")).toInt(1);
-        if (userVer < 3) {
+        if (userVer < 4) {
             QJsonObject win = base.value(QStringLiteral("windowing")).toObject();
             if (userVer < 2) {
                 win.insert(QStringLiteral("sloppyFocus"), false);
                 win.insert(QStringLiteral("workspaceMode"), QStringLiteral("float"));
             }
-            win.insert(QStringLiteral("alwaysShowTitlebars"), false);
+            win.insert(QStringLiteral("alwaysShowTitlebars"), true);
             base.insert(QStringLiteral("windowing"), win);
-            base.insert(QStringLiteral("version"), 3);
+            base.insert(QStringLiteral("version"), 4);
             writeJsonObjectAtomic(settingsPath(), base);
         }
     }

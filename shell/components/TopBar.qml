@@ -35,7 +35,30 @@ PanelWindow {
     property var openMenuData: null
     property bool windowActionsOpen: false
     property var windowActionsAnchorItem: null
+    property string syntheticMenuKind: ""
     property string dateText: Qt.formatDateTime(new Date(), "ddd MMM d")
+
+    readonly property string activeAppId: {
+        if (GlobalMenuService.appName && GlobalMenuService.appName !== "YohakuOS") {
+            return GlobalMenuService.appName;
+        }
+        return (MangoIpc.focusedClient && MangoIpc.focusedClient.appid) ? MangoIpc.focusedClient.appid : "YohakuOS";
+    }
+
+    readonly property string activeAppDisplay: {
+        const raw = activeAppId || "YohakuOS";
+        const low = raw.toLowerCase();
+        if (low === "yohakuos") return "YohakuOS";
+        if (low.includes("nautilus")) return "Files";
+        if (low === "foot" || low === "footclient") return "Terminal";
+        if (low.includes("yohaku-hub") || low.includes("org.yohaku.hub")) return "System Settings";
+        if (low.includes("firefox")) return "Firefox";
+        if (low.includes("vivaldi")) return "Vivaldi";
+        if (low.includes("chrome")) return "Chrome";
+        if (low.includes("code")) return "Code";
+        const dot = raw.lastIndexOf(".");
+        return dot >= 0 && dot < raw.length - 1 ? raw.slice(dot + 1) : raw;
+    }
 
     Timer {
         interval: 60000
@@ -120,35 +143,36 @@ PanelWindow {
                     onClicked: {
                         topBar.openMenuData = null;
                         topBar.windowActionsOpen = false;
+                        topBar.syntheticMenuKind = "";
                         topBar.yohakuMenuOpen = !topBar.yohakuMenuOpen;
                     }
                 }
             }
 
             Rectangle {
-                visible: Theme.showGlobalMenu && (GlobalMenuService.hasMenu || GlobalMenuService.appName !== "YohakuOS")
+                visible: Theme.showGlobalMenu
                 width: 1
                 height: 14
                 color: Theme.outlineVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
 
-            // Cutefish-style Active App Name & Global Menu
+            // Cutefish-style Active App Name & Global Menu (live DBusMenu OR File/View/Window actions)
             Row {
                 visible: Theme.showGlobalMenu
                 spacing: 4
                 anchors.verticalCenter: parent.verticalCenter
 
                 Text {
-                    visible: GlobalMenuService.appName !== "YohakuOS"
-                    text: GlobalMenuService.appName
+                    visible: topBar.activeAppDisplay !== "YohakuOS"
+                    text: topBar.activeAppDisplay
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                     color: Theme.fgOnSurface
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: 4
-                    rightPadding: 4
+                    rightPadding: 6
                 }
 
                 Repeater {
@@ -180,6 +204,7 @@ PanelWindow {
                             onClicked: {
                                 topBar.yohakuMenuOpen = false;
                                 topBar.windowActionsOpen = false;
+                                topBar.syntheticMenuKind = "";
                                 if (modelData.hasChildren) {
                                     GlobalMenuService.aboutToShow(modelData.id);
                                     if (topBar.openMenuData && topBar.openMenuData.id === modelData.id) {
@@ -198,19 +223,45 @@ PanelWindow {
                     }
                 }
 
-                // Window Actions Menu when active client has no DBusMenu
-                YohakuChip {
-                    id: winMenuChip
-                    visible: !GlobalMenuService.hasMenu && GlobalMenuService.appName !== "YohakuOS"
-                    iconName: "more_horiz"
-                    text: "Window"
-                    active: topBar.windowActionsOpen
-                    backgroundColor: topBar.windowActionsOpen ? Theme.primary : Theme.surfaceContainer
-                    onClicked: {
-                        topBar.yohakuMenuOpen = false;
-                        topBar.openMenuData = null;
-                        topBar.windowActionsAnchorItem = winMenuChip;
-                        topBar.windowActionsOpen = !topBar.windowActionsOpen;
+                // Native Global File / View / Window Menus for apps without DBusMenu (GTK4 Files, Foot, Firefox, Settings)
+                Repeater {
+                    model: !GlobalMenuService.hasMenu ? ["File", "View", "Window"] : []
+                    delegate: Rectangle {
+                        id: synBtn
+                        required property string modelData
+                        readonly property bool isOpen: topBar.windowActionsOpen && topBar.syntheticMenuKind === modelData
+                        height: 24
+                        width: synLbl.implicitWidth + 14
+                        radius: Theme.radiusSm
+                        color: isOpen || synMa.containsMouse ? Theme.surfaceHigh : "transparent"
+
+                        Text {
+                            id: synLbl
+                            anchors.centerIn: parent
+                            text: modelData
+                            font.family: Theme.fontUi
+                            font.pixelSize: 12
+                            color: Theme.fgOnSurface
+                        }
+
+                        MouseArea {
+                            id: synMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                topBar.yohakuMenuOpen = false;
+                                topBar.openMenuData = null;
+                                if (synBtn.isOpen) {
+                                    topBar.windowActionsOpen = false;
+                                    topBar.syntheticMenuKind = "";
+                                } else {
+                                    topBar.windowActionsAnchorItem = synBtn;
+                                    topBar.syntheticMenuKind = modelData;
+                                    topBar.windowActionsOpen = true;
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -725,14 +776,33 @@ PanelWindow {
                 spacing: 2
 
                 Repeater {
-                    model: [
-                        { id: "min", label: "Minimize", icon: "minimize", danger: false },
-                        { id: "max", label: "Maximize / Restore", icon: "crop_square", danger: false },
-                        { id: "float", label: "Toggle Float / Tile", icon: "filter_none", danger: false },
-                        { id: "left", label: "Snap Left Half", icon: "align_horizontal_left", danger: false },
-                        { id: "right", label: "Snap Right Half", icon: "align_horizontal_right", danger: false },
-                        { id: "close", label: "Close Window", icon: "close", danger: true }
-                    ]
+                    model: {
+                        if (topBar.syntheticMenuKind === "File") {
+                            return [
+                                { id: "new_app", label: topBar.activeAppDisplay !== "YohakuOS" ? `New ${topBar.activeAppDisplay} Window` : "New Files Window", icon: "open_in_new", danger: false },
+                                { id: "new_term", label: "New Terminal (Foot)", icon: "terminal", danger: false },
+                                { id: "shot", label: "Take Screenshot...", icon: "photo_camera", danger: false },
+                                { id: "settings", label: "System Settings...", icon: "settings", danger: false },
+                                { id: "close", label: "Close Window", icon: "close", danger: true }
+                            ];
+                        }
+                        if (topBar.syntheticMenuKind === "View") {
+                            return [
+                                { id: "full", label: "Toggle Fullscreen", icon: "fullscreen", danger: false },
+                                { id: "overview", label: "Workspace Overview", icon: "space_dashboard", danger: false },
+                                { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", danger: false },
+                                { id: "theme", label: Theme.isDark ? "Switch to Light Mode" : "Switch to Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", danger: false }
+                            ];
+                        }
+                        return [
+                            { id: "min", label: "Minimize", icon: "minimize", danger: false },
+                            { id: "max", label: "Maximize / Restore", icon: "crop_square", danger: false },
+                            { id: "float", label: "Toggle Float / Tile", icon: "filter_none", danger: false },
+                            { id: "left", label: "Snap Left Half", icon: "align_horizontal_left", danger: false },
+                            { id: "right", label: "Snap Right Half", icon: "align_horizontal_right", danger: false },
+                            { id: "close", label: "Close Window", icon: "close", danger: true }
+                        ];
+                    }
                     delegate: Rectangle {
                         required property var modelData
                         width: winActCol.width
@@ -766,7 +836,23 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 topBar.windowActionsOpen = false;
-                                if (modelData.id === "min") MangoIpc.minimizeFocused();
+                                if (modelData.id === "new_app") {
+                                    const aid = topBar.activeAppId;
+                                    if (aid && aid !== "YohakuOS") {
+                                        const e = DesktopEntries.heuristicLookup(aid);
+                                        if (e) e.execute();
+                                        else Quickshell.execDetached([aid]);
+                                    } else {
+                                        Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") || "/"]);
+                                    }
+                                } else if (modelData.id === "new_term") Quickshell.execDetached(["foot"]);
+                                else if (modelData.id === "shot") ShellState.toggleScreenshot(topBar.modelData.name || "");
+                                else if (modelData.id === "settings") Theme.openSettingsHub();
+                                else if (modelData.id === "full") MangoIpc.toggleFullscreen();
+                                else if (modelData.id === "overview") MangoIpc.toggleOverview();
+                                else if (modelData.id === "mode") MangoIpc.toggleWorkspaceMode();
+                                else if (modelData.id === "theme") Theme.toggleTheme();
+                                else if (modelData.id === "min") MangoIpc.minimizeFocused();
                                 else if (modelData.id === "max") MangoIpc.maximizeFocused();
                                 else if (modelData.id === "float") MangoIpc.toggleFocusedFloating();
                                 else if (modelData.id === "left") MangoIpc.snapFocused("left");

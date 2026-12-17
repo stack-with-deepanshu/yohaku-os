@@ -1,3 +1,19 @@
+yohaku-desktop (1.3.3-1) unstable; urgency=high
+
+  * Integrated Foot Terminal CSD titlebar, Free-Float move restore & always-on Global Menu:
+    - Enabled built-in `[csd]` (`preferred=client`) inside `~/.config/foot/yohaku.ini`
+      with Yohaku themed header bar and Minimize / Maximize / Close buttons inside Foot,
+      plus automatic `include=.../foot/yohaku.ini` in `~/.config/foot/foot.ini`.
+    - Added `foot|footclient` to MangoWC `allow_csd:1` rules (`yohaku-config-v1.3.3`) and
+      re-enabled `floating_titlebar=1` (`always_show_group_bar=0`) strictly as a fallback
+      for rare non-CSD minimal apps so every Free-Float window can always be moved.
+    - Restored always-available `File / View / Window` TopBar menus for apps without
+      DBusMenu (GTK4 Files, Foot, Firefox, Settings) while preserving live DBusMenu
+      when exported, fixed `yohakud` immediate `mmsg get focusing-client` bootstrap on
+      restart, and fixed Notifications & Focus toggle key (`shell.topBarGlobalMenu`).
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 18:22:00 +0530
+
 yohaku-desktop (1.3.2-1) unstable; urgency=high
 
   * Screenshot shortcuts/save fix + integrated inside-window buttons:

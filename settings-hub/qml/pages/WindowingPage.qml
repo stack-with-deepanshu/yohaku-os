@@ -58,10 +58,10 @@ ColumnLayout {
             Layout.fillWidth: true
             Column {
                 Layout.fillWidth: true
-                Text { text: "External Titlebar for Minimal Apps"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-                Text { text: "Off by default — Files, Firefox & System Settings keep controls inside"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+                Text { text: "Titlebar Fallback for Non-CSD Floating Apps"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+                Text { text: "Files, Terminal (Foot), Settings & Browsers draw controls inside cleanly"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
             }
-            HubSwitch { checked: win.alwaysShowTitlebars === true; onToggled: (c) => hub.setSetting("windowing.alwaysShowTitlebars", c) }
+            HubSwitch { checked: win.alwaysShowTitlebars !== false; onToggled: (c) => hub.setSetting("windowing.alwaysShowTitlebars", c) }
         }
 
         RowLayout {

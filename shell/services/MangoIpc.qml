@@ -102,6 +102,10 @@ Singleton {
         Quickshell.execDetached(["mmsg", "dispatch", "togglemaximizescreen"]);
     }
 
+    function toggleFullscreen(): void {
+        Quickshell.execDetached(["mmsg", "dispatch", "togglefullscreen"]);
+    }
+
     function closeFocused(): void {
         Quickshell.execDetached(["mmsg", "dispatch", "killclient"]);
     }

@@ -87,9 +87,28 @@ bool YohakuDaemon::start() {
 }
 
 void YohakuDaemon::startMangoWatcher() {
-    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE") ||
-        QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
+    if (QStandardPaths::findExecutable(QStringLiteral("mmsg")).isEmpty()) {
         return;
+    }
+
+    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE")) {
+        const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        if (!runtimeDir.isEmpty()) {
+            const QFileInfoList socks = QDir(runtimeDir).entryInfoList(
+                {QStringLiteral("mango-*.sock")}, QDir::System, QDir::Time);
+            if (!socks.isEmpty()) {
+                qputenv("MANGO_INSTANCE_SIGNATURE", socks.first().absoluteFilePath().toUtf8());
+            }
+        }
+    }
+    if (qEnvironmentVariableIsEmpty("MANGO_INSTANCE_SIGNATURE")) {
+        return;
+    }
+
+    // Populate focused client immediately (handles mid-session yohakud restarts cleanly)
+    const QString curJson = runQuickCmd(QStringLiteral("mmsg"), {QStringLiteral("get"), QStringLiteral("focusing-client")}, 1500).trimmed();
+    if (!curJson.isEmpty()) {
+        m_mangoLineBuffer.append(curJson.toUtf8() + '\n');
     }
 
     m_mangoWatch = new QProcess(this);
@@ -103,6 +122,9 @@ void YohakuDaemon::startMangoWatcher() {
                 QTimer::singleShot(1500, this, &YohakuDaemon::startMangoWatcher);
             });
     m_mangoWatch->start();
+    if (!m_mangoLineBuffer.isEmpty()) {
+        onMangoStdout();
+    }
 }
 
 void YohakuDaemon::onMangoStdout() {
