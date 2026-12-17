@@ -92,7 +92,15 @@ PanelWindow {
 
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 10
+                    spacing: 12
+
+                    Image {
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        source: Theme.brandIcon
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
 
                     Rectangle {
                         Layout.preferredWidth: Math.min(460, parent.width > 0 ? parent.width : 460)

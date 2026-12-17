@@ -7,6 +7,9 @@ if [ "$1" = "configure" ]; then
   if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/Yohaku-Mineral || true
     gtk-update-icon-cache -q /usr/share/icons/Yohaku-Moss || true
+    gtk-update-icon-cache -q /usr/share/icons/Yohaku-Sakura || true
+    gtk-update-icon-cache -q /usr/share/icons/Yohaku-Twilight || true
+    gtk-update-icon-cache -q /usr/share/icons/hicolor || true
   fi
 fi
 #DEBHELPER#

@@ -32,43 +32,54 @@ Singleton {
     readonly property var windowing: settings.windowing || ({})
     readonly property var shellCfg: settings.shell || ({})
 
-    readonly property bool isDark: palette.isDark === true
-    readonly property string themeId: palette.id || "mineral"
-    readonly property string themeLabel: palette.label || (isDark ? "Deep Moss" : "Daylight Mineral")
-    readonly property string themeShortLabel: palette.shortLabel || (isDark ? "Deep Moss" : "Mineral")
+    readonly property string themeId: palette.id || appearance.themeMode || "twilight"
+    readonly property bool isDark: palette.isDark !== undefined ? (palette.isDark === true) : (themeId === "twilight" || themeId === "moss")
+    readonly property string themeLabel: palette.label || (isDark ? "Twilight Dusk" : "Sakura Dawn")
+    readonly property string themeShortLabel: palette.shortLabel || (isDark ? "Twilight" : "Sakura")
+
+    readonly property string brandDir: parsedData.brandDir || "/usr/share/yohaku/brand"
+    readonly property string brandEmblem: "file://" + brandDir + "/logos/yohaku-logo-twilight-emblem.png"
+    readonly property string brandIcon: "file://" + brandDir + "/icons/" + (
+        (themeId === "sakura" || themeId === "mineral")
+            ? "yohaku-icon-mineral.png"
+            : (themeId === "moss" ? "yohaku-icon-moss.png" : "yohaku-icon-scenic.png")
+    )
+    readonly property string brandWordmark: "file://" + brandDir + "/logos/" + (
+        isDark ? "yohaku-logo-fullcolor.png" : "yohaku-logo-fullcolor-light.png"
+    )
 
     function tokColor(val: var, fallback: string): string {
         return (typeof val === "string" && val.length > 0) ? val : fallback;
     }
 
-    // Exact YohakuOS HTML Mineral / Deep Moss Token Defaults
+    // Active Design Tokens (defaulting to Twilight Dusk / Sakura Dawn)
     // Note: foreground properties use `fgOn*` prefix because Qt 6 QML collides `onFoo` with `foo`'s property handler.
-    readonly property color primary: tokColor(palette.primary, isDark ? "#79DB8D" : "#00652C")
-    readonly property color fgOnPrimary: tokColor(palette.onPrimary, isDark ? "#003916" : "#FFFFFF")
-    readonly property color primaryContainer: tokColor(palette.primaryContainer, "#15803D")
-    readonly property color fgOnPrimaryContainer: tokColor(palette.onPrimaryContainer, "#D3FFD5")
-    readonly property color secondary: tokColor(palette.secondary, isDark ? "#FFBA46" : "#805600")
-    readonly property color fgOnSecondary: tokColor(palette.onSecondary, isDark ? "#442C00" : "#FFFFFF")
-    readonly property color tertiary: tokColor(palette.tertiary, isDark ? "#FFB2BD" : "#97344A")
-    readonly property color error: tokColor(palette.error, isDark ? "#FFB4AB" : "#BA1A1A")
-    readonly property color errorContainer: tokColor(palette.errorContainer, isDark ? "#93000A" : "#FFDAD6")
-    readonly property color fgOnError: tokColor(palette.onError, isDark ? "#690005" : "#FFFFFF")
+    readonly property color primary: tokColor(palette.primary, isDark ? "#C48BFF" : "#B82E6F")
+    readonly property color fgOnPrimary: tokColor(palette.onPrimary, isDark ? "#220B45" : "#FFFFFF")
+    readonly property color primaryContainer: tokColor(palette.primaryContainer, isDark ? "#642AB5" : "#D9427B")
+    readonly property color fgOnPrimaryContainer: tokColor(palette.onPrimaryContainer, "#F2E6FF")
+    readonly property color secondary: tokColor(palette.secondary, isDark ? "#FF947A" : "#B84E39")
+    readonly property color fgOnSecondary: tokColor(palette.onSecondary, isDark ? "#4A1407" : "#FFFFFF")
+    readonly property color tertiary: tokColor(palette.tertiary, isDark ? "#FF85B8" : "#5E3FA3")
+    readonly property color error: tokColor(palette.error, isDark ? "#FF7B89" : "#BA1A1A")
+    readonly property color errorContainer: tokColor(palette.errorContainer, isDark ? "#A81D34" : "#FFDAD6")
+    readonly property color fgOnError: "#FFFFFF"
 
-    readonly property color background: tokColor(palette.background, isDark ? "#101413" : "#F7FAF8")
+    readonly property color background: tokColor(palette.background, isDark ? "#100C22" : "#FAF7FD")
     readonly property color surface: tokColor(palette.surface, background)
-    readonly property color surfaceLowest: tokColor(palette.surfaceLowest, isDark ? "#0B0F0E" : "#FFFFFF")
-    readonly property color surfaceLow: tokColor(palette.surfaceLow, isDark ? "#181C1B" : "#F1F4F2")
-    readonly property color surfaceContainer: tokColor(palette.surfaceContainer, isDark ? "#1C201F" : "#EBEFED")
-    readonly property color surfaceHigh: tokColor(palette.surfaceHigh, isDark ? "#272B2A" : "#E6E9E7")
-    readonly property color surfaceHighest: tokColor(palette.surfaceHighest, isDark ? "#313635" : "#E0E3E1")
-    readonly property color surfaceVariant: tokColor(palette.surfaceVariant, isDark ? "#3F493F" : "#DAE6D7")
+    readonly property color surfaceLowest: tokColor(palette.surfaceLowest, isDark ? "#0B0819" : "#FFFFFF")
+    readonly property color surfaceLow: tokColor(palette.surfaceLow, isDark ? "#171230" : "#F3EDF9")
+    readonly property color surfaceContainer: tokColor(palette.surfaceContainer, isDark ? "#211A42" : "#EBE2F5")
+    readonly property color surfaceHigh: tokColor(palette.surfaceHigh, isDark ? "#2B2254" : "#E3D7F0")
+    readonly property color surfaceHighest: tokColor(palette.surfaceHighest, isDark ? "#362B66" : "#D9CAE9")
+    readonly property color surfaceVariant: tokColor(palette.surfaceVariant, isDark ? "#43337A" : "#F5DFEA")
 
-    readonly property color fgOnSurface: tokColor(palette.onSurface, isDark ? "#E0E3E1" : "#181C1B")
-    readonly property color fgOnSurfaceVariant: tokColor(palette.onSurfaceVariant, isDark ? "#BECABC" : "#3F493F")
-    readonly property color outline: tokColor(palette.outline, isDark ? "#889487" : "#6F7A6E")
-    readonly property color outlineVariant: tokColor(palette.outlineVariant, isDark ? "#3F493F" : "#BECABC")
-    readonly property color inverseSurface: tokColor(palette.inverseSurface, isDark ? "#E0E3E1" : "#2D3130")
-    readonly property color fgOnInverseSurface: tokColor(palette.inverseOnSurface, isDark ? "#2D3130" : "#EEF1EF")
+    readonly property color fgOnSurface: tokColor(palette.onSurface, isDark ? "#F3EEF9" : "#1E163B")
+    readonly property color fgOnSurfaceVariant: tokColor(palette.onSurfaceVariant, isDark ? "#C9BBE3" : "#4D3E6B")
+    readonly property color outline: tokColor(palette.outline, isDark ? "#8D7CAE" : "#796899")
+    readonly property color outlineVariant: tokColor(palette.outlineVariant, isDark ? "#3F3168" : "#CCBAE8")
+    readonly property color inverseSurface: tokColor(palette.inverseSurface, isDark ? "#F3EEF9" : "#221845")
+    readonly property color fgOnInverseSurface: tokColor(palette.inverseOnSurface, isDark ? "#1A1433" : "#F5EFFB")
 
     // Typography Tokens
     readonly property string fontDisplay: appearance.fontDisplay || "Ubuntu Sans"
@@ -90,7 +101,7 @@ Singleton {
     readonly property int animEnter: Math.round(260 * animScale)
     readonly property int animExit: Math.round(160 * animScale)
 
-    readonly property string wallpaperPath: appearance.wallpaperPath || "/usr/share/backgrounds/yohaku/mineral-sculptural.svg"
+    readonly property string wallpaperPath: appearance.wallpaperPath || "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"
     readonly property bool showGlobalMenu: shellCfg.topBarGlobalMenu !== false
     readonly property bool showDynamicIsland: shellCfg.topBarDynamicIsland !== false
     readonly property bool showWorkspaces: shellCfg.topBarWorkspaces !== false
@@ -99,12 +110,21 @@ Singleton {
     readonly property var pinnedApps: shellCfg.pinnedApps || ["org.gnome.Nautilus", "firefox", "foot"]
     readonly property var workspaceNames: shellCfg.workspaceNames || ["Focus", "Code", "Media", "Design", "Docs", "Lab"]
 
+    readonly property bool showGreeting: shellCfg.showGreeting !== false
+    readonly property string railGreetingMode: shellCfg.railGreetingMode || "auto"
+    readonly property string railGreetingCustom: shellCfg.railGreetingCustom || ""
+    readonly property bool showSystemMonitor: shellCfg.showSystemMonitor !== false
+
     function toggleTheme(): void {
         Quickshell.execDetached(["yohaku", "theme", "toggle"]);
     }
 
-    function openSettingsHub(): void {
-        Quickshell.execDetached(["yohaku-hub"]);
+    function openSettingsHub(section: string): void {
+        if (section && section.length > 0) {
+            Quickshell.execDetached(["yohaku-hub", "--section", section]);
+        } else {
+            Quickshell.execDetached(["yohaku-hub"]);
+        }
     }
 
     function colorWithAlpha(c: color, a: real): color {

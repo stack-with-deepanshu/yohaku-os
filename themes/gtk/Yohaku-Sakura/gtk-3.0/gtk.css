@@ -1,0 +1,98 @@
+/* Generated from tokens/yohaku-tokens.json (Sakura Dawn) */
+@define-color accent_bg_color #B82E6F;
+@define-color accent_fg_color #FFFFFF;
+@define-color accent_color #B82E6F;
+@define-color window_bg_color #FAF7FD;
+@define-color window_fg_color #1E163B;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #1E163B;
+@define-color headerbar_bg_color #F3EDF9;
+@define-color headerbar_fg_color #1E163B;
+@define-color card_bg_color #F3EDF9;
+@define-color card_fg_color #1E163B;
+@define-color popover_bg_color #FFFFFF;
+@define-color popover_fg_color #1E163B;
+@define-color destructive_bg_color #C81E3A;
+@define-color destructive_fg_color #FFFFFF;
+
+* {
+  font-family: "Sora", "Ubuntu Sans", sans-serif;
+}
+
+window, .background {
+  background-color: #FAF7FD;
+  color: #1E163B;
+}
+
+headerbar {
+  background-color: #F3EDF9;
+  color: #1E163B;
+  border-bottom: 1px solid #CCBAE8;
+  box-shadow: none;
+}
+
+button {
+  border-radius: 9999px;
+  background-color: #EBE2F5;
+  color: #1E163B;
+  border: 1px solid #CCBAE8;
+}
+
+button:hover {
+  background-color: #D9CAE9;
+}
+
+button.suggested-action {
+  background-color: #B82E6F;
+  color: #FFFFFF;
+  border-color: #B82E6F;
+}
+
+scale trough {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #D9CAE9;
+}
+
+scale highlight {
+  min-height: 8px;
+  border-radius: 9999px;
+  background-color: #B82E6F;
+}
+
+scale slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: -5px 0;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  border: 2px solid #B82E6F;
+}
+
+switch {
+  min-width: 44px;
+  min-height: 24px;
+  border-radius: 9999px;
+  background-color: #D9CAE9;
+  border: 1px solid #CCBAE8;
+}
+
+switch:checked {
+  background-color: #B82E6F;
+  border-color: #B82E6F;
+}
+
+switch slider {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 2px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+}
+
+scrollbar slider {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 9999px;
+  background-color: #796899;
+}

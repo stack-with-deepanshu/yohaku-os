@@ -9,6 +9,7 @@ Singleton {
     property bool drawerOpen: false
     property bool controlCenterOpen: false
     property bool notificationsOpen: false
+    property bool monitorOpen: false
     property bool powerMenuOpen: false
     property bool locked: false
     property var activeGlobalMenuItem: null
@@ -39,6 +40,7 @@ Singleton {
         drawerOpen = false;
         controlCenterOpen = false;
         notificationsOpen = false;
+        monitorOpen = false;
         powerMenuOpen = false;
         activeGlobalMenuItem = null;
     }
@@ -59,6 +61,12 @@ Singleton {
         const next = !notificationsOpen;
         closeAllPopups();
         notificationsOpen = next;
+    }
+
+    function toggleMonitor(): void {
+        const next = !monitorOpen;
+        closeAllPopups();
+        monitorOpen = next;
     }
 
     function togglePowerMenu(): void {

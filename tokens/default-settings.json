@@ -1,11 +1,11 @@
 {
   "version": 1,
   "appearance": {
-    "themeMode": "mineral",
+    "themeMode": "twilight",
     "accentColor": "",
     "useWallpaperPalette": false,
-    "wallpaperPath": "/usr/share/backgrounds/yohaku/mineral-sculptural.svg",
-    "iconTheme": "Yohaku-Mineral",
+    "wallpaperPath": "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png",
+    "iconTheme": "Yohaku-Twilight",
     "cursorTheme": "Yohaku-Cursor",
     "cursorSize": 24,
     "fontDisplay": "Ubuntu Sans",
@@ -58,6 +58,9 @@
       "Lab"
     ],
     "showGreeting": true,
+    "railGreetingMode": "auto",
+    "railGreetingCustom": "",
+    "showSystemMonitor": true,
     "userName": ""
   },
   "power": {

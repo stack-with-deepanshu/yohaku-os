@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Yohaku-Twilight
+Comment=YohakuOS Twilight Dusk Theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Yohaku-Twilight
+IconTheme=Yohaku-Twilight
+CursorTheme=Yohaku-Cursor

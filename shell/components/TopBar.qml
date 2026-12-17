@@ -94,7 +94,14 @@ PanelWindow {
                     id: brandRow
                     anchors.centerIn: parent
                     spacing: 6
-                    YohakuGlyph { icon: "air"; size: 15; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                    Image {
+                        width: 20
+                        height: 12
+                        source: Theme.brandEmblem
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
                     Text {
                         text: "YohakuOS"
                         font.family: Theme.fontDisplay
@@ -299,12 +306,47 @@ PanelWindow {
         Item { Layout.fillWidth: true }
 
         // ============================================================
-        // RIGHT: Window Mode Chip + Unified Control Center / Date Pill
-        // (No duplicate Clock time, Settings button, or Theme pill)
+        // RIGHT: Live System Monitor Chip + Window Mode + Control Center Pill
         // ============================================================
         Row {
             Layout.alignment: Qt.AlignVCenter
             spacing: 8
+
+            // Interactive Live Telemetry Pill (opens System Monitor HUD anytime)
+            Rectangle {
+                height: 26
+                width: monChipRow.implicitWidth + 16
+                radius: Theme.radiusPill
+                color: ShellState.monitorOpen
+                       ? Theme.colorWithAlpha(Theme.primary, 0.18)
+                       : (monChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer)
+                border.width: 1
+                border.color: ShellState.monitorOpen ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+                anchors.verticalCenter: parent.verticalCenter
+
+                Row {
+                    id: monChipRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    YohakuGlyph { icon: "monitoring"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                    Text {
+                        text: `${SystemStats.cpuPct}% · ${SystemStats.memUsedGb.toFixed(1)}G`
+                        font.family: Theme.fontMono
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: Theme.fgOnSurface
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id: monChipMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleMonitor()
+                }
+            }
 
             YohakuChip {
                 anchors.verticalCenter: parent.verticalCenter

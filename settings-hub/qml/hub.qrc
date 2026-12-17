@@ -15,4 +15,11 @@
     <file>pages/SoundDisplayPage.qml</file>
     <file>pages/PowerVaultPage.qml</file>
   </qresource>
+  <qresource prefix="/brand">
+    <file alias="icon-scenic.png">../../themes/brand/icons/yohaku-icon-scenic.png</file>
+    <file alias="icon-glass.png">../../themes/brand/icons/yohaku-icon-glass.png</file>
+    <file alias="icon-mineral.png">../../themes/brand/icons/yohaku-icon-mineral.png</file>
+    <file alias="icon-moss.png">../../themes/brand/icons/yohaku-icon-moss.png</file>
+    <file alias="emblem.png">../../themes/brand/logos/yohaku-logo-twilight-emblem.png</file>
+  </qresource>
 </RCC>

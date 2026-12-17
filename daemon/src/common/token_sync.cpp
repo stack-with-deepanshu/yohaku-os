@@ -174,6 +174,7 @@ bool TokenSync::writeShellTokens(const QJsonObject& settings, const YohakuPalett
     const QJsonObject root{
         {QStringLiteral("palette"), pal.toJson()},
         {QStringLiteral("settings"), settings},
+        {QStringLiteral("brandDir"), m_store.dataDir() + QStringLiteral("/brand")},
     };
     return writeTextAtomic(
         m_store.configDir() + QStringLiteral("/shell-tokens.json"),
@@ -311,7 +312,7 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
 bool TokenSync::writeGtkThemes(const QJsonObject& settings, const YohakuPalette& pal) const {
     const QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
     const QString iconTheme = app.value(QStringLiteral("iconTheme")).toString(
-        pal.isDark ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+        SettingsStore::defaultIconThemeForMode(pal.id));
     const QString cursorTheme = app.value(QStringLiteral("cursorTheme")).toString(QStringLiteral("Yohaku-Cursor"));
     const int cursorSize = app.value(QStringLiteral("cursorSize")).toInt(24);
     const QString uiFont = app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora"));
@@ -355,8 +356,8 @@ bool TokenSync::writeQtPaletteAndCt(const QJsonObject& settings, const YohakuPal
         {QStringLiteral("fontMono"), app.value(QStringLiteral("fontMono")).toString(QStringLiteral("Red Hat Mono"))},
         {QStringLiteral("fontSize"), app.value(QStringLiteral("fontSize")).toInt(10)},
         {QStringLiteral("iconTheme"), app.value(QStringLiteral("iconTheme")).toString(
-            pal.isDark ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"))},
-        {QStringLiteral("windowRadius"), app.value(QStringLiteral("windowRadius")).toInt(14)},
+            SettingsStore::defaultIconThemeForMode(pal.id))},
+        {QStringLiteral("windowRadius"), app.value(QStringLiteral("windowRadius")).toInt(16)},
     };
     bool ok = writeTextAtomic(
         m_store.configDir() + QStringLiteral("/qt-palette.json"),
@@ -371,7 +372,7 @@ bool TokenSync::writeQtPaletteAndCt(const QJsonObject& settings, const YohakuPal
         "general=\"%2,%3,-1,5,400,0,0,0,0,0\"\n"
         "fixed=\"%4,%3,-1,5,400,0,0,0,0,0\"\n")
         .arg(app.value(QStringLiteral("iconTheme")).toString(
-                 pal.isDark ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral")),
+                 SettingsStore::defaultIconThemeForMode(pal.id)),
              app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")))
         .arg(app.value(QStringLiteral("fontSize")).toInt(10))
         .arg(app.value(QStringLiteral("fontMono")).toString(QStringLiteral("Red Hat Mono")));
@@ -439,7 +440,7 @@ void TokenSync::applyGSettings(const QJsonObject& settings, const YohakuPalette&
     }
     const QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
     const QString iconTheme = app.value(QStringLiteral("iconTheme")).toString(
-        pal.isDark ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+        SettingsStore::defaultIconThemeForMode(pal.id));
     const QString cursorTheme = app.value(QStringLiteral("cursorTheme")).toString(QStringLiteral("Yohaku-Cursor"));
     const QString uiFont = QStringLiteral("%1 %2")
                                .arg(app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")))

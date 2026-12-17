@@ -59,6 +59,7 @@ public:
     explicit SettingsStore(QString configDir = QString(), QString dataDir = QString());
 
     QString configDir() const { return m_configDir; }
+    QString dataDir() const { return m_dataDir; }
     QString settingsPath() const { return m_configDir + QStringLiteral("/settings.json"); }
     QString tokensPath() const;
 
@@ -72,6 +73,10 @@ public:
     YohakuPalette resolveActivePalette(const QJsonObject& settings) const;
 
     static QJsonObject mergeObjects(const QJsonObject& base, const QJsonObject& overlay);
+    static QString normalizeThemeMode(const QString& mode);
+    static QString toggleTargetTheme(const QString& currentMode);
+    static QString defaultIconThemeForMode(const QString& mode);
+    static QString matchedThemeForWallpaper(const QString& wallpaperPath);
     static QString applyThemeMode(QJsonObject& settings, const QString& mode);
     static QJsonObject defaultSettingsFallback();
     static QJsonObject defaultTokensFallback();

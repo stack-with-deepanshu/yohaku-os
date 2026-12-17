@@ -46,8 +46,8 @@ void printHelp(QTextStream& out) {
     out << "YohakuOS CLI (yohaku 1.0)\n\n"
         << "Usage:\n"
         << "  yohaku status [--system]        Show YohakuOS DE, compositor, theme & snapshot status\n"
-        << "  yohaku theme <mineral|moss|toggle|wallpaper <path>>\n"
-        << "                                Switch system-wide Mineral/Moss theme or wallpaper palette\n"
+        << "  yohaku theme <twilight|sakura|mineral|moss|toggle|wallpaper <path>>\n"
+        << "                                Switch system-wide theme or wallpaper palette\n"
         << "  yohaku mode <hybrid|float|toggle>\n"
         << "                                Switch active workspace between Hybrid Tile and Free Float\n"
         << "  yohaku layout <tile|scroller|dwindle|grid|monocle>\n"
@@ -135,7 +135,7 @@ int main(int argc, char* argv[]) {
 
     if (cmd == QStringLiteral("theme")) {
         if (args.size() < 3) {
-            err << "Usage: yohaku theme <mineral|moss|toggle|wallpaper <path>>\n";
+            err << "Usage: yohaku theme <twilight|sakura|mineral|moss|toggle|wallpaper <path>>\n";
             return 1;
         }
         const QString sub = args.at(2);
@@ -145,10 +145,15 @@ int main(int argc, char* argv[]) {
                 return res;
             }
             yohaku::SettingsStore store;
-            if (!store.setValue(QStringLiteral("appearance.wallpaperPath"), args.at(3))) {
-                return 1;
+            QJsonObject s = store.loadSettings();
+            const QString matched = yohaku::SettingsStore::matchedThemeForWallpaper(args.at(3));
+            if (!matched.isEmpty()) {
+                yohaku::SettingsStore::applyThemeMode(s, matched);
             }
-            return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+            QJsonObject app = s.value(QStringLiteral("appearance")).toObject();
+            app.insert(QStringLiteral("wallpaperPath"), args.at(3));
+            s.insert(QStringLiteral("appearance"), app);
+            return store.saveSettings(s) && yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
         }
         if (sub == QStringLiteral("toggle")) {
             const int res = callDaemonBool(QStringLiteral("toggleTheme"));
@@ -156,23 +161,20 @@ int main(int argc, char* argv[]) {
                 return res;
             }
             yohaku::SettingsStore store;
-            const QString cur = store.getValue(QStringLiteral("appearance.themeMode"), QStringLiteral("mineral")).toString();
-            const QString next = cur == QStringLiteral("moss") ? QStringLiteral("mineral") : QStringLiteral("moss");
-            store.setValue(QStringLiteral("appearance.themeMode"), next);
-            store.setValue(QStringLiteral("appearance.iconTheme"), next == QStringLiteral("moss") ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
-            return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+            QJsonObject s = store.loadSettings();
+            const QString cur = store.getValue(QStringLiteral("appearance.themeMode"), QStringLiteral("twilight")).toString();
+            yohaku::SettingsStore::applyThemeMode(s, yohaku::SettingsStore::toggleTargetTheme(cur));
+            return store.saveSettings(s) && yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
         }
-        const QString norm = (sub == QStringLiteral("moss") || sub == QStringLiteral("dark"))
-                                 ? QStringLiteral("moss")
-                                 : QStringLiteral("mineral");
+        const QString norm = yohaku::SettingsStore::normalizeThemeMode(sub);
         const int res = callDaemonBool(QStringLiteral("setThemeMode"), {norm});
         if (res >= 0) {
             return res;
         }
         yohaku::SettingsStore store;
-        store.setValue(QStringLiteral("appearance.themeMode"), norm);
-        store.setValue(QStringLiteral("appearance.iconTheme"), norm == QStringLiteral("moss") ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
-        return yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
+        QJsonObject s = store.loadSettings();
+        yohaku::SettingsStore::applyThemeMode(s, norm);
+        return store.saveSettings(s) && yohaku::TokenSync(store).applyAll(true) ? 0 : 1;
     }
 
     if (cmd == QStringLiteral("mode")) {

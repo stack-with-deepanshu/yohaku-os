@@ -20,8 +20,15 @@ ApplicationWindow {
     readonly property var pal: hub.palette
     readonly property var cfg: hub.settings
     readonly property var info: hub.systemInfo
-    property int currentSection: 0
+    property int currentSection: hub.requestedSection
     property string searchQuery: ""
+
+    Connections {
+        target: hub
+        function onRequestedSectionChanged() {
+            win.currentSection = hub.requestedSection;
+        }
+    }
 
     readonly property var navItems: [
         { idx: 0, title: "Control Center", icon: "tune", badge: "#00652C", keys: "control center hub quick wifi bluetooth volume brightness theme float tile power" },
@@ -76,17 +83,16 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 10
 
-                    Rectangle {
-                        Layout.preferredWidth: 38; Layout.preferredHeight: 38; radius: 19
-                        color: pal.primary || "#00652C"
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Y"
-                            font.family: "Ubuntu Sans"
-                            font.pixelSize: 18
-                            font.weight: Font.Bold
-                            color: pal.onPrimary || "#FFFFFF"
+                    Image {
+                        Layout.preferredWidth: 38; Layout.preferredHeight: 38
+                        source: {
+                            const tid = pal.id || "twilight";
+                            if (tid === "sakura" || tid === "mineral") return "qrc:/brand/icon-mineral.png";
+                            if (tid === "moss") return "qrc:/brand/icon-moss.png";
+                            return "qrc:/brand/icon-scenic.png";
                         }
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
                     }
 
                     Column {
@@ -100,7 +106,7 @@ ApplicationWindow {
                             color: pal.onSurface || "#181C1B"
                         }
                         Text {
-                            text: (info.hostname || "YohakuOS") + " · " + (hub.isDark ? "Deep Moss" : "Mineral")
+                            text: (info.hostname || "YohakuOS") + " · " + (pal.shortLabel || (hub.isDark ? "Twilight" : "Sakura"))
                             font.family: "Sora"
                             font.pixelSize: 11
                             color: pal.onSurfaceVariant || "#3F493F"
@@ -234,7 +240,7 @@ ApplicationWindow {
                         anchors.rightMargin: 10
                         Text {
                             Layout.fillWidth: true
-                            text: hub.isDark ? "Deep Moss" : "Daylight Mineral"
+                            text: pal.label || (hub.isDark ? "Twilight Dusk" : "Sakura Dawn")
                             font.family: "Sora"
                             font.pixelSize: 11
                             font.weight: Font.Medium

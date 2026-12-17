@@ -122,7 +122,7 @@ ColumnLayout {
                     Column {
                         Layout.fillWidth: true
                         Text { text: "Appearance Mode"; font.family: "Sora"; font.pixelSize: 13; font.weight: Font.DemiBold; color: pal.onSurface || "#181C1B" }
-                        Text { text: hub.isDark ? "Deep Moss" : "Daylight Mineral"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+                        Text { text: pal.label || (hub.isDark ? "Twilight Dusk" : "Sakura Dawn"); font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
                     }
                 }
                 MouseArea {

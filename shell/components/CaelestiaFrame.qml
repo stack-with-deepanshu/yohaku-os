@@ -208,6 +208,5 @@ Scope {
 
     CornerFillet { corner: "tl" }
     CornerFillet { corner: "tr" }
-    CornerFillet { corner: "bl" }
     CornerFillet { corner: "br" }
 }

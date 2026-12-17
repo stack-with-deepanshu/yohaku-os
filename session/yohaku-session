@@ -69,6 +69,14 @@ EOF
 window_rule=app_id:^(firefox|org\.mozilla\..*|org\.gnome\..*|vivaldi.*|google-chrome|chromium|brave.*|com\.mitchellh\.ghostty)$,allow_csd:1
 EOF
   fi
+  if ! grep -q 'yohaku-sysmon-desktop' "${MANGO_CFG_DIR}/config.conf"; then
+    cat >> "${MANGO_CFG_DIR}/config.conf" <<'EOF'
+
+# YohakuOS 1.1 System Monitor Layer Rules
+layer_rule=animation_type_open:slide,no_blur:0,layer_name:yohaku-sysmon-overlay
+layer_rule=no_blur:0,layer_name:yohaku-sysmon-desktop
+EOF
+  fi
   if ! tail -n 12 "${MANGO_CFG_DIR}/config.conf" | grep -q 'yohaku-theme\.conf'; then
     sed -i -E '/^source_optional=.*yohaku-theme\.conf$/d' "${MANGO_CFG_DIR}/config.conf" || true
     printf '\nsource_optional=~/.config/mango/yohaku-theme.conf\n' >> "${MANGO_CFG_DIR}/config.conf"

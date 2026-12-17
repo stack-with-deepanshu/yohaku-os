@@ -26,6 +26,10 @@ ShellRoot {
             ShellState.toggleNotifications();
         }
 
+        function toggleMonitor(): void {
+            ShellState.toggleMonitor();
+        }
+
         function togglePowerMenu(): void {
             ShellState.togglePowerMenu();
         }
@@ -48,9 +52,11 @@ ShellRoot {
             required property var modelData
 
             WallpaperBackdrop { modelData: screenScope.modelData }
+            SystemMonitor { modelData: screenScope.modelData }
             TopBar { modelData: screenScope.modelData }
             LeftRail { modelData: screenScope.modelData }
             CaelestiaFrame { modelData: screenScope.modelData }
+            PowerCornerButton { modelData: screenScope.modelData }
             Dock { modelData: screenScope.modelData }
             AppDrawer { modelData: screenScope.modelData }
             ControlPopup { modelData: screenScope.modelData }

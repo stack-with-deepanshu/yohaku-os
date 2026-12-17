@@ -33,7 +33,7 @@ Scope {
                     text: "Authentication Required"
                     font.family: Theme.fontDisplay
                     font.pixelSize: 18
-                    font.weight: Font.SemiBold
+                    font.weight: Font.DemiBold
                     color: Theme.fgOnSurface
                 }
             }

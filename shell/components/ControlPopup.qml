@@ -57,13 +57,14 @@ PanelWindow {
             // Header
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 6
                 Column {
                     Layout.fillWidth: true
                     Text {
                         text: "Quick Control"
                         font.family: Theme.fontDisplay
                         font.pixelSize: 18
-                        font.weight: Font.SemiBold
+                        font.weight: Font.DemiBold
                         color: Theme.fgOnSurface
                     }
                     Text {
@@ -77,8 +78,17 @@ PanelWindow {
                 }
 
                 YohakuChip {
+                    iconName: "monitoring"
+                    text: "Monitor"
+                    onClicked: {
+                        ShellState.controlCenterOpen = false;
+                        ShellState.toggleMonitor();
+                    }
+                }
+
+                YohakuChip {
                     iconName: "settings"
-                    text: "System Settings"
+                    text: "Settings"
                     active: true
                     onClicked: {
                         ShellState.controlCenterOpen = false;
@@ -118,7 +128,7 @@ PanelWindow {
                                 text: "Wi-Fi"
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
-                                font.weight: Font.SemiBold
+                                font.weight: Font.DemiBold
                                 color: Theme.fgOnSurface
                             }
                             Text {
@@ -162,7 +172,7 @@ PanelWindow {
                                 text: "Bluetooth"
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
-                                font.weight: Font.SemiBold
+                                font.weight: Font.DemiBold
                                 color: Theme.fgOnSurface
                             }
                             Text {
@@ -209,7 +219,7 @@ PanelWindow {
                                 text: "Windowing"
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
-                                font.weight: Font.SemiBold
+                                font.weight: Font.DemiBold
                                 color: Theme.fgOnSurface
                             }
                             Text {
@@ -252,7 +262,7 @@ PanelWindow {
                                 text: "Theme"
                                 font.family: Theme.fontUi
                                 font.pixelSize: 13
-                                font.weight: Font.SemiBold
+                                font.weight: Font.DemiBold
                                 color: Theme.fgOnSurface
                             }
                             Text {

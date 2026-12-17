@@ -115,6 +115,8 @@ def main() -> None:
     mapping = {
         "mineral": "Yohaku-Mineral",
         "moss": "Yohaku-Moss",
+        "sakura": "Yohaku-Sakura",
+        "twilight": "Yohaku-Twilight",
     }
     for pal_key, theme_name in mapping.items():
         css = TEMPLATE.format(**tokens["palettes"][pal_key])
@@ -123,7 +125,20 @@ def main() -> None:
             os.makedirs(dest_dir, exist_ok=True)
             with open(os.path.join(dest_dir, "gtk.css"), "w", encoding="utf-8") as out:
                 out.write(css)
-    print("Generated Yohaku-Mineral and Yohaku-Moss GTK3/GTK4 themes.")
+        index_theme = (
+            "[Desktop Entry]\n"
+            "Type=X-GNOME-Metatheme\n"
+            f"Name={theme_name}\n"
+            f"Comment=YohakuOS {tokens['palettes'][pal_key]['label']} Theme\n"
+            "Encoding=UTF-8\n\n"
+            "[X-GNOME-Metatheme]\n"
+            f"GtkTheme={theme_name}\n"
+            f"IconTheme={theme_name}\n"
+            "CursorTheme=Yohaku-Cursor\n"
+        )
+        with open(os.path.join(OUT_BASE, theme_name, "index.theme"), "w", encoding="utf-8") as out:
+            out.write(index_theme)
+    print("Generated Mineral, Moss, Sakura, and Twilight GTK3/GTK4 themes.")
 
 
 if __name__ == "__main__":

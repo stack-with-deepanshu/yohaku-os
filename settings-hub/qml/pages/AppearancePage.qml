@@ -6,7 +6,8 @@ ColumnLayout {
     spacing: 16
     readonly property var pal: hub.palette
     readonly property var app: (hub.settings && hub.settings.appearance) ? hub.settings.appearance : ({})
-    readonly property string curWallpaper: app.wallpaperPath || "/usr/share/backgrounds/yohaku/mineral-sculptural.svg"
+    readonly property string curThemeId: pal.id || app.themeMode || "twilight"
+    readonly property string curWallpaper: app.wallpaperPath || "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"
 
     Item { Layout.preferredHeight: 4 }
 
@@ -15,11 +16,60 @@ ColumnLayout {
         title: "System Theme & Accent"
         subtitle: "Updates Shell, MangoWC, GTK3/GTK4, Qt6, Terminal, and SDDM together."
 
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 12
-            HubChip { text: "Daylight Mineral (Light)"; active: !hub.isDark; onClicked: hub.setThemeMode("mineral") }
-            HubChip { text: "Deep Moss (Dark)"; active: hub.isDark; onClicked: hub.setThemeMode("moss") }
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 10
+
+            Repeater {
+                model: [
+                    { id: "twilight", name: "Twilight Dusk (Dark)", accent: "#C48BFF", bg: "#100C22" },
+                    { id: "sakura", name: "Sakura Dawn (Light)", accent: "#B82E6F", bg: "#FAF7FD" },
+                    { id: "mineral", name: "Daylight Mineral (Light)", accent: "#00652C", bg: "#F7FAF8" },
+                    { id: "moss", name: "Deep Moss (Dark)", accent: "#79DB8D", bg: "#101413" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool selected: curThemeId === modelData.id
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 46
+                    radius: 12
+                    color: selected ? (pal.surfaceVariant || "#43337A") : (pal.surfaceLow || "#171230")
+                    border.width: selected ? 2 : 1
+                    border.color: selected ? (pal.primary || modelData.accent) : (pal.outlineVariant || "#3F3168")
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.preferredWidth: 22; Layout.preferredHeight: 22; radius: 11
+                            color: modelData.bg
+                            border.width: 3
+                            border.color: modelData.accent
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            font.family: "Sora"
+                            font.pixelSize: 12
+                            font.weight: selected ? Font.DemiBold : Font.Normal
+                            color: pal.onSurface || "#F3EEF9"
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: hub.setThemeMode(modelData.id)
+                    }
+                }
+            }
         }
 
         RowLayout {
@@ -44,7 +94,7 @@ ColumnLayout {
                 Layout.fillWidth: true
             }
             Repeater {
-                model: ["", "#00652C", "#15803D", "#CA8A04", "#0284C7", "#97344A"]
+                model: ["", "#C48BFF", "#B82E6F", "#FF947A", "#00652C", "#79DB8D", "#0284C7"]
                 delegate: Rectangle {
                     required property string modelData
                     Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14
@@ -178,9 +228,12 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true
+            spacing: 6
             Text { Layout.fillWidth: true; text: "Icon Pack"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubChip { text: "Yohaku-Mineral"; active: (app.iconTheme || "") === "Yohaku-Mineral"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Mineral") }
-            HubChip { text: "Yohaku-Moss"; active: (app.iconTheme || "") === "Yohaku-Moss"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Moss") }
+            HubChip { text: "Twilight"; active: (app.iconTheme || "") === "Yohaku-Twilight"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Twilight") }
+            HubChip { text: "Sakura"; active: (app.iconTheme || "") === "Yohaku-Sakura"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Sakura") }
+            HubChip { text: "Mineral"; active: (app.iconTheme || "") === "Yohaku-Mineral"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Mineral") }
+            HubChip { text: "Moss"; active: (app.iconTheme || "") === "Yohaku-Moss"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Moss") }
             HubChip { text: "Papirus"; active: (app.iconTheme || "") === "Papirus"; onClicked: hub.setSetting("appearance.iconTheme", "Papirus") }
         }
     }

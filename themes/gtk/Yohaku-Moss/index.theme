@@ -1,11 +1,10 @@
 [Desktop Entry]
 Type=X-GNOME-Metatheme
 Name=Yohaku-Moss
-Comment=YohakuOS Deep Moss GTK3/GTK4 Theme
+Comment=YohakuOS Deep Moss Theme
 Encoding=UTF-8
 
 [X-GNOME-Metatheme]
 GtkTheme=Yohaku-Moss
 IconTheme=Yohaku-Moss
 CursorTheme=Yohaku-Cursor
-ButtonLayout=close,minimize,maximize:

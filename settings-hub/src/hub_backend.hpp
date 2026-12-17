@@ -31,6 +31,7 @@ class HubBackend : public QObject {
     Q_PROPERTY(int volumePercent READ volumePercent NOTIFY audioChanged)
     Q_PROPERTY(bool audioMuted READ audioMuted NOTIFY audioChanged)
     Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY brightnessChanged)
+    Q_PROPERTY(int requestedSection READ requestedSection NOTIFY requestedSectionChanged)
 
 public:
     explicit HubBackend(QObject* parent = nullptr);
@@ -49,7 +50,9 @@ public:
     int volumePercent() const { return m_volumePercent; }
     bool audioMuted() const { return m_audioMuted; }
     int brightnessPercent() const { return m_brightnessPercent; }
+    int requestedSection() const { return m_requestedSection; }
 
+    void setRequestedSection(int section);
     Q_INVOKABLE void reloadState();
     Q_INVOKABLE bool setSetting(const QString& dottedKey, const QVariant& value);
     Q_INVOKABLE bool setThemeMode(const QString& mode);
@@ -96,6 +99,7 @@ signals:
     void snapshotsChanged();
     void audioChanged();
     void brightnessChanged();
+    void requestedSectionChanged();
     void statusBanner(const QString& message);
 
 private:
@@ -121,6 +125,7 @@ private:
     int m_volumePercent = 65;
     bool m_audioMuted = false;
     int m_brightnessPercent = 80;
+    int m_requestedSection = 0;
 };
 
 } // namespace yohaku

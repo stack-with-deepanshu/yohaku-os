@@ -1,5 +1,6 @@
 usr/share/themes/
 usr/share/icons/
 usr/share/backgrounds/yohaku/
+usr/share/yohaku/brand/
 usr/share/sddm/themes/yohaku-sddm/
 etc/fonts/conf.d/60-yohaku-fonts.conf

@@ -293,8 +293,8 @@ bool YohakuDaemon::setThemeMode(const QString& mode) {
 }
 
 bool YohakuDaemon::toggleTheme() {
-    const QString current = m_store.getValue(QStringLiteral("appearance.themeMode"), QStringLiteral("mineral")).toString();
-    return setThemeMode(current == QStringLiteral("moss") ? QStringLiteral("mineral") : QStringLiteral("moss"));
+    const QString current = m_store.getValue(QStringLiteral("appearance.themeMode"), QStringLiteral("twilight")).toString();
+    return setThemeMode(SettingsStore::toggleTargetTheme(current));
 }
 
 bool YohakuDaemon::applyWallpaperPalette(const QString& wallpaperPath) {
@@ -302,6 +302,18 @@ bool YohakuDaemon::applyWallpaperPalette(const QString& wallpaperPath) {
         return false;
     }
     QJsonObject s = m_store.loadSettings();
+    const QString matched = SettingsStore::matchedThemeForWallpaper(wallpaperPath);
+    if (!matched.isEmpty()) {
+        SettingsStore::applyThemeMode(s, matched);
+        QJsonObject app = s.value(QStringLiteral("appearance")).toObject();
+        app.insert(QStringLiteral("wallpaperPath"), wallpaperPath);
+        app.insert(QStringLiteral("useWallpaperPalette"), false);
+        s.insert(QStringLiteral("appearance"), app);
+        const bool ok = m_store.saveSettings(s) && syncAll();
+        emit themeChanged(matched);
+        return ok;
+    }
+
     QJsonObject app = s.value(QStringLiteral("appearance")).toObject();
     app.insert(QStringLiteral("wallpaperPath"), wallpaperPath);
 
@@ -332,9 +344,13 @@ bool YohakuDaemon::applyWallpaperPalette(const QString& wallpaperPath) {
                         {QStringLiteral("isDark"), isDark},
                     };
                 };
+                const QJsonObject lightPal = mapMatugen(light, false);
+                const QJsonObject darkPal = mapMatugen(dark, true);
                 const QJsonObject palDoc{
-                    {QStringLiteral("mineral"), mapMatugen(light, false)},
-                    {QStringLiteral("moss"), mapMatugen(dark, true)},
+                    {QStringLiteral("mineral"), lightPal},
+                    {QStringLiteral("sakura"), lightPal},
+                    {QStringLiteral("moss"), darkPal},
+                    {QStringLiteral("twilight"), darkPal},
                 };
                 QSaveFile pf(m_store.configDir() + QStringLiteral("/wallpaper-palette.json"));
                 if (pf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

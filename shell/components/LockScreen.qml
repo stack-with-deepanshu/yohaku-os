@@ -108,12 +108,19 @@ WlSessionLock {
                     Row {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 8
-                        YohakuGlyph { icon: "lock"; size: 18; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                        Image {
+                            width: 26
+                            height: 15
+                            source: Theme.brandEmblem
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                         Text {
                             text: Quickshell.env("USER") || "User"
                             font.family: Theme.fontDisplay
                             font.pixelSize: 16
-                            font.weight: Font.SemiBold
+                            font.weight: Font.DemiBold
                             color: Theme.fgOnSurface
                             anchors.verticalCenter: parent.verticalCenter
                         }

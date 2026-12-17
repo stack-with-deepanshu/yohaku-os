@@ -1,3 +1,19 @@
+yohaku-desktop (1.1.0-1) unstable; urgency=medium
+
+  * YohakuOS 1.1 visual & interactive upgrade:
+    - Centered vertical time-aware & customizable greeting banner in LeftRail
+      with inline custom quote editor and Shell & Dock settings controls.
+    - Enlarged red-palette curved Caelestia Morph corner power button that
+      gracefully overlays onto the wallpaper bottom-left corner.
+    - Interactive System Monitor (WlrLayer.Bottom desktop card + TopBar HUD)
+      with live sparklines, Overview / Process Killer / Disk & Net tabs.
+    - Integrated custom 4K wallpapers and brand logos/icons across SDDM,
+      LockScreen, TopBar, AppDrawer, System Settings, and 4-theme icon packs.
+    - Added wallpaper-matched Twilight Dusk (default) and Sakura Dawn themes
+      with automatic wallpaper-to-theme matching.
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 14:30:00 +0530
+
 yohaku-desktop (1.0.0-1) unstable; urgency=medium
 
   * Initial YohakuOS release (rebranded from VayuOS) for Ubuntu and Debian:

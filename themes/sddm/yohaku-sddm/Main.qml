@@ -6,17 +6,34 @@ Rectangle {
     id: root
     width: 1366
     height: 768
-    color: config.themeMode === "moss" ? "#101413" : "#F7FAF8"
+    readonly property string modeId: (config.themeMode || "twilight").toLowerCase()
+    readonly property bool isDark: modeId === "twilight" || modeId === "moss" || modeId === "dark"
+    readonly property color primary: modeId === "moss" ? "#79DB8D"
+                                  : (modeId === "mineral" ? "#00652C"
+                                  : (modeId === "sakura" ? "#B82E6F" : "#C48BFF"))
+    readonly property color fgOnPrimary: modeId === "moss" ? "#003916"
+                                      : (modeId === "twilight" ? "#220B45" : "#FFFFFF")
+    readonly property color surfaceLowest: modeId === "moss" ? "#0B0F0E"
+                                        : (modeId === "twilight" ? "#0B0819" : "#FFFFFF")
+    readonly property color surfaceLow: modeId === "moss" ? "#181C1B"
+                                     : (modeId === "twilight" ? "#171230"
+                                     : (modeId === "sakura" ? "#F3EDF9" : "#F1F4F2"))
+    readonly property color surfaceHigh: modeId === "moss" ? "#272B2A"
+                                      : (modeId === "twilight" ? "#2B2254"
+                                      : (modeId === "sakura" ? "#E3D7F0" : "#E6E9E7"))
+    readonly property color fgOnSurface: modeId === "moss" ? "#E0E3E1"
+                                      : (modeId === "twilight" ? "#F3EEF9"
+                                      : (modeId === "sakura" ? "#1E163B" : "#181C1B"))
+    readonly property color fgOnSurfaceVariant: modeId === "moss" ? "#BECABC"
+                                             : (modeId === "twilight" ? "#C9BBE3"
+                                             : (modeId === "sakura" ? "#4D3E6B" : "#3F493F"))
+    readonly property color outlineVariant: modeId === "moss" ? "#3F493F"
+                                         : (modeId === "twilight" ? "#3F3168"
+                                         : (modeId === "sakura" ? "#CCBAE8" : "#BECABC"))
 
-    readonly property bool isDark: config.themeMode === "moss"
-    readonly property color primary: isDark ? "#79DB8D" : "#00652C"
-    readonly property color fgOnPrimary: isDark ? "#003916" : "#FFFFFF"
-    readonly property color surfaceLowest: isDark ? "#0B0F0E" : "#FFFFFF"
-    readonly property color surfaceLow: isDark ? "#181C1B" : "#F1F4F2"
-    readonly property color surfaceHigh: isDark ? "#272B2A" : "#E6E9E7"
-    readonly property color fgOnSurface: isDark ? "#E0E3E1" : "#181C1B"
-    readonly property color fgOnSurfaceVariant: isDark ? "#BECABC" : "#3F493F"
-    readonly property color outlineVariant: isDark ? "#3F493F" : "#BECABC"
+    color: modeId === "moss" ? "#101413"
+         : (modeId === "twilight" ? "#100C22"
+         : (modeId === "sakura" ? "#FAF7FD" : "#F7FAF8"))
 
     property int sessionIdx: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
     property int userIdx: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
@@ -31,9 +48,9 @@ Rectangle {
 
     Image {
         anchors.fill: parent
-        source: config.background || "/usr/share/backgrounds/yohaku/mineral-sculptural.svg"
+        source: config.background || "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"
         fillMode: Image.PreserveAspectCrop
-        opacity: root.isDark ? 0.34 : 0.92
+        opacity: root.isDark ? 0.85 : 0.94
     }
 
     // Subtle Caelestia-style outer frame border around login screen
@@ -113,12 +130,20 @@ Rectangle {
 
             Column {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 4
+                spacing: 6
+                Image {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 68
+                    height: 36
+                    source: "/usr/share/yohaku/brand/logos/yohaku-logo-twilight-emblem.png"
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "YohakuOS"
                     font.family: config.fontDisplay || "Ubuntu Sans"
-                    font.pixelSize: 28
+                    font.pixelSize: 26
                     font.weight: Font.Bold
                     color: root.primary
                 }

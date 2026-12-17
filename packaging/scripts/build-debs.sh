@@ -10,8 +10,9 @@ trap 'rm -rf "${STAGE_DIR}"' EXIT
 mkdir -p "${DIST_DIR}"
 rm -f "${DIST_DIR}"/*.deb
 
-echo "[yohaku-pkg] Staging clean source tree in ${STAGE_DIR}/yohaku-desktop-1.0.0..."
-mkdir -p "${STAGE_DIR}/yohaku-desktop-1.0.0"
+PKG_VER="1.1.0"
+echo "[yohaku-pkg] Staging clean source tree in ${STAGE_DIR}/yohaku-desktop-${PKG_VER}..."
+mkdir -p "${STAGE_DIR}/yohaku-desktop-${PKG_VER}"
 cp -a "${REPO_ROOT}/tokens" \
       "${REPO_ROOT}/compositor" \
       "${REPO_ROOT}/daemon" \
@@ -19,13 +20,13 @@ cp -a "${REPO_ROOT}/tokens" \
       "${REPO_ROOT}/settings-hub" \
       "${REPO_ROOT}/themes" \
       "${REPO_ROOT}/session" \
-      "${STAGE_DIR}/yohaku-desktop-1.0.0/"
+      "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/"
 
-cp -a "${REPO_ROOT}/packaging/debian" "${STAGE_DIR}/yohaku-desktop-1.0.0/debian"
-chmod +x "${STAGE_DIR}/yohaku-desktop-1.0.0/debian/rules"
-chmod +x "${STAGE_DIR}/yohaku-desktop-1.0.0/debian/yohaku-themes.postinst"
+cp -a "${REPO_ROOT}/packaging/debian" "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/debian"
+chmod +x "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/debian/rules"
+chmod +x "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/debian/yohaku-themes.postinst"
 
-pushd "${STAGE_DIR}/yohaku-desktop-1.0.0" >/dev/null
+pushd "${STAGE_DIR}/yohaku-desktop-${PKG_VER}" >/dev/null
 dpkg-buildpackage -us -uc -b
 popd >/dev/null
 

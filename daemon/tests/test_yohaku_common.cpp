@@ -18,7 +18,13 @@ private slots:
         yohaku::SettingsStore store(dir.path() + QStringLiteral("/cfg"), dir.path() + QStringLiteral("/data"));
         const QJsonObject defaults = store.loadSettings();
         QCOMPARE(defaults.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("themeMode")).toString(),
-                 QStringLiteral("mineral"));
+                 QStringLiteral("twilight"));
+
+        QVERIFY(store.setValue(QStringLiteral("appearance.themeMode"), QStringLiteral("sakura")));
+        const yohaku::YohakuPalette sakuraPal = store.resolveActivePalette(store.loadSettings());
+        QVERIFY(!sakuraPal.isDark);
+        QCOMPARE(sakuraPal.primary, QStringLiteral("#B82E6F"));
+        QCOMPARE(sakuraPal.surface, QStringLiteral("#FAF7FD"));
 
         QVERIFY(store.setValue(QStringLiteral("appearance.themeMode"), QStringLiteral("moss")));
         const QJsonObject updated = store.loadSettings();
@@ -53,7 +59,7 @@ private slots:
         QVERIFY(gtkCss.open(QIODevice::ReadOnly));
         const QString cssText = QString::fromUtf8(gtkCss.readAll());
         QVERIFY(cssText.contains(QStringLiteral("scale slider")));
-        QVERIFY(cssText.contains(QStringLiteral("#00652C")));
+        QVERIFY(cssText.contains(QStringLiteral("#C48BFF")));
     }
 
     void testDBusMenuMnemonicAndHexConversion() {
@@ -66,21 +72,32 @@ private slots:
 
     void testApplyThemeModeSwapsDefaultWallpaper() {
         QJsonObject settings = yohaku::SettingsStore::defaultSettingsFallback();
+        QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("sakura")), QStringLiteral("sakura"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
+                 QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-sakura-dawn.png"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("iconTheme")).toString(),
+                 QStringLiteral("Yohaku-Sakura"));
+
+        QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("twilight")), QStringLiteral("twilight"));
+        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
+                 QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"));
+
         QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("moss")), QStringLiteral("moss"));
         QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
                  QStringLiteral("/usr/share/backgrounds/yohaku/moss-sculptural.svg"));
         QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("iconTheme")).toString(),
                  QStringLiteral("Yohaku-Moss"));
 
-        QCOMPARE(yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("mineral")), QStringLiteral("mineral"));
-        QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
-                 QStringLiteral("/usr/share/backgrounds/yohaku/mineral-sculptural.svg"));
+        QCOMPARE(yohaku::SettingsStore::matchedThemeForWallpaper(QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-dusk-waves.png")),
+                 QStringLiteral("twilight"));
+        QCOMPARE(yohaku::SettingsStore::matchedThemeForWallpaper(QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-sakura-dawn.png")),
+                 QStringLiteral("sakura"));
 
         // Preserve user-chosen custom wallpaper across mode toggles
         QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
         app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/home/user/custom.png"));
         settings.insert(QStringLiteral("appearance"), app);
-        yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("moss"));
+        yohaku::SettingsStore::applyThemeMode(settings, QStringLiteral("mineral"));
         QCOMPARE(settings.value(QStringLiteral("appearance")).toObject().value(QStringLiteral("wallpaperPath")).toString(),
                  QStringLiteral("/home/user/custom.png"));
     }

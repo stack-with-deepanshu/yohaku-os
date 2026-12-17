@@ -161,11 +161,11 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
     return QJsonObject{
         {QStringLiteral("version"), 1},
         {QStringLiteral("appearance"), QJsonObject{
-            {QStringLiteral("themeMode"), QStringLiteral("mineral")},
+            {QStringLiteral("themeMode"), QStringLiteral("twilight")},
             {QStringLiteral("accentColor"), QStringLiteral("")},
             {QStringLiteral("useWallpaperPalette"), false},
-            {QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/mineral-sculptural.svg")},
-            {QStringLiteral("iconTheme"), QStringLiteral("Yohaku-Mineral")},
+            {QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png")},
+            {QStringLiteral("iconTheme"), QStringLiteral("Yohaku-Twilight")},
             {QStringLiteral("cursorTheme"), QStringLiteral("Yohaku-Cursor")},
             {QStringLiteral("cursorSize"), 24},
             {QStringLiteral("fontDisplay"), QStringLiteral("Ubuntu Sans")},
@@ -207,6 +207,9 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("topBarWorkspaces"), true},
             {QStringLiteral("workspaceNames"), QJsonArray{QStringLiteral("Focus"), QStringLiteral("Code"), QStringLiteral("Media"), QStringLiteral("Design"), QStringLiteral("Docs"), QStringLiteral("Lab")}},
             {QStringLiteral("showGreeting"), true},
+            {QStringLiteral("railGreetingMode"), QStringLiteral("auto")},
+            {QStringLiteral("railGreetingCustom"), QStringLiteral("")},
+            {QStringLiteral("showSystemMonitor"), true},
             {QStringLiteral("userName"), QStringLiteral("")},
         }},
         {QStringLiteral("power"), QJsonObject{
@@ -291,8 +294,80 @@ QJsonObject SettingsStore::defaultTokensFallback() {
         {QStringLiteral("inverseOnSurface"), QStringLiteral("#2D3130")},
         {QStringLiteral("inversePrimary"), QStringLiteral("#006D30")},
     };
+    const QJsonObject twilight{
+        {QStringLiteral("label"), QStringLiteral("Twilight Dusk")},
+        {QStringLiteral("shortLabel"), QStringLiteral("Twilight")},
+        {QStringLiteral("isDark"), true},
+        {QStringLiteral("primary"), QStringLiteral("#C48BFF")},
+        {QStringLiteral("onPrimary"), QStringLiteral("#220B45")},
+        {QStringLiteral("primaryContainer"), QStringLiteral("#642AB5")},
+        {QStringLiteral("onPrimaryContainer"), QStringLiteral("#F2E6FF")},
+        {QStringLiteral("secondary"), QStringLiteral("#FF947A")},
+        {QStringLiteral("onSecondary"), QStringLiteral("#4A1407")},
+        {QStringLiteral("secondaryContainer"), QStringLiteral("#9A3322")},
+        {QStringLiteral("onSecondaryContainer"), QStringLiteral("#FFE2DA")},
+        {QStringLiteral("tertiary"), QStringLiteral("#FF85B8")},
+        {QStringLiteral("onTertiary"), QStringLiteral("#4D0827")},
+        {QStringLiteral("error"), QStringLiteral("#FF7B89")},
+        {QStringLiteral("onError"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("errorContainer"), QStringLiteral("#A81D34")},
+        {QStringLiteral("background"), QStringLiteral("#100C22")},
+        {QStringLiteral("onBackground"), QStringLiteral("#F3EEF9")},
+        {QStringLiteral("surface"), QStringLiteral("#100C22")},
+        {QStringLiteral("surfaceDim"), QStringLiteral("#0B0819")},
+        {QStringLiteral("surfaceLowest"), QStringLiteral("#0B0819")},
+        {QStringLiteral("surfaceLow"), QStringLiteral("#171230")},
+        {QStringLiteral("surfaceContainer"), QStringLiteral("#211A42")},
+        {QStringLiteral("surfaceHigh"), QStringLiteral("#2B2254")},
+        {QStringLiteral("surfaceHighest"), QStringLiteral("#362B66")},
+        {QStringLiteral("surfaceVariant"), QStringLiteral("#43337A")},
+        {QStringLiteral("onSurface"), QStringLiteral("#F3EEF9")},
+        {QStringLiteral("onSurfaceVariant"), QStringLiteral("#C9BBE3")},
+        {QStringLiteral("outline"), QStringLiteral("#8D7CAE")},
+        {QStringLiteral("outlineVariant"), QStringLiteral("#3F3168")},
+        {QStringLiteral("inverseSurface"), QStringLiteral("#F3EEF9")},
+        {QStringLiteral("inverseOnSurface"), QStringLiteral("#1A1433")},
+        {QStringLiteral("inversePrimary"), QStringLiteral("#642AB5")},
+    };
+    const QJsonObject sakura{
+        {QStringLiteral("label"), QStringLiteral("Sakura Dawn")},
+        {QStringLiteral("shortLabel"), QStringLiteral("Sakura")},
+        {QStringLiteral("isDark"), false},
+        {QStringLiteral("primary"), QStringLiteral("#B82E6F")},
+        {QStringLiteral("onPrimary"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("primaryContainer"), QStringLiteral("#D9427B")},
+        {QStringLiteral("onPrimaryContainer"), QStringLiteral("#FFF0F6")},
+        {QStringLiteral("secondary"), QStringLiteral("#B84E39")},
+        {QStringLiteral("onSecondary"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("secondaryContainer"), QStringLiteral("#FF957B")},
+        {QStringLiteral("onSecondaryContainer"), QStringLiteral("#4A140B")},
+        {QStringLiteral("tertiary"), QStringLiteral("#5E3FA3")},
+        {QStringLiteral("onTertiary"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("error"), QStringLiteral("#C81E3A")},
+        {QStringLiteral("onError"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("errorContainer"), QStringLiteral("#FFD9DF")},
+        {QStringLiteral("background"), QStringLiteral("#FAF7FD")},
+        {QStringLiteral("onBackground"), QStringLiteral("#1E163B")},
+        {QStringLiteral("surface"), QStringLiteral("#FAF7FD")},
+        {QStringLiteral("surfaceDim"), QStringLiteral("#E3D7F0")},
+        {QStringLiteral("surfaceLowest"), QStringLiteral("#FFFFFF")},
+        {QStringLiteral("surfaceLow"), QStringLiteral("#F3EDF9")},
+        {QStringLiteral("surfaceContainer"), QStringLiteral("#EBE2F5")},
+        {QStringLiteral("surfaceHigh"), QStringLiteral("#E3D7F0")},
+        {QStringLiteral("surfaceHighest"), QStringLiteral("#D9CAE9")},
+        {QStringLiteral("surfaceVariant"), QStringLiteral("#F5DFEA")},
+        {QStringLiteral("onSurface"), QStringLiteral("#1E163B")},
+        {QStringLiteral("onSurfaceVariant"), QStringLiteral("#4D3E6B")},
+        {QStringLiteral("outline"), QStringLiteral("#796899")},
+        {QStringLiteral("outlineVariant"), QStringLiteral("#CCBAE8")},
+        {QStringLiteral("inverseSurface"), QStringLiteral("#221845")},
+        {QStringLiteral("inverseOnSurface"), QStringLiteral("#F5EFFB")},
+        {QStringLiteral("inversePrimary"), QStringLiteral("#FF95AA")},
+    };
     return QJsonObject{
         {QStringLiteral("palettes"), QJsonObject{
+            {QStringLiteral("twilight"), twilight},
+            {QStringLiteral("sakura"), sakura},
             {QStringLiteral("mineral"), mineral},
             {QStringLiteral("moss"), moss},
         }},
@@ -363,12 +438,78 @@ QJsonObject SettingsStore::loadTokens() const {
     return tokens;
 }
 
+QString SettingsStore::normalizeThemeMode(const QString& mode) {
+    const QString m = mode.trimmed().toLower();
+    if (m == QStringLiteral("twilight") || m == QStringLiteral("dark")) {
+        return QStringLiteral("twilight");
+    }
+    if (m == QStringLiteral("sakura") || m == QStringLiteral("light")) {
+        return QStringLiteral("sakura");
+    }
+    if (m == QStringLiteral("moss")) {
+        return QStringLiteral("moss");
+    }
+    if (m == QStringLiteral("mineral")) {
+        return QStringLiteral("mineral");
+    }
+    return QStringLiteral("twilight");
+}
+
+QString SettingsStore::toggleTargetTheme(const QString& currentMode) {
+    const QString cur = normalizeThemeMode(currentMode);
+    if (cur == QStringLiteral("twilight")) {
+        return QStringLiteral("sakura");
+    }
+    if (cur == QStringLiteral("sakura")) {
+        return QStringLiteral("twilight");
+    }
+    if (cur == QStringLiteral("moss")) {
+        return QStringLiteral("mineral");
+    }
+    return QStringLiteral("moss");
+}
+
+QString SettingsStore::defaultIconThemeForMode(const QString& mode) {
+    const QString norm = normalizeThemeMode(mode);
+    if (norm == QStringLiteral("twilight")) {
+        return QStringLiteral("Yohaku-Twilight");
+    }
+    if (norm == QStringLiteral("sakura")) {
+        return QStringLiteral("Yohaku-Sakura");
+    }
+    if (norm == QStringLiteral("moss")) {
+        return QStringLiteral("Yohaku-Moss");
+    }
+    return QStringLiteral("Yohaku-Mineral");
+}
+
+QString SettingsStore::matchedThemeForWallpaper(const QString& wallpaperPath) {
+    const QString wp = wallpaperPath.trimmed().toLower();
+    if (wp.endsWith(QStringLiteral("/yohaku-sakura-dawn.png"))) {
+        return QStringLiteral("sakura");
+    }
+    if (wp.endsWith(QStringLiteral("/yohaku-fuji-dusk.png")) ||
+        wp.endsWith(QStringLiteral("/yohaku-fuji-horizon.png")) ||
+        wp.endsWith(QStringLiteral("/yohaku-sakura-moonrise.png")) ||
+        wp.endsWith(QStringLiteral("/yohaku-sakura-pine-peaks.png")) ||
+        wp.endsWith(QStringLiteral("/yohaku-dusk-waves.png"))) {
+        return QStringLiteral("twilight");
+    }
+    if (wp.endsWith(QStringLiteral("/mineral-sculptural.svg")) ||
+        wp.endsWith(QStringLiteral("/alpine-mist.svg"))) {
+        return QStringLiteral("mineral");
+    }
+    if (wp.endsWith(QStringLiteral("/moss-sculptural.svg")) ||
+        wp.endsWith(QStringLiteral("/emerald-aurora.svg"))) {
+        return QStringLiteral("moss");
+    }
+    return {};
+}
+
 YohakuPalette SettingsStore::resolveActivePalette(const QJsonObject& settings) const {
     const QJsonObject appearance = settings.value(QStringLiteral("appearance")).toObject();
-    const QString mode = appearance.value(QStringLiteral("themeMode")).toString(QStringLiteral("mineral"));
-    const QString paletteKey = (mode == QStringLiteral("moss") || mode == QStringLiteral("dark"))
-                                   ? QStringLiteral("moss")
-                                   : QStringLiteral("mineral");
+    const QString paletteKey = normalizeThemeMode(
+        appearance.value(QStringLiteral("themeMode")).toString(QStringLiteral("twilight")));
 
     const QJsonObject tokens = loadTokens();
     QJsonObject palObj = tokens.value(QStringLiteral("palettes")).toObject().value(paletteKey).toObject();
@@ -376,7 +517,11 @@ YohakuPalette SettingsStore::resolveActivePalette(const QJsonObject& settings) c
     // Optional Matugen wallpaper palette overlay when enabled
     if (appearance.value(QStringLiteral("useWallpaperPalette")).toBool(false)) {
         const QJsonObject matugen = readJsonObjectFile(m_configDir + QStringLiteral("/wallpaper-palette.json"));
-        const QJsonObject matMode = matugen.value(paletteKey).toObject();
+        QJsonObject matMode = matugen.value(paletteKey).toObject();
+        if (matMode.isEmpty()) {
+            const bool wantDark = (paletteKey == QStringLiteral("twilight") || paletteKey == QStringLiteral("moss"));
+            matMode = matugen.value(wantDark ? QStringLiteral("moss") : QStringLiteral("mineral")).toObject();
+        }
         if (!matMode.isEmpty()) {
             palObj = mergeObjects(palObj, matMode);
         }
@@ -391,30 +536,38 @@ YohakuPalette SettingsStore::resolveActivePalette(const QJsonObject& settings) c
 }
 
 QString SettingsStore::applyThemeMode(QJsonObject& settings, const QString& mode) {
-    const QString norm = (mode == QStringLiteral("moss") || mode == QStringLiteral("dark"))
-                             ? QStringLiteral("moss")
-                             : QStringLiteral("mineral");
+    const QString norm = normalizeThemeMode(mode);
     QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
     app.insert(QStringLiteral("themeMode"), norm);
 
     const QString curIcon = app.value(QStringLiteral("iconTheme")).toString();
     if (curIcon.isEmpty() || curIcon.startsWith(QStringLiteral("Yohaku-"))) {
-        app.insert(QStringLiteral("iconTheme"),
-                   norm == QStringLiteral("moss") ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+        app.insert(QStringLiteral("iconTheme"), defaultIconThemeForMode(norm));
     }
 
     const QString curWp = app.value(QStringLiteral("wallpaperPath")).toString();
-    if (norm == QStringLiteral("moss")) {
-        if (curWp.isEmpty() || curWp.endsWith(QStringLiteral("/mineral-sculptural.svg"))) {
-            app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/moss-sculptural.svg"));
-        } else if (curWp.endsWith(QStringLiteral("/alpine-mist.svg"))) {
-            app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/emerald-aurora.svg"));
-        }
-    } else {
-        if (curWp.isEmpty() || curWp.endsWith(QStringLiteral("/moss-sculptural.svg"))) {
-            app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/mineral-sculptural.svg"));
-        } else if (curWp.endsWith(QStringLiteral("/emerald-aurora.svg"))) {
-            app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/alpine-mist.svg"));
+    const bool curIsBuiltin = curWp.isEmpty() || !matchedThemeForWallpaper(curWp).isEmpty();
+    if (curIsBuiltin) {
+        if (norm == QStringLiteral("twilight")) {
+            if (curWp.isEmpty() || matchedThemeForWallpaper(curWp) != QStringLiteral("twilight")) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"));
+            }
+        } else if (norm == QStringLiteral("sakura")) {
+            if (curWp.isEmpty() || matchedThemeForWallpaper(curWp) != QStringLiteral("sakura")) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-sakura-dawn.png"));
+            }
+        } else if (norm == QStringLiteral("moss")) {
+            if (curWp.endsWith(QStringLiteral("/alpine-mist.svg"))) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/emerald-aurora.svg"));
+            } else if (curWp.isEmpty() || matchedThemeForWallpaper(curWp) != QStringLiteral("moss")) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/moss-sculptural.svg"));
+            }
+        } else {
+            if (curWp.endsWith(QStringLiteral("/emerald-aurora.svg"))) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/alpine-mist.svg"));
+            } else if (curWp.isEmpty() || matchedThemeForWallpaper(curWp) != QStringLiteral("mineral")) {
+                app.insert(QStringLiteral("wallpaperPath"), QStringLiteral("/usr/share/backgrounds/yohaku/mineral-sculptural.svg"));
+            }
         }
     }
 

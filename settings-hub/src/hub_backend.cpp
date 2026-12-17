@@ -81,6 +81,14 @@ void HubBackend::reloadState() {
     emit stateChanged();
 }
 
+void HubBackend::setRequestedSection(int section) {
+    const int clamped = qBound(0, section, 7);
+    if (m_requestedSection != clamped) {
+        m_requestedSection = clamped;
+        emit requestedSectionChanged();
+    }
+}
+
 void HubBackend::syncDaemonOrLocal() {
     QDBusInterface iface(QStringLiteral("org.yohaku.Daemon"),
                          QStringLiteral("/org/yohaku/Daemon"),
@@ -110,12 +118,20 @@ bool HubBackend::setThemeMode(const QString& mode) {
     }
     reloadState();
     syncDaemonOrLocal();
-    emit statusBanner(QStringLiteral("Global theme switched to ") + (norm == QStringLiteral("moss") ? QStringLiteral("Deep Moss") : QStringLiteral("Daylight Mineral")));
+    QString label = m_palette.value(QStringLiteral("label")).toString();
+    if (label.isEmpty()) {
+        label = norm;
+    }
+    emit statusBanner(QStringLiteral("Global theme switched to ") + label);
     return true;
 }
 
 bool HubBackend::toggleTheme() {
-    return setThemeMode(m_isDark ? QStringLiteral("mineral") : QStringLiteral("moss"));
+    QString cur = m_palette.value(QStringLiteral("id")).toString();
+    if (cur.isEmpty()) {
+        cur = m_isDark ? QStringLiteral("twilight") : QStringLiteral("sakura");
+    }
+    return setThemeMode(SettingsStore::toggleTargetTheme(cur));
 }
 
 void HubBackend::refreshWallpapers() {
@@ -186,7 +202,18 @@ bool HubBackend::applyWallpaper(const QString& path) {
         ok = r.isValid() && r.value();
     }
     if (!ok) {
-        ok = setSetting(QStringLiteral("appearance.wallpaperPath"), clean);
+        QJsonObject s = m_store.loadSettings();
+        const QString matched = SettingsStore::matchedThemeForWallpaper(clean);
+        if (!matched.isEmpty()) {
+            SettingsStore::applyThemeMode(s, matched);
+        }
+        QJsonObject app = s.value(QStringLiteral("appearance")).toObject();
+        app.insert(QStringLiteral("wallpaperPath"), clean);
+        app.insert(QStringLiteral("useWallpaperPalette"), false);
+        s.insert(QStringLiteral("appearance"), app);
+        ok = m_store.saveSettings(s);
+        reloadState();
+        syncDaemonOrLocal();
     } else {
         reloadState();
     }

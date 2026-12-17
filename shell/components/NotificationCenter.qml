@@ -69,7 +69,7 @@ Scope {
                         text: "Notifications"
                         font.family: Theme.fontDisplay
                         font.pixelSize: 15
-                        font.weight: Font.SemiBold
+                        font.weight: Font.DemiBold
                         color: Theme.fgOnSurface
                     }
                     YohakuChip {
@@ -150,7 +150,7 @@ Scope {
                             text: modelData.summary
                             font.family: Theme.fontUi
                             font.pixelSize: 13
-                            font.weight: Font.SemiBold
+                            font.weight: Font.DemiBold
                             color: Theme.fgOnSurface
                             wrapMode: Text.WordWrap
                         }

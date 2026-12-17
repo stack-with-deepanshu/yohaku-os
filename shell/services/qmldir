@@ -2,3 +2,4 @@ singleton Theme 1.0 Theme.qml
 singleton ShellState 1.0 ShellState.qml
 singleton MangoIpc 1.0 MangoIpc.qml
 singleton GlobalMenuService 1.0 GlobalMenuService.qml
+singleton SystemStats 1.0 SystemStats.qml

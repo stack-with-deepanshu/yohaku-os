@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Yohaku-Sakura
+Comment=YohakuOS Sakura Dawn Theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Yohaku-Sakura
+IconTheme=Yohaku-Sakura
+CursorTheme=Yohaku-Cursor

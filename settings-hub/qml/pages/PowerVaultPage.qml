@@ -15,6 +15,52 @@ ColumnLayout {
         title: "About This YohakuOS"
         subtitle: "Complete Debian/Ubuntu Desktop Environment (MangoWC + Quickshell + Global Token Sync)"
 
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 14
+
+            Image {
+                Layout.preferredWidth: 58
+                Layout.preferredHeight: 58
+                source: {
+                    const tid = pal.id || "twilight";
+                    if (tid === "sakura" || tid === "mineral") return "qrc:/brand/icon-mineral.png";
+                    if (tid === "moss") return "qrc:/brand/icon-moss.png";
+                    return "qrc:/brand/icon-scenic.png";
+                }
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+            }
+
+            Column {
+                Layout.fillWidth: true
+                spacing: 3
+                RowLayout {
+                    spacing: 8
+                    Image {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 16
+                        source: "qrc:/brand/emblem.png"
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                    }
+                    Text {
+                        text: "YohakuOS · 余白"
+                        font.family: "Ubuntu Sans"
+                        font.pixelSize: 16
+                        font.weight: Font.Bold
+                        color: pal.primary || "#C48BFF"
+                    }
+                }
+                Text {
+                    text: "Theme: " + (pal.label || "Twilight Dusk") + " · Icons: " + ((hub.settings && hub.settings.appearance && hub.settings.appearance.iconTheme) ? hub.settings.appearance.iconTheme : "Yohaku-Twilight")
+                    font.family: "Sora"
+                    font.pixelSize: 12
+                    color: pal.onSurfaceVariant || "#3F493F"
+                }
+            }
+        }
+
         GridLayout {
             Layout.fillWidth: true
             columns: 2

@@ -58,7 +58,7 @@ void YohakuProxyStyle::polish(QApplication* app) {
     app->setFont(QFont(uiFont, fontSize));
 
     const QString iconTheme = appearance.value(QStringLiteral("iconTheme")).toString(
-        p.isDark ? QStringLiteral("Yohaku-Moss") : QStringLiteral("Yohaku-Mineral"));
+        yohaku::SettingsStore::defaultIconThemeForMode(p.id));
     QIcon::setThemeName(iconTheme);
 }
 

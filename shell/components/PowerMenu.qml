@@ -50,7 +50,7 @@ PanelWindow {
                 text: "Session & Power"
                 font.family: Theme.fontDisplay
                 font.pixelSize: 20
-                font.weight: Font.SemiBold
+                font.weight: Font.DemiBold
                 color: Theme.fgOnSurface
             }
 

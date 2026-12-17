@@ -36,17 +36,18 @@ override_dh_auto_install:
 	install -Dm644 compositor/config/mango.conf $(CURDIR)/debian/tmp/etc/yohaku/mango.conf
 	install -Dm644 compositor/config/yohaku-theme.default.conf $(CURDIR)/debian/tmp/etc/yohaku/yohaku-theme.default.conf
 	# Tokens & Quickshell files
-	mkdir -p $(CURDIR)/debian/tmp/usr/share/yohaku/tokens $(CURDIR)/debian/tmp/usr/share/yohaku/shell
+	mkdir -p $(CURDIR)/debian/tmp/usr/share/yohaku/tokens $(CURDIR)/debian/tmp/usr/share/yohaku/shell $(CURDIR)/debian/tmp/usr/share/yohaku/brand
 	cp -a tokens/. $(CURDIR)/debian/tmp/usr/share/yohaku/tokens/
 	cp -a shell/. $(CURDIR)/debian/tmp/usr/share/yohaku/shell/
+	cp -a themes/brand/. $(CURDIR)/debian/tmp/usr/share/yohaku/brand/
 	# Themes, Icons, Cursors, Fonts, Wallpapers, SDDM
 	mkdir -p $(CURDIR)/debian/tmp/usr/share/themes \
 	         $(CURDIR)/debian/tmp/usr/share/icons \
 	         $(CURDIR)/debian/tmp/usr/share/backgrounds/yohaku \
 	         $(CURDIR)/debian/tmp/usr/share/sddm/themes \
 	         $(CURDIR)/debian/tmp/etc/fonts/conf.d
-	cp -a themes/gtk/Yohaku-Mineral themes/gtk/Yohaku-Moss $(CURDIR)/debian/tmp/usr/share/themes/
-	cp -a themes/icons/Yohaku-Mineral themes/icons/Yohaku-Moss $(CURDIR)/debian/tmp/usr/share/icons/
+	cp -a themes/gtk/Yohaku-Mineral themes/gtk/Yohaku-Moss themes/gtk/Yohaku-Sakura themes/gtk/Yohaku-Twilight $(CURDIR)/debian/tmp/usr/share/themes/
+	cp -a themes/icons/Yohaku-Mineral themes/icons/Yohaku-Moss themes/icons/Yohaku-Sakura themes/icons/Yohaku-Twilight themes/icons/hicolor $(CURDIR)/debian/tmp/usr/share/icons/
 	cp -a themes/cursors/Yohaku-Cursor $(CURDIR)/debian/tmp/usr/share/icons/
 	cp -a themes/wallpapers/. $(CURDIR)/debian/tmp/usr/share/backgrounds/yohaku/
 	cp -a themes/sddm/yohaku-sddm $(CURDIR)/debian/tmp/usr/share/sddm/themes/
