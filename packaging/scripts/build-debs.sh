@@ -10,7 +10,7 @@ trap 'rm -rf "${STAGE_DIR}"' EXIT
 mkdir -p "${DIST_DIR}"
 rm -f "${DIST_DIR}"/*.deb
 
-PKG_VER="1.3.0"
+PKG_VER="1.3.1"
 echo "[yohaku-pkg] Staging clean source tree in ${STAGE_DIR}/yohaku-desktop-${PKG_VER}..."
 mkdir -p "${STAGE_DIR}/yohaku-desktop-${PKG_VER}"
 cp -a "${REPO_ROOT}/tokens" \

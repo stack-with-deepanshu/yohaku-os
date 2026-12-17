@@ -1,3 +1,12 @@
+yohaku-desktop (1.3.1-1) unstable; urgency=high
+
+  * Hotfix for YohakuOS Shell startup crash on login:
+    - Fixed duplicate `workspaceNames` property declaration and missing
+      `powerCfg` / wrong `winCfg` identifier in `shell/services/Theme.qml`
+      that caused Quickshell to abort on startup (blank desktop + cursor only).
+
+ -- YohakuOS Team <dev@yohaku.os>  Thu, 17 Dec 2026 17:38:00 +0530
+
 yohaku-desktop (1.3.0-1) unstable; urgency=medium
 
   * YohakuOS 1.3 True Circular Corner Collar, Built-in Screenshot Studio & macOS Settings Parity:

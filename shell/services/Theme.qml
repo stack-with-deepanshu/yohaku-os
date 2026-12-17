@@ -31,6 +31,7 @@ Singleton {
     readonly property var appearance: settings.appearance || ({})
     readonly property var windowing: settings.windowing || ({})
     readonly property var shellCfg: settings.shell || ({})
+    readonly property var powerCfg: settings.power || ({})
 
     readonly property string themeId: palette.id || appearance.themeMode || "twilight"
     readonly property bool isDark: palette.isDark !== undefined ? (palette.isDark === true) : (themeId === "twilight" || themeId === "moss")
@@ -110,7 +111,7 @@ Singleton {
     readonly property bool dockAutoHide: shellCfg.dockAutoHide === true
     readonly property int dockIconSize: shellCfg.dockIconSize || 34
     readonly property var pinnedApps: shellCfg.pinnedApps || ["org.gnome.Nautilus", "firefox", "foot"]
-    readonly property var workspaceNames: shellCfg.workspaceNames || ["Focus", "Code", "Media", "Design", "Docs", "Lab"]
+    readonly property var workspaceNames: windowing.workspaceNames || shellCfg.workspaceNames || ["1 · Focus", "2 · Code", "3 · Web", "4 · Media", "5 · Notes", "6 · Misc"]
 
     readonly property bool showGreeting: shellCfg.showGreeting !== false
     readonly property bool clock24h: shellCfg.clock24h !== false
@@ -127,7 +128,6 @@ Singleton {
     readonly property int autoSuspendSec: powerCfg.autoSuspendSec !== undefined ? powerCfg.autoSuspendSec : 0
     readonly property bool lockOnSuspend: powerCfg.lockOnSuspend !== false
     readonly property bool showUserOnLockScreen: powerCfg.showUserOnLockScreen !== false
-    readonly property var workspaceNames: winCfg.workspaceNames || ["1 · Focus", "2 · Code", "3 · Web", "4 · Media", "5 · Notes", "6 · Misc"]
     readonly property string railGreetingMode: shellCfg.railGreetingMode || "auto"
     readonly property string railGreetingCustom: shellCfg.railGreetingCustom || ""
     readonly property bool showSystemMonitor: shellCfg.showSystemMonitor !== false
