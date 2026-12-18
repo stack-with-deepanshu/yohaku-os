@@ -3,10 +3,13 @@
     <file>Main.qml</file>
     <file>WelcomeWizard.qml</file>
     <file>ScreenCastPicker.qml</file>
+    <file>NotesApp.qml</file>
+    <file>QuickLook.qml</file>
     <file>components/HubCard.qml</file>
     <file>components/HubChip.qml</file>
     <file>components/HubSlider.qml</file>
     <file>components/HubSwitch.qml</file>
+    <file>components/HubWindowControls.qml</file>
     <file>pages/ControlCenterPage.qml</file>
     <file>pages/OverviewPage.qml</file>
     <file>pages/AppearancePage.qml</file>

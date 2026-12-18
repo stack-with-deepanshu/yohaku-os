@@ -204,7 +204,7 @@ PanelWindow {
             spacing: rail.leftDockActive ? 4 : 6
 
             Repeater {
-                model: MangoIpc.tags
+                model: MangoIpc.tags.slice(0, Theme.workspaceCount)
                 delegate: Rectangle {
                     required property var modelData
                     readonly property bool isActive: modelData.is_active === true
@@ -237,6 +237,64 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: MangoIpc.switchTag(modelData.index)
+                    }
+                }
+            }
+
+            // Dynamic Add / Remove Workspace controls (1..9)
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 3
+
+                Rectangle {
+                    visible: Theme.workspaceCount < 9
+                    width: Theme.workspaceCount > 1 ? 14 : 26
+                    height: 16
+                    radius: 6
+                    color: addWsMa.containsMouse ? Theme.surfaceHighest : Theme.surfaceContainer
+                    Text {
+                        anchors.centerIn: parent
+                        text: "+"
+                        font.family: Theme.fontMono
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                        color: Theme.primary
+                    }
+                    MouseArea {
+                        id: addWsMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Theme.setSetting("shell.workspaceCount", Theme.workspaceCount + 1)
+                    }
+                }
+
+                Rectangle {
+                    visible: Theme.workspaceCount > 1
+                    width: 14
+                    height: 16
+                    radius: 6
+                    color: remWsMa.containsMouse ? Theme.colorWithAlpha(Theme.error, 0.22) : Theme.surfaceContainer
+                    Text {
+                        anchors.centerIn: parent
+                        text: "–"
+                        font.family: Theme.fontMono
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                        color: remWsMa.containsMouse ? Theme.error : Theme.fgOnSurfaceVariant
+                    }
+                    MouseArea {
+                        id: remWsMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const nextCount = Math.max(1, Theme.workspaceCount - 1);
+                            if (MangoIpc.activeTagIndex > nextCount) {
+                                MangoIpc.switchTag(nextCount);
+                            }
+                            Theme.setSetting("shell.workspaceCount", nextCount);
+                        }
                     }
                 }
             }
@@ -502,13 +560,25 @@ PanelWindow {
                 }
             }
 
-            // Caelestia Vertical Time Stack (click toggles Notifications)
+            // Caelestia Vertical Time Stack + Unread Notifications Badge
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 32
-                height: 40
+                height: 44
                 radius: 11
                 color: ShellState.notificationsOpen || railClkMa.containsMouse ? Theme.surfaceHigh : "transparent"
+
+                Rectangle {
+                    visible: ShellState.unreadNotificationCount > 0
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 3
+                    width: 8
+                    height: 8
+                    radius: 4
+                    color: Theme.primary
+                    z: 2
+                }
 
                 Column {
                     anchors.centerIn: parent

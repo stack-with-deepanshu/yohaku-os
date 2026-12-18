@@ -31,7 +31,7 @@ docker run --rm -v "${REPO_ROOT}:/src:ro" "${IMAGE_NAME}" bash -c '
   QMLLINT=$(command -v qmllint6 || find /usr/lib/qt6 /usr/bin -type f -name qmllint 2>/dev/null | head -n1 || true)
   if [ -n "$QMLLINT" ]; then
     echo "Using qmllint: $QMLLINT"
-    "$QMLLINT" settings-hub/qml/Main.qml settings-hub/qml/WelcomeWizard.qml settings-hub/qml/ScreenCastPicker.qml settings-hub/qml/components/*.qml settings-hub/qml/pages/*.qml
+    "$QMLLINT" settings-hub/qml/Main.qml settings-hub/qml/WelcomeWizard.qml settings-hub/qml/ScreenCastPicker.qml settings-hub/qml/NotesApp.qml settings-hub/qml/QuickLook.qml settings-hub/qml/components/*.qml settings-hub/qml/pages/*.qml
     "$QMLLINT" shell/shell.qml shell/services/*.qml shell/components/*.qml shell/components/widgets/*.qml || true
   fi
 

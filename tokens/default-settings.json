@@ -79,6 +79,7 @@
     "topBarGlobalMenu": true,
     "topBarDynamicIsland": true,
     "topBarWorkspaces": true,
+    "workspaceCount": 1,
     "workspaceNames": [
       "Focus",
       "Code",

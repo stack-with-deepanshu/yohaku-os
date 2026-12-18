@@ -3,12 +3,14 @@
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QUrl>
 #include <QWindow>
 #include <unistd.h>
 
@@ -67,10 +69,92 @@ public slots:
         }
     }
 
+    Q_SCRIPTABLE void OpenFile(const QString& path) {
+        if (m_backend && !path.trimmed().isEmpty()) {
+            m_backend->setPreviewPath(path);
+        }
+        Raise();
+    }
+
+    Q_SCRIPTABLE void ToggleFile(const QString& path) {
+        if (!m_engine || m_engine->rootObjects().isEmpty()) {
+            OpenFile(path);
+            return;
+        }
+        if (auto* win = qobject_cast<QWindow*>(m_engine->rootObjects().constFirst())) {
+            const QString incoming = path.startsWith(QStringLiteral("file://"))
+                ? QUrl(path).toLocalFile()
+                : QFileInfo(path).absoluteFilePath();
+            if (win->isVisible() && m_backend && m_backend->previewPath() == incoming) {
+                win->close();
+                return;
+            }
+        }
+        OpenFile(path);
+    }
+
+    Q_SCRIPTABLE void Close() {
+        if (!m_engine || m_engine->rootObjects().isEmpty()) {
+            return;
+        }
+        if (auto* win = qobject_cast<QWindow*>(m_engine->rootObjects().constFirst())) {
+            win->close();
+        }
+    }
+
 private:
     QQmlApplicationEngine* m_engine;
     yohaku::HubBackend* m_backend;
 };
+
+int runSimpleDbusQmlMode(QApplication& app,
+                         QDBusConnection& bus,
+                         const QString& appName,
+                         const QString& displayName,
+                         const QString& serviceName,
+                         const QString& qmlUrl,
+                         const QString& previewTarget = QString(),
+                         bool togglePreview = false) {
+    app.setApplicationName(appName);
+    app.setApplicationDisplayName(displayName);
+    app.setDesktopFileName(appName);
+
+    if (bus.isConnected() && !bus.registerService(serviceName)) {
+        QDBusInterface iface(serviceName,
+                             QStringLiteral("/Hub"),
+                             QStringLiteral("org.yohaku.Hub"),
+                             bus);
+        if (iface.isValid()) {
+            if (!previewTarget.isEmpty()) {
+                iface.call(togglePreview ? QStringLiteral("ToggleFile") : QStringLiteral("OpenFile"),
+                           previewTarget);
+            } else {
+                iface.call(QStringLiteral("Raise"));
+            }
+            return 0;
+        }
+    }
+
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    yohaku::HubBackend backend;
+    if (!previewTarget.isEmpty()) {
+        backend.setPreviewPath(previewTarget);
+    }
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty(QStringLiteral("hub"), &backend);
+    engine.load(QUrl(qmlUrl));
+    if (engine.rootObjects().isEmpty()) {
+        return 1;
+    }
+
+    HubInstanceBridge bridge(&engine, &backend);
+    if (bus.isConnected()) {
+        bus.registerObject(QStringLiteral("/Hub"),
+                           &bridge,
+                           QDBusConnection::ExportScriptableSlots);
+    }
+    return app.exec();
+}
 
 } // namespace
 
@@ -94,6 +178,8 @@ int main(int argc, char* argv[]) {
     const QStringList args = app.arguments();
     const QString exeName = QFileInfo(args.first()).fileName().toLower();
     const bool isWelcome = args.contains(QStringLiteral("--welcome")) || exeName.contains(QStringLiteral("welcome"));
+    const bool isNotes = args.contains(QStringLiteral("--notes")) || exeName.contains(QStringLiteral("notes"));
+    const bool isPreview = args.contains(QStringLiteral("--preview")) || exeName.contains(QStringLiteral("preview"));
     const bool isPicker = args.contains(QStringLiteral("--screencast-picker")) || exeName.contains(QStringLiteral("screencast-picker"));
 
     if (isPicker) {
@@ -130,36 +216,37 @@ int main(int argc, char* argv[]) {
 
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (isWelcome) {
-        app.setApplicationName(QStringLiteral("yohaku-welcome"));
-        app.setApplicationDisplayName(QStringLiteral("Welcome to YohakuOS"));
-        app.setDesktopFileName(QStringLiteral("yohaku-welcome"));
+        return runSimpleDbusQmlMode(app, bus,
+                                    QStringLiteral("yohaku-welcome"),
+                                    QStringLiteral("Welcome to YohakuOS"),
+                                    QStringLiteral("org.yohaku.Welcome"),
+                                    QStringLiteral("qrc:/qml/WelcomeWizard.qml"));
+    }
 
-        if (bus.isConnected() && !bus.registerService(QStringLiteral("org.yohaku.Welcome"))) {
-            QDBusInterface iface(QStringLiteral("org.yohaku.Welcome"),
-                                 QStringLiteral("/Hub"),
-                                 QStringLiteral("org.yohaku.Hub"),
-                                 bus);
-            if (iface.isValid()) {
-                iface.call(QStringLiteral("Raise"));
-                return 0;
+    if (isNotes) {
+        return runSimpleDbusQmlMode(app, bus,
+                                    QStringLiteral("yohaku-notes"),
+                                    QStringLiteral("Yohaku Notes"),
+                                    QStringLiteral("org.yohaku.Notes"),
+                                    QStringLiteral("qrc:/qml/NotesApp.qml"));
+    }
+
+    if (isPreview) {
+        QString target;
+        const bool togglePreview = args.contains(QStringLiteral("--toggle"));
+        for (int i = 1; i < args.size(); ++i) {
+            if (!args.at(i).startsWith(QLatin1String("--"))) {
+                target = args.at(i);
+                break;
             }
         }
-
-        QQuickStyle::setStyle(QStringLiteral("Basic"));
-        yohaku::HubBackend backend;
-        QQmlApplicationEngine engine;
-        engine.rootContext()->setContextProperty(QStringLiteral("hub"), &backend);
-        engine.load(QUrl(QStringLiteral("qrc:/qml/WelcomeWizard.qml")));
-        if (engine.rootObjects().isEmpty()) {
-            return 1;
-        }
-        HubInstanceBridge bridge(&engine, &backend);
-        if (bus.isConnected()) {
-            bus.registerObject(QStringLiteral("/Hub"),
-                               &bridge,
-                               QDBusConnection::ExportScriptableSlots);
-        }
-        return app.exec();
+        return runSimpleDbusQmlMode(app, bus,
+                                    QStringLiteral("yohaku-preview"),
+                                    QStringLiteral("Quick Look"),
+                                    QStringLiteral("org.yohaku.Preview"),
+                                    QStringLiteral("qrc:/qml/QuickLook.qml"),
+                                    target.isEmpty() ? QDir::homePath() : target,
+                                    togglePreview);
     }
 
     app.setApplicationName(QStringLiteral("yohaku-hub"));

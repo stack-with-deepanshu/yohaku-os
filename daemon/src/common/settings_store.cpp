@@ -238,6 +238,7 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("topBarGlobalMenu"), true},
             {QStringLiteral("topBarDynamicIsland"), true},
             {QStringLiteral("topBarWorkspaces"), true},
+            {QStringLiteral("workspaceCount"), 1},
             {QStringLiteral("workspaceNames"), QJsonArray{QStringLiteral("Focus"), QStringLiteral("Code"), QStringLiteral("Media"), QStringLiteral("Design"), QStringLiteral("Docs"), QStringLiteral("Lab")}},
             {QStringLiteral("showGreeting"), true},
             {QStringLiteral("railGreetingMode"), QStringLiteral("auto")},

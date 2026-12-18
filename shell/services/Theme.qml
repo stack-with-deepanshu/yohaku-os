@@ -121,6 +121,12 @@ Singleton {
         return "unknown";
     }
     readonly property string brandEmblem: "file://" + brandDir + "/logos/yohaku-logo-twilight-emblem.png"
+    readonly property string brandMonoMark: "file://" + brandDir + "/logos/" + (
+        isDark ? "yohaku-mark-mono-white.svg" : "yohaku-mark-mono-dark.svg"
+    )
+    readonly property string brandMonoSplash: "file://" + brandDir + "/logos/" + (
+        isDark ? "yohaku-logo-mono-white.svg" : "yohaku-logo-mono-dark.svg"
+    )
     readonly property string brandIcon: "file://" + brandDir + "/icons/" + (
         (themeId === "sakura" || themeId === "mineral")
             ? "yohaku-icon-mineral.png"
@@ -188,6 +194,9 @@ Singleton {
     readonly property bool showGlobalMenu: shellCfg.topBarGlobalMenu !== false
     readonly property bool showDynamicIsland: shellCfg.topBarDynamicIsland !== false
     readonly property bool showWorkspaces: shellCfg.topBarWorkspaces !== false
+    readonly property int workspaceCount: Math.max(1, Math.min(9, Number(
+        shellCfg.workspaceCount !== undefined ? shellCfg.workspaceCount
+        : (windowing.workspaceCount !== undefined ? windowing.workspaceCount : 1))))
     readonly property string dockPosition: shellCfg.dockPosition === "left" ? "left" : "bottom"
     readonly property int leftRailWidth: dockPosition === "left" ? 52 : 46
     readonly property bool dockAutoHide: shellCfg.dockAutoHide === true

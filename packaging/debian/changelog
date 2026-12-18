@@ -1,3 +1,30 @@
+yohaku-desktop (1.7.0-1) unstable; urgency=high
+
+  * Phase 6 Polish, Native Tools, Mission Control & Window Control Fixes:
+    - SDDM & LockScreen Persistence + Apple-style Monochrome Entrance:
+      fixed `TokenSync::writeGreeterConfig` to update `theme.conf.user` in-place
+      with `0666` permissions so active Twilight/Sakura/Mineral/Moss themes and
+      wallpapers persist across logout/login; added monochrome Yohaku Fuji marks
+      to `TopBar.qml`, `LockScreen.qml`, `Main.qml` (SDDM), and login curtain.
+    - GTK4/libadwaita & Terminal Window Controls + Workarea Clamping:
+      split GTK 3.0 (`-gtk-icon-transform`) vs GTK 4.0 (`margin: 8px 3px;`,
+      clean transparent `> image`, `-gtk-icon-size: 10px`) window controls so
+      GNOME Files / Nautilus traffic lights stay circular; added MangoWC patch
+      `0009-yohaku-ssd-workarea-and-ux.patch` keeping Foot SSD titlebars below
+      `TopBar` workarea (`w.y`).
+    - Mission Control, App Exposé & Dynamic Workspaces: added `MissionControl.qml`
+      bound to 3-finger swipe up (`yohaku mission`) and 3-finger swipe down
+      (`yohaku expose`), slimmed 4-finger Workspace Overview params, and changed
+      default workspace count to `1` with live `+`/`–` switcher in `LeftRail.qml`
+      and `WindowingPage.qml`.
+    - Native Notes (`yohaku-notes`), Global Clipboard (`Super+V`), System-Wide
+      Quick Look (`yohaku-preview`, `org.gnome.NautilusPreviewer` DBus proxy in
+      `yohakud`), `~/Applications` folder sync + Files bookmark, actionable
+      notifications, desktop marquee multi-select (`Ctrl+Click`/`Ctrl+A`/batch
+      drag), and streamlined non-redundant TopBar/Dock quick utilities.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 19:00:00 +0530
+
 yohaku-desktop (1.6.0-1) unstable; urgency=high
 
   * Phase 4A — Unified Yohaku Icon Pack, Intel UHD Smoothness & Memory Optimization:

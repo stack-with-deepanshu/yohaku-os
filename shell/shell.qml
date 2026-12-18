@@ -38,6 +38,18 @@ ShellRoot {
             ShellState.togglePowerMenu();
         }
 
+        function toggleClipboard(): void {
+            ShellState.toggleClipboard();
+        }
+
+        function toggleMissionControl(): void {
+            ShellState.toggleMissionControl();
+        }
+
+        function toggleAppExpose(): void {
+            ShellState.toggleAppExpose();
+        }
+
         function lock(): void {
             ShellState.closeAllPopups();
             ShellState.locked = true;
@@ -69,8 +81,19 @@ ShellRoot {
             ScreenshotOverlay { modelData: screenScope.modelData }
             DesktopContextMenu { modelData: screenScope.modelData }
             NotificationCenter { screen: screenScope.modelData }
+            ClipboardPopup { screen: screenScope.modelData }
+            MissionControl { modelData: screenScope.modelData }
             OsdOverlay { modelData: screenScope.modelData }
             PowerMenu { modelData: screenScope.modelData }
+
+            Loader {
+                id: startupSplashLoader
+                active: true
+                sourceComponent: StartupSplash {
+                    screenData: screenScope.modelData
+                    onFinished: startupSplashLoader.active = false
+                }
+            }
         }
     }
 

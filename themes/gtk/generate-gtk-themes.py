@@ -57,58 +57,7 @@ button.suggested-action {{
   border-color: {primary};
 }}
 
-/* YohakuOS Unified Headerbar Window Controls (GTK3 & GTK4/libadwaita) */
-headerbar windowcontrols > button,
-headerbar button.titlebutton {{
-  min-width: 18px;
-  min-height: 18px;
-  padding: 0;
-  margin: 0 3px;
-  border-radius: 9999px;
-  border: none;
-  box-shadow: none;
-  color: #FFFFFF;
-  -gtk-icon-size: 11px;
-  transition: all 120ms ease-out;
-}}
-
-headerbar windowcontrols > button > image,
-headerbar button.titlebutton > image {{
-  color: #FFFFFF;
-  -gtk-icon-size: 11px;
-  margin: 0;
-  padding: 0;
-}}
-
-headerbar windowcontrols > button.minimize,
-headerbar button.titlebutton.minimize {{
-  background-color: #F59E0B;
-}}
-headerbar windowcontrols > button.minimize:hover,
-headerbar button.titlebutton.minimize:hover {{
-  background-color: #FBBF24;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}}
-
-headerbar windowcontrols > button.maximize,
-headerbar button.titlebutton.maximize {{
-  background-color: #10B981;
-}}
-headerbar windowcontrols > button.maximize:hover,
-headerbar button.titlebutton.maximize:hover {{
-  background-color: #34D399;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}}
-
-headerbar windowcontrols > button.close,
-headerbar button.titlebutton.close {{
-  background-color: #F43F5E;
-}}
-headerbar windowcontrols > button.close:hover,
-headerbar button.titlebutton.close:hover {{
-  background-color: #FB7185;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}}
+/* @YOHAKU_WINDOW_CONTROLS@ */
 
 scale trough {{
   min-height: 8px;
@@ -161,6 +110,94 @@ scrollbar slider {{
 """
 
 
+def build_controls_css(for_gtk4: bool) -> str:
+    if for_gtk4:
+        base = """/* YohakuOS Unified Headerbar Window Controls (GTK4 / libadwaita) */
+headerbar windowcontrols > button,
+windowcontrols > button,
+headerbar button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 8px 3px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  color: #FFFFFF;
+  -gtk-icon-size: 10px;
+  transition: all 120ms ease-out;
+}
+
+headerbar windowcontrols > button > image,
+windowcontrols > button > image,
+headerbar button.titlebutton > image {
+  min-width: 10px;
+  min-height: 10px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: #FFFFFF;
+  -gtk-icon-size: 10px;
+  margin: 0;
+  padding: 0;
+}"""
+    else:
+        base = """/* YohakuOS Unified Headerbar Window Controls (GTK3) */
+headerbar windowcontrols > button,
+headerbar button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 6px 3px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  color: #FFFFFF;
+  transition: all 120ms ease-out;
+}
+
+headerbar windowcontrols > button > image,
+headerbar button.titlebutton > image {
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  color: #FFFFFF;
+  -gtk-icon-transform: scale(0.75);
+  margin: 0;
+  padding: 0;
+}"""
+
+    parts = [base]
+    for cls, bg, hover in (
+        ("minimize", "#F59E0B", "#FBBF24"),
+        ("maximize", "#10B981", "#34D399"),
+        ("close", "#F43F5E", "#FB7185"),
+    ):
+        sels = (
+            f"headerbar windowcontrols > button.{cls},\nwindowcontrols > button.{cls},\nheaderbar button.titlebutton.{cls}"
+            if for_gtk4
+            else f"headerbar windowcontrols > button.{cls},\nheaderbar button.titlebutton.{cls}"
+        )
+        hsels = (
+            f"headerbar windowcontrols > button.{cls}:hover,\nwindowcontrols > button.{cls}:hover,\nheaderbar button.titlebutton.{cls}:hover"
+            if for_gtk4
+            else f"headerbar windowcontrols > button.{cls}:hover,\nheaderbar button.titlebutton.{cls}:hover"
+        )
+        parts.append(
+            f"{sels} {{\n  background-color: {bg};\n}}\n"
+            f"{hsels} {{\n  background-color: {hover};\n  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);\n}}"
+        )
+    return "\n\n".join(parts)
+
+
+CONTROLS_GTK3 = build_controls_css(False)
+CONTROLS_GTK4 = build_controls_css(True)
+
+
 def main() -> None:
     with open(TOKENS_PATH, "r", encoding="utf-8") as f:
         tokens = json.load(f)
@@ -172,8 +209,9 @@ def main() -> None:
         "twilight": "Yohaku-Twilight",
     }
     for pal_key, theme_name in mapping.items():
-        css = TEMPLATE.format(**tokens["palettes"][pal_key])
-        for ver in ("gtk-3.0", "gtk-4.0"):
+        base_css = TEMPLATE.format(**tokens["palettes"][pal_key])
+        for ver, ctrl_css in (("gtk-3.0", CONTROLS_GTK3), ("gtk-4.0", CONTROLS_GTK4)):
+            css = base_css.replace("/* @YOHAKU_WINDOW_CONTROLS@ */", ctrl_css)
             dest_dir = os.path.join(OUT_BASE, theme_name, ver)
             os.makedirs(dest_dir, exist_ok=True)
             with open(os.path.join(dest_dir, "gtk.css"), "w", encoding="utf-8") as out:

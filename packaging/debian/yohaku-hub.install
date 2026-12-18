@@ -2,5 +2,8 @@ usr/bin/yohaku-hub
 usr/bin/yohaku-settings
 usr/bin/yohaku-welcome
 usr/bin/yohaku-screencast-picker
+usr/bin/yohaku-notes
+usr/bin/yohaku-preview
 usr/share/applications/yohaku-hub.desktop
 usr/share/applications/yohaku-welcome.desktop
+usr/share/applications/yohaku-notes.desktop

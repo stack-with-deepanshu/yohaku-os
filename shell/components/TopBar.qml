@@ -169,7 +169,8 @@ PanelWindow {
                     Image {
                         width: 18
                         height: 18
-                        source: Theme.brandIcon
+                        source: Theme.brandMonoMark
+                        sourceSize: Qt.size(24, 24)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
@@ -427,33 +428,33 @@ PanelWindow {
         Item { Layout.fillWidth: true }
 
         // ============================================================
-        // RIGHT: Live System Monitor Chip + Window Mode + Control Center Pill
+        // RIGHT: Mission Control + Notes + Clipboard + Screenshot + Notifications + Control Center
         // ============================================================
         Row {
             Layout.alignment: Qt.AlignVCenter
-            spacing: 8
+            spacing: 6
 
-            // Interactive Live Telemetry Pill (opens System Monitor HUD anytime)
+            // Mission Control & App Expose Pill (3-finger swipe up / down)
             Rectangle {
-                visible: Theme.showTelemetryInBar
                 height: 26
-                width: monChipRow.implicitWidth + 16
+                width: mcChipRow.implicitWidth + 16
                 radius: Theme.radiusPill
-                color: ShellState.monitorOpen
-                       ? Theme.colorWithAlpha(Theme.primary, 0.18)
-                       : (monChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer)
+                color: (ShellState.missionControlOpen || ShellState.appExposeOpen)
+                       ? Theme.colorWithAlpha(Theme.primary, 0.20)
+                       : (mcChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer)
                 border.width: 1
-                border.color: ShellState.monitorOpen ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+                border.color: (ShellState.missionControlOpen || ShellState.appExposeOpen)
+                              ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
                 anchors.verticalCenter: parent.verticalCenter
 
                 Row {
-                    id: monChipRow
+                    id: mcChipRow
                     anchors.centerIn: parent
-                    spacing: 6
-                    YohakuGlyph { icon: "monitoring"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                    spacing: 5
+                    YohakuGlyph { icon: "view_quilt"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
                     Text {
-                        text: `${SystemStats.cpuPct}% · ${SystemStats.memUsedGb.toFixed(1)}G`
-                        font.family: Theme.fontMono
+                        text: "Windows"
+                        font.family: Theme.fontUi
                         font.pixelSize: 11
                         font.weight: Font.Medium
                         color: Theme.fgOnSurface
@@ -462,20 +463,68 @@ PanelWindow {
                 }
 
                 MouseArea {
-                    id: monChipMa
+                    id: mcChipMa
                     anchors.fill: parent
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ShellState.toggleMonitor()
+                    onClicked: (mouse) => {
+                        if (mouse.button === Qt.RightButton) ShellState.toggleAppExpose();
+                        else ShellState.toggleMissionControl();
+                    }
                 }
             }
 
-            YohakuChip {
+            // Quick Markdown Notes Trigger
+            Rectangle {
+                height: 26
+                width: 28
+                radius: Theme.radiusPill
+                color: notesChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer
+                border.width: 1
+                border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
                 anchors.verticalCenter: parent.verticalCenter
-                iconName: MangoIpc.isFloatingMode ? "filter_none" : "grid_view"
-                text: MangoIpc.isFloatingMode ? "Free Float" : "Hybrid Tile"
-                active: MangoIpc.isFloatingMode
-                onClicked: MangoIpc.toggleWorkspaceMode()
+
+                YohakuGlyph {
+                    anchors.centerIn: parent
+                    icon: "edit_note"
+                    size: 15
+                    color: notesChipMa.containsMouse ? Theme.primary : Theme.fgOnSurface
+                }
+
+                MouseArea {
+                    id: notesChipMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Quickshell.execDetached(["yohaku", "notes"])
+                }
+            }
+
+            // Global Clipboard Trigger (Super+V)
+            Rectangle {
+                height: 26
+                width: 28
+                radius: Theme.radiusPill
+                color: ShellState.clipboardOpen || clipChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer
+                border.width: 1
+                border.color: ShellState.clipboardOpen ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+                anchors.verticalCenter: parent.verticalCenter
+
+                YohakuGlyph {
+                    anchors.centerIn: parent
+                    icon: "content_paste"
+                    size: 13
+                    color: ShellState.clipboardOpen || clipChipMa.containsMouse ? Theme.primary : Theme.fgOnSurface
+                }
+
+                MouseArea {
+                    id: clipChipMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleClipboard()
+                }
             }
 
             // Built-in Screenshot Studio trigger
@@ -501,6 +550,46 @@ PanelWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: ShellState.toggleScreenshot(topBar.modelData.name || "")
+                }
+            }
+
+            // Notifications Trigger with Unread Badge
+            Rectangle {
+                height: 26
+                width: notifChipRow.implicitWidth + 14
+                radius: Theme.radiusPill
+                color: ShellState.notificationsOpen || notifChipMa.containsMouse ? Theme.surfaceHigh : Theme.surfaceContainer
+                border.width: 1
+                border.color: ShellState.notificationsOpen ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+                anchors.verticalCenter: parent.verticalCenter
+
+                Row {
+                    id: notifChipRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    YohakuGlyph {
+                        icon: Theme.dndEnabled ? "notifications_off" : "notifications"
+                        size: 14
+                        color: ShellState.unreadNotificationCount > 0 || ShellState.notificationsOpen ? Theme.primary : Theme.fgOnSurface
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        visible: ShellState.unreadNotificationCount > 0
+                        text: String(ShellState.unreadNotificationCount)
+                        font.family: Theme.fontMono
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                        color: Theme.primary
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id: notifChipMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ShellState.toggleNotifications()
                 }
             }
 
@@ -630,9 +719,11 @@ PanelWindow {
                         { id: "settings", label: "System Settings...", icon: "settings", sep: false },
                         { id: "sep1", label: "", icon: "", sep: true },
                         { id: "drawer", label: "App Launcher", icon: "apps", sep: false },
+                        { id: "apps_folder", label: "Applications Folder", icon: "folder_special", sep: false },
+                        { id: "mission", label: "Mission Control", icon: "view_quilt", sep: false },
+                        { id: "notes", label: "Yohaku Notes", icon: "edit_note", sep: false },
+                        { id: "clipboard", label: "Global Clipboard (Super+V)", icon: "content_paste", sep: false },
                         { id: "screenshot", label: "Screenshot Studio...", icon: "photo_camera", sep: false },
-                        { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", sep: false },
-                        { id: "theme", label: Theme.isDark ? "Daylight Mineral Mode" : "Deep Moss Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", sep: false },
                         { id: "sep2", label: "", icon: "", sep: true },
                         { id: "lock", label: "Lock Screen", icon: "lock", sep: false },
                         { id: "sleep", label: "Sleep", icon: "bedtime", sep: false },
@@ -694,12 +785,16 @@ PanelWindow {
                                         Theme.openSettingsHub();
                                     } else if (modelData.id === "drawer") {
                                         ShellState.toggleDrawer();
+                                    } else if (modelData.id === "apps_folder") {
+                                        Quickshell.execDetached(["sh", "-c", "yohaku sync-apps >/dev/null 2>&1 || true; exec xdg-open \"$HOME/Applications\""]);
+                                    } else if (modelData.id === "mission") {
+                                        ShellState.toggleMissionControl();
+                                    } else if (modelData.id === "notes") {
+                                        Quickshell.execDetached(["yohaku", "notes"]);
+                                    } else if (modelData.id === "clipboard") {
+                                        ShellState.toggleClipboard();
                                     } else if (modelData.id === "screenshot") {
                                         ShellState.toggleScreenshot(topBar.modelData.name || "");
-                                    } else if (modelData.id === "mode") {
-                                        MangoIpc.toggleWorkspaceMode();
-                                    } else if (modelData.id === "theme") {
-                                        Theme.toggleTheme();
                                     } else if (modelData.id === "lock") {
                                         ShellState.locked = true;
                                     } else if (modelData.id === "sleep") {
@@ -872,13 +967,13 @@ PanelWindow {
                         }
                         if (topBar.syntheticMenuKind === "View") {
                             return [
+                                { id: "mission", label: "Mission Control (All Windows)", icon: "view_quilt", danger: false },
+                                { id: "expose", label: "App Exposé (Current App)", icon: "view_carousel", danger: false },
                                 { id: "overview", label: "Workspace Overview", icon: "space_dashboard", danger: false },
                                 { id: "full", label: "Toggle Fullscreen", icon: "fullscreen", danger: false },
-                                { id: "monitor", label: ShellState.monitorOpen ? "Hide System Monitor" : "Show System Monitor", icon: "monitoring", danger: false },
-                                { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", danger: false },
                                 { id: "layout", label: `Cycle Layout (${MangoIpc.activeLayoutName})`, icon: "view_quilt", danger: false },
-                                { id: "dock", label: Theme.dockPosition === "left" ? "Move Dock to Bottom" : "Move Dock to Left", icon: "dock_to_bottom", danger: false },
-                                { id: "theme", label: Theme.isDark ? "Switch to Light Mode" : "Switch to Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", danger: false }
+                                { id: "clipboard", label: "Clipboard History (Super+V)", icon: "content_paste", danger: false },
+                                { id: "dock", label: Theme.dockPosition === "left" ? "Move Dock to Bottom" : "Move Dock to Left", icon: "dock_to_bottom", danger: false }
                             ];
                         }
                         return [
@@ -938,12 +1033,12 @@ PanelWindow {
                                 else if (modelData.id === "shot") ShellState.toggleScreenshot(topBar.modelData.name || "");
                                 else if (modelData.id === "settings") Theme.openSettingsHub();
                                 else if (modelData.id === "full") MangoIpc.toggleFullscreen();
+                                else if (modelData.id === "mission") ShellState.toggleMissionControl();
+                                else if (modelData.id === "expose") ShellState.toggleAppExpose();
                                 else if (modelData.id === "overview") MangoIpc.toggleOverview();
-                                else if (modelData.id === "monitor") ShellState.monitorOpen = !ShellState.monitorOpen;
-                                else if (modelData.id === "mode") MangoIpc.toggleWorkspaceMode();
+                                else if (modelData.id === "clipboard") ShellState.toggleClipboard();
                                 else if (modelData.id === "layout") MangoIpc.switchLayout();
-                                else if (modelData.id === "dock") Quickshell.execDetached(["yohaku", "set", "dock.position", Theme.dockPosition === "left" ? "bottom" : "left"]);
-                                else if (modelData.id === "theme") Theme.toggleTheme();
+                                else if (modelData.id === "dock") Theme.toggleDockPosition();
                                 else if (modelData.id === "min") MangoIpc.minimizeFocused();
                                 else if (modelData.id === "max") MangoIpc.maximizeFocused();
                                 else if (modelData.id === "float") MangoIpc.toggleFocusedFloating();

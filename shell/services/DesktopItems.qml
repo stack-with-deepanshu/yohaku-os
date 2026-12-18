@@ -72,7 +72,9 @@ Singleton {
         if (!path) return;
         Quickshell.execDetached([
             "sh", "-c",
-            "if command -v sushi >/dev/null 2>&1; then exec sushi \"$1\"; " +
+            "if command -v yohaku-preview >/dev/null 2>&1; then exec yohaku-preview --toggle \"$1\"; " +
+            "elif command -v yohaku-hub >/dev/null 2>&1; then exec yohaku-hub --preview --toggle \"$1\"; " +
+            "elif command -v sushi >/dev/null 2>&1; then exec sushi \"$1\"; " +
             "else exec xdg-open \"$1\"; fi",
             "sh", path
         ]);
@@ -109,25 +111,44 @@ Singleton {
         runFsAction(["rename", oldName, nextClean]);
     }
 
+    function trashEntries(names: var): void {
+        const arr = Array.isArray(names) ? names.filter(Boolean) : [];
+        if (arr.length === 0) return;
+        runFsAction(["trash_batch", JSON.stringify(arr), ""]);
+    }
+
     function trashEntry(name: string): void {
         if (!name) return;
-        runFsAction(["trash", name, ""]);
+        trashEntries([name]);
+    }
+
+    function transferEntriesToClipboard(paths: var, isCut: bool, label: string, iconName: string): void {
+        const arr = Array.isArray(paths) ? paths.filter(Boolean) : [];
+        if (arr.length === 0) return;
+        clipboardPaths = arr;
+        clipboardCut = isCut;
+        runFsAction(["copy_wl_batch", JSON.stringify(arr), isCut ? "cut" : "copy"]);
+        ShellState.showOsd(iconName, label, 1.0, false);
+    }
+
+    function copyEntries(paths: var): void {
+        const n = Array.isArray(paths) ? paths.length : 0;
+        transferEntriesToClipboard(paths, false, n > 1 ? `Copied ${n} Items` : "Copied to Clipboard", "content_copy");
+    }
+
+    function cutEntries(paths: var): void {
+        const n = Array.isArray(paths) ? paths.length : 0;
+        transferEntriesToClipboard(paths, true, n > 1 ? `${n} Items Ready to Move` : "Ready to Move", "content_cut");
     }
 
     function copyEntry(path: string): void {
         if (!path) return;
-        clipboardPaths = [path];
-        clipboardCut = false;
-        runFsAction(["copy_wl", path, "copy"]);
-        ShellState.showOsd("content_copy", "Copied to Clipboard", 1.0, false);
+        copyEntries([path]);
     }
 
     function cutEntry(path: string): void {
         if (!path) return;
-        clipboardPaths = [path];
-        clipboardCut = true;
-        runFsAction(["copy_wl", path, "cut"]);
-        ShellState.showOsd("content_cut", "Ready to Move", 1.0, false);
+        cutEntries([path]);
     }
 
     function duplicateEntry(name: string): void {
@@ -197,20 +218,26 @@ Singleton {
             "  src = os.path.join(d, os.path.basename(a))\n" +
             "  if os.path.exists(src): transfer(src, False)\n" +
             "  print('Duplicated')\n" +
-            "elif op == 'trash' and a:\n" +
-            "  src = os.path.join(d, os.path.basename(a))\n" +
-            "  if os.path.exists(src):\n" +
-            "    gio = shutil.which('gio')\n" +
-            "    if gio and subprocess.run([gio, 'trash', src], check=False).returncode == 0: pass\n" +
-            "    else:\n" +
-            "      td = os.path.expanduser('~/.local/share/Trash/files'); os.makedirs(td, exist_ok=True)\n" +
-            "      shutil.move(src, os.path.join(td, f'{int(time.time())}_{os.path.basename(a)}'))\n" +
-            "  print('Moved to Trash')\n" +
-            "elif op == 'copy_wl' and a:\n" +
+            "elif op == 'trash_batch' and a:\n" +
+            "  try: names = json.loads(a)\n" +
+            "  except Exception: names = []\n" +
+            "  gio = shutil.which('gio')\n" +
+            "  td = os.path.expanduser('~/.local/share/Trash/files')\n" +
+            "  for nm in names:\n" +
+            "    src = os.path.join(d, os.path.basename(nm))\n" +
+            "    if os.path.exists(src):\n" +
+            "      if gio and subprocess.run([gio, 'trash', src], check=False).returncode == 0: pass\n" +
+            "      else:\n" +
+            "        os.makedirs(td, exist_ok=True)\n" +
+            "        shutil.move(src, os.path.join(td, f'{int(time.time())}_{os.path.basename(nm)}'))\n" +
+            "  print(f'Trashed {len(names)} item(s)')\n" +
+            "elif op == 'copy_wl_batch' and a:\n" +
             "  wc = shutil.which('wl-copy')\n" +
-            "  if wc and os.path.exists(a):\n" +
-            "    uri = 'file://' + urllib.parse.quote(os.path.abspath(a))\n" +
-            "    payload = f\"{b or 'copy'}\\n{uri}\".encode('utf-8')\n" +
+            "  try: paths = [p for p in json.loads(a) if p and os.path.exists(p)]\n" +
+            "  except Exception: paths = []\n" +
+            "  if wc and paths:\n" +
+            "    uris = ['file://' + urllib.parse.quote(os.path.abspath(p)) for p in paths]\n" +
+            "    payload = (\"\\n\".join([b or 'copy'] + uris)).encode('utf-8')\n" +
             "    subprocess.run([wc, '-t', 'x-special/gnome-copied-files'], input=payload, check=False)\n" +
             "elif op == 'paste':\n" +
             "  wp = shutil.which('wl-paste')\n" +

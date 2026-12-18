@@ -13,6 +13,9 @@ Singleton {
     property bool powerMenuOpen: false
     property bool contextMenuOpen: false
     property bool screenshotOpen: false
+    property bool clipboardOpen: false
+    property bool missionControlOpen: false
+    property bool appExposeOpen: false
     property string screenshotScreenName: ""
     property real contextMenuX: 160
     property real contextMenuY: 160
@@ -66,6 +69,9 @@ Singleton {
         contextMenuOpen = false;
         promptDialogOpen = false;
         screenshotOpen = false;
+        clipboardOpen = false;
+        missionControlOpen = false;
+        appExposeOpen = false;
         activeGlobalMenuItem = null;
         barMenuOpen = false;
         closeBarMenus();
@@ -126,5 +132,23 @@ Singleton {
         const next = !powerMenuOpen;
         closeAllPopups();
         powerMenuOpen = next;
+    }
+
+    function toggleClipboard(): void {
+        const next = !clipboardOpen;
+        closeAllPopups();
+        clipboardOpen = next;
+    }
+
+    function toggleMissionControl(): void {
+        const next = !missionControlOpen;
+        closeAllPopups();
+        missionControlOpen = next;
+    }
+
+    function toggleAppExpose(): void {
+        const next = !appExposeOpen;
+        closeAllPopups();
+        appExposeOpen = next;
     }
 }

@@ -12,13 +12,26 @@ WlSessionLock {
 
     property string currentPassword: ""
     property string statusMsg: ""
+    property real introProgress: 0.0
 
     onLockedChanged: {
         if (locked) {
             statusMsg = "";
             pwdInput.text = "";
+            introProgress = 0.0;
+            lockIntroAnim.restart();
             pwdInput.forceActiveFocus();
         }
+    }
+
+    NumberAnimation {
+        id: lockIntroAnim
+        target: lockRoot
+        property: "introProgress"
+        from: 0.0
+        to: 1.0
+        duration: 620
+        easing.type: Easing.OutCubic
     }
 
     PamContext {
@@ -73,6 +86,8 @@ WlSessionLock {
             anchors.centerIn: parent
             spacing: 24
             width: 340
+            opacity: lockRoot.introProgress
+            scale: 0.94 + 0.06 * lockRoot.introProgress
 
             Column {
                 Layout.alignment: Qt.AlignHCenter
@@ -130,9 +145,10 @@ WlSessionLock {
                             border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.7)
                             Image {
                                 anchors.centerIn: parent
-                                width: 38
-                                height: 38
-                                source: Theme.brandIcon
+                                width: 32
+                                height: 32
+                                source: Theme.brandMonoMark
+                                sourceSize: Qt.size(48, 48)
                                 fillMode: Image.PreserveAspectFit
                                 mipmap: true
                                 smooth: true
@@ -225,6 +241,31 @@ WlSessionLock {
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Apple-style pre-lock monochrome YohakuOS entrance overlay
+        Rectangle {
+            anchors.fill: parent
+            visible: lockRoot.introProgress < 0.99
+            opacity: lockRoot.introProgress < 0.45 ? 1.0 : Math.max(0.0, 1.0 - (lockRoot.introProgress - 0.45) / 0.55)
+            color: Theme.isDark ? "#080612" : "#F8F6FC"
+            z: 50
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 12
+                scale: 0.86 + 0.14 * Math.min(1.0, lockRoot.introProgress * 1.4)
+
+                Image {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 240
+                    height: 140
+                    source: Theme.brandMonoSplash
+                    sourceSize: Qt.size(320, 188)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
                 }
             }
         }

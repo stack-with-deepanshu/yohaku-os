@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Yohaku Notes
+GenericName=Markdown Notes
+Comment=Fast Markdown notes and quick capture for YohakuOS
+Exec=yohaku-notes
+Icon=accessories-text-editor
+Terminal=false
+Type=Application
+Categories=Utility;TextEditor;Qt;
+Keywords=Notes;Markdown;Memo;Scratchpad;Yohaku;
+StartupNotify=true

@@ -73,17 +73,27 @@ private slots:
         QVERIFY(portalCfg.open(QIODevice::ReadOnly));
         QVERIFY(QString::fromUtf8(portalCfg.readAll()).contains(QStringLiteral("chooser_cmd=yohaku-screencast-picker")));
 
+        QFile gtk3Css(home + QStringLiteral("/.config/gtk-3.0/gtk.css"));
+        QVERIFY(gtk3Css.open(QIODevice::ReadOnly));
+        const QString css3Text = QString::fromUtf8(gtk3Css.readAll());
+        QVERIFY(!css3Text.contains(QStringLiteral("-gtk-icon-size")));
+        QVERIFY(css3Text.contains(QStringLiteral("-gtk-icon-transform: scale(0.75)")));
+
         QFile gtkCss(home + QStringLiteral("/.config/gtk-4.0/gtk.css"));
         QVERIFY(gtkCss.open(QIODevice::ReadOnly));
         const QString cssText = QString::fromUtf8(gtkCss.readAll());
         QVERIFY(cssText.contains(QStringLiteral("scale slider")));
         QVERIFY(cssText.contains(QStringLiteral("#C48BFF")));
         QVERIFY(cssText.contains(QStringLiteral("windowcontrols > button.minimize")));
+        QVERIFY(cssText.contains(QStringLiteral("margin: 8px 3px;")));
+        QVERIFY(cssText.contains(QStringLiteral("-gtk-icon-size: 10px;")));
         QVERIFY(cssText.contains(QStringLiteral("#F43F5E")));
 
         QFile mangoTheme(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
         QVERIFY(mangoTheme.open(QIODevice::ReadOnly));
         const QString mangoText = QString::fromUtf8(mangoTheme.readAll());
+        QVERIFY(mangoText.contains(QStringLiteral("tag_num=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("overview_gap_inner=8")));
         QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
         QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(mangoText.contains(QStringLiteral("floating_titlebar=1")));
@@ -115,6 +125,7 @@ private slots:
         QVERIFY(igpuText.contains(QStringLiteral("blur_params_radius=6")));
 
         QVERIFY(store.setValue(QStringLiteral("appearance.graphicsProfile"), QStringLiteral("ultra")));
+        QVERIFY(store.setValue(QStringLiteral("shell.workspaceCount"), 4));
         QVERIFY(sync.applyAll(false));
         QFile ultraMango(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
         QVERIFY(ultraMango.open(QIODevice::ReadOnly));
@@ -122,17 +133,26 @@ private slots:
         QVERIFY(ultraText.contains(QStringLiteral("blur_optimized=0")));
         QVERIFY(ultraText.contains(QStringLiteral("blur_params_num_passes=3")));
         QVERIFY(ultraText.contains(QStringLiteral("blur_params_radius=8")));
+        QVERIFY(ultraText.contains(QStringLiteral("tag_num=4")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.5.0 welcome/picker/SSD rules
+        // Verify legacy config.conf migration strips old titlebar/rule/gesture lines cleanly and adds v1.7.0 rules
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
-        oldCfg.write("always_show_group_bar=0\nfloating_titlebar=0\nwindow_rule=app_id:^(foot|footclient)$,allow_csd:1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
+        oldCfg.write("always_show_group_bar=0\nfloating_titlebar=0\ntag_num=6\ngesturebind=none,up,3,togglemaximizescreen\ngesturebind=none,down,3,togglefloating\nwindow_rule=app_id:^(foot|footclient)$,allow_csd:1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
         oldCfg.close();
         QVERIFY(sync.applyAll(false));
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.5.0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.7.0")));
+        QVERIFY(!migratedCfg.contains(QStringLiteral("togglemaximizescreen")));
+        QVERIFY(!migratedCfg.contains(QStringLiteral("gesturebind=none,down,3,togglefloating")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("tag_num=1")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("gesturebind=none,up,3,spawn,yohaku mission")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("gesturebind=none,down,3,spawn,yohaku expose")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("bind=SUPER,v,spawn,yohaku clipboard")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-notes")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-preview")));
         QVERIFY(migratedCfg.contains(QStringLiteral("layer_name:yohaku-dismiss")));
         QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
@@ -145,6 +165,26 @@ private slots:
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86AudioRaiseVolume,spawn,yohaku osd vol-up")));
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up")));
         QCOMPARE(migratedCfg.count(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")), 1);
+
+        // Verify ~/Applications folder symlink sync & Files bookmark
+        QTemporaryDir mockApps;
+        QVERIFY(mockApps.isValid());
+        QFile visApp(mockApps.path() + QStringLiteral("/org.test.DemoApp.desktop"));
+        QVERIFY(visApp.open(QIODevice::WriteOnly));
+        visApp.write("[Desktop Entry]\nType=Application\nName=Demo Note\nExec=demo-note\n");
+        visApp.close();
+        QFile hidApp(mockApps.path() + QStringLiteral("/hidden.desktop"));
+        QVERIFY(hidApp.open(QIODevice::WriteOnly));
+        hidApp.write("[Desktop Entry]\nType=Application\nName=Hidden Tool\nNoDisplay=true\nExec=hidden\n");
+        hidApp.close();
+        const QString isolatedHome = dir.path() + QStringLiteral("/isolated-home");
+        const QString isolatedCfg = isolatedHome + QStringLiteral("/.config");
+        QVERIFY(yohaku::TokenSync::syncApplicationsFolder(isolatedHome, isolatedCfg, {mockApps.path()}));
+        QVERIFY(QFileInfo(isolatedHome + QStringLiteral("/Applications/Demo Note.desktop")).isSymLink());
+        QVERIFY(!QFileInfo::exists(isolatedHome + QStringLiteral("/Applications/Hidden Tool.desktop")));
+        QFile bmFile(isolatedCfg + QStringLiteral("/gtk-3.0/bookmarks"));
+        QVERIFY(bmFile.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(bmFile.readAll()).contains(QStringLiteral("/Applications Applications")));
     }
 
     void testIdleArgsAndCustomShortcutsAndHighContrast() {

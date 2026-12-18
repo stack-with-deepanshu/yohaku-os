@@ -35,10 +35,11 @@ Rectangle {
          : (modeId === "twilight" ? "#100C22"
          : (modeId === "sakura" ? "#FAF7FD" : "#F7FAF8"))
 
-    readonly property string brandIconPath: "/usr/share/yohaku/brand/icons/" + (
-        (modeId === "sakura" || modeId === "mineral")
-            ? "yohaku-icon-mineral.png"
-            : (modeId === "moss" ? "yohaku-icon-moss.png" : "yohaku-icon-scenic.png")
+    readonly property string brandIconPath: "/usr/share/yohaku/brand/logos/" + (
+        root.isDark ? "yohaku-mark-mono-white.svg" : "yohaku-mark-mono-dark.svg"
+    )
+    readonly property string monoSplashPath: "/usr/share/yohaku/brand/logos/" + (
+        root.isDark ? "yohaku-logo-mono-white.svg" : "yohaku-logo-mono-dark.svg"
     )
     readonly property color pillBg: root.isDark ? Qt.rgba(0.11, 0.09, 0.21, 0.78) : Qt.rgba(0.97, 0.96, 1.0, 0.86)
     readonly property color cardBg: root.isDark ? Qt.rgba(0.06, 0.05, 0.12, 0.82) : Qt.rgba(0.99, 0.98, 1.0, 0.88)
@@ -48,6 +49,19 @@ Rectangle {
     property bool userMenuOpen: false
     property bool sessionMenuOpen: false
     property string errorText: ""
+    property real bootIntro: 0.0
+
+    Component.onCompleted: bootIntroAnim.restart()
+
+    NumberAnimation {
+        id: bootIntroAnim
+        target: root
+        property: "bootIntro"
+        from: 0.0
+        to: 1.0
+        duration: 680
+        easing.type: Easing.OutCubic
+    }
 
     function performLogin() {
         var idx = userModel.index(root.userIdx, 0);
@@ -173,6 +187,7 @@ Rectangle {
         border.width: 1
         border.color: root.outlineVariant
 
+        // SDDM Pre-Greeter Apple-style Monochrome Reveal
         MouseArea {
             anchors.fill: parent
             onClicked: {
@@ -649,6 +664,25 @@ Rectangle {
                     onClicked: sddm.powerOff()
                 }
             }
+        }
+    }
+
+    // Apple-style monochrome logo login entrance curtain
+    Rectangle {
+        anchors.fill: parent
+        visible: root.bootIntro < 0.99
+        opacity: root.bootIntro < 0.45 ? 1.0 : Math.max(0.0, 1.0 - (root.bootIntro - 0.45) / 0.55)
+        color: root.isDark ? "#080612" : "#F8F6FC"
+        z: 100
+
+        Image {
+            anchors.centerIn: parent
+            width: 260
+            height: 152
+            source: root.monoSplashPath
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            scale: 0.86 + 0.14 * Math.min(1.0, root.bootIntro * 1.4)
         }
     }
 }

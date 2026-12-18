@@ -1,13 +1,17 @@
 #include "hub_backend.hpp"
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDirIterator>
+#include <QGuiApplication>
+#include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QThread>
 #include <QTimeZone>
+#include <QUrl>
 
 #include <QDBusConnection>
 #include <QDBusInterface>
@@ -41,6 +45,83 @@ QString humanizeWallpaperName(const QString& baseName) {
         out.append(p.left(1).toUpper() + p.mid(1));
     }
     return out.join(QLatin1Char(' '));
+}
+
+QString resolveNotesDir() {
+    const QString env = qEnvironmentVariable("XDG_DATA_HOME");
+    const QString base = env.isEmpty() ? (QDir::homePath() + QStringLiteral("/.local/share")) : env;
+    const QString dir = base + QStringLiteral("/yohaku/notes");
+    QDir().mkpath(dir);
+    return dir;
+}
+
+QSet<QString> loadPinnedNoteIds(const QString& notesDir) {
+    QSet<QString> pinned;
+    QFile f(notesDir + QStringLiteral("/meta.json"));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return pinned;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    if (!doc.isObject()) {
+        return pinned;
+    }
+    for (const QJsonValue& v : doc.object().value(QStringLiteral("pinnedIds")).toArray()) {
+        pinned.insert(v.toString());
+    }
+    return pinned;
+}
+
+void savePinnedNoteIds(const QString& notesDir, const QSet<QString>& pinned) {
+    QJsonArray arr;
+    for (const QString& id : pinned) {
+        arr.append(id);
+    }
+    QSaveFile f(notesDir + QStringLiteral("/meta.json"));
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write(QJsonDocument(QJsonObject{{QStringLiteral("pinnedIds"), arr}}).toJson(QJsonDocument::Indented));
+        f.commit();
+    }
+}
+
+QString formatHumanSize(qint64 bytes) {
+    if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
+    if (bytes < 1024 * 1024) return QStringLiteral("%1 KB").arg(bytes / 1024.0, 0, 'f', 1);
+    if (bytes < 1024LL * 1024 * 1024) return QStringLiteral("%1 MB").arg(bytes / (1024.0 * 1024.0), 0, 'f', 1);
+    return QStringLiteral("%1 GB").arg(bytes / (1024.0 * 1024.0 * 1024.0), 0, 'f', 2);
+}
+
+QString formatPermissions(QFileDevice::Permissions p) {
+    auto bit = [p](QFileDevice::Permission flag, QChar ch) {
+        return p.testFlag(flag) ? ch : QLatin1Char('-');
+    };
+    return QString()
+        + bit(QFileDevice::ReadOwner, QLatin1Char('r'))
+        + bit(QFileDevice::WriteOwner, QLatin1Char('w'))
+        + bit(QFileDevice::ExeOwner, QLatin1Char('x'))
+        + bit(QFileDevice::ReadGroup, QLatin1Char('r'))
+        + bit(QFileDevice::WriteGroup, QLatin1Char('w'))
+        + bit(QFileDevice::ExeGroup, QLatin1Char('x'))
+        + bit(QFileDevice::ReadOther, QLatin1Char('r'))
+        + bit(QFileDevice::WriteOther, QLatin1Char('w'))
+        + bit(QFileDevice::ExeOther, QLatin1Char('x'));
+}
+
+QString normalizeLocalPath(const QString& input) {
+    const QString trimmed = input.trimmed();
+    if (trimmed.isEmpty()) {
+        return {};
+    }
+    if (trimmed.startsWith(QStringLiteral("file://"))) {
+        const QUrl u(trimmed);
+        return u.isLocalFile() ? u.toLocalFile() : QUrl::fromPercentEncoding(trimmed.mid(7).toUtf8());
+    }
+    if (trimmed == QStringLiteral("~")) {
+        return QDir::homePath();
+    }
+    if (trimmed.startsWith(QStringLiteral("~/"))) {
+        return QDir::homePath() + trimmed.mid(1);
+    }
+    return QFileInfo(trimmed).absoluteFilePath();
 }
 
 } // namespace
@@ -1613,12 +1694,471 @@ void HubBackend::selectScreenCastOutput(const QString& outputName) {
     QCoreApplication::exit(0);
 }
 
+HubBackend::~HubBackend() {
+    stopPreviewAudio();
+}
+
 void HubBackend::cancelScreenCastPicker() {
     if (m_pickerDone) {
         return;
     }
     m_pickerDone = true;
     QCoreApplication::exit(1);
+}
+
+void HubBackend::setPreviewPath(const QString& path) {
+    const QString norm = normalizeLocalPath(path);
+    if (norm.isEmpty()) {
+        return;
+    }
+    stopPreviewAudio();
+    if (m_previewPath != norm) {
+        m_previewPath = norm;
+        emit previewPathChanged();
+    } else {
+        emit previewPathChanged();
+    }
+}
+
+QVariantList HubBackend::listNotes() {
+    const QString notesDir = resolveNotesDir();
+    const QSet<QString> pinned = loadPinnedNoteIds(notesDir);
+
+    QDir dir(notesDir);
+    if (dir.entryList({QStringLiteral("*.md")}, QDir::Files).isEmpty()) {
+        QFile seed(notesDir + QStringLiteral("/welcome-yohaku.md"));
+        if (seed.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            seed.write(
+                "# Welcome to Yohaku Notes\n\n"
+                "Plain Markdown notes synced directly inside ~/.local/share/yohaku/notes/.\n\n"
+                "- Click New Note or press Ctrl+N to capture ideas fast.\n"
+                "- Pin important notes to keep them at the top.\n"
+                "- Open your notes folder anytime to back up or edit .md files cleanly.\n");
+            seed.close();
+        }
+    }
+
+    struct NoteSortItem {
+        bool pinned = false;
+        qint64 mtime = 0;
+        QVariantMap map;
+    };
+    QList<NoteSortItem> items;
+
+    for (const QFileInfo& fi : dir.entryInfoList({QStringLiteral("*.md")}, QDir::Files, QDir::Time)) {
+        QFile f(fi.absoluteFilePath());
+        if (!f.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QString raw = QString::fromUtf8(f.readAll());
+        const QStringList lines = raw.split(QLatin1Char('\n'));
+        QString title = fi.completeBaseName();
+        QString snippet;
+        for (int i = 0; i < lines.size(); ++i) {
+            const QString t = lines.at(i).trimmed();
+            if (t.isEmpty()) {
+                continue;
+            }
+            if (i == 0 && t.startsWith(QStringLiteral("# "))) {
+                title = t.mid(2).trimmed();
+            } else if (snippet.isEmpty()) {
+                snippet = t.left(90);
+            }
+        }
+        if (title.isEmpty()) {
+            title = QStringLiteral("Untitled Note");
+        }
+        const QString id = fi.fileName();
+        const bool isPinned = pinned.contains(id);
+        const qint64 mtime = fi.lastModified().toMSecsSinceEpoch();
+        items.append({isPinned, mtime, QVariantMap{
+            {QStringLiteral("id"), id},
+            {QStringLiteral("title"), title},
+            {QStringLiteral("snippet"), snippet.isEmpty() ? QStringLiteral("No additional text") : snippet},
+            {QStringLiteral("updatedText"), fi.lastModified().toString(QStringLiteral("MMM d · hh:mm"))},
+            {QStringLiteral("updatedMs"), mtime},
+            {QStringLiteral("pinned"), isPinned},
+            {QStringLiteral("filePath"), fi.absoluteFilePath()},
+        }});
+    }
+
+    std::sort(items.begin(), items.end(), [](const NoteSortItem& a, const NoteSortItem& b) {
+        if (a.pinned != b.pinned) {
+            return a.pinned && !b.pinned;
+        }
+        return a.mtime > b.mtime;
+    });
+
+    QVariantList out;
+    out.reserve(items.size());
+    for (const NoteSortItem& it : items) {
+        out.append(it.map);
+    }
+    return out;
+}
+
+QVariantMap HubBackend::loadNote(const QString& id) {
+    const QString notesDir = resolveNotesDir();
+    const QString safeId = QFileInfo(id).fileName();
+    const QString path = notesDir + QLatin1Char('/') + safeId;
+    QFile f(path);
+    if (safeId.isEmpty() || !f.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const QString raw = QString::fromUtf8(f.readAll());
+    QString title = QFileInfo(safeId).completeBaseName();
+    QString body = raw;
+    const int nl = raw.indexOf(QLatin1Char('\n'));
+    const QString firstLine = (nl >= 0 ? raw.left(nl) : raw).trimmed();
+    if (firstLine.startsWith(QStringLiteral("# "))) {
+        title = firstLine.mid(2).trimmed();
+        body = (nl >= 0) ? raw.mid(nl + 1) : QString();
+        if (body.startsWith(QLatin1Char('\n'))) {
+            body = body.mid(1);
+        }
+    }
+    const QSet<QString> pinned = loadPinnedNoteIds(notesDir);
+    return QVariantMap{
+        {QStringLiteral("id"), safeId},
+        {QStringLiteral("title"), title},
+        {QStringLiteral("content"), body},
+        {QStringLiteral("pinned"), pinned.contains(safeId)},
+        {QStringLiteral("filePath"), path},
+    };
+}
+
+QString HubBackend::saveNote(const QString& id, const QString& title, const QString& content, bool pinned) {
+    const QString notesDir = resolveNotesDir();
+    QString safeId = QFileInfo(id).fileName();
+    if (safeId.isEmpty() || !safeId.endsWith(QStringLiteral(".md"))) {
+        QString slug = title.trimmed().toLower();
+        slug.replace(QRegularExpression(QStringLiteral("[^a-z0-9]+")), QStringLiteral("-"));
+        slug.remove(QRegularExpression(QStringLiteral("^-+|-+$")));
+        if (slug.isEmpty()) {
+            slug = QStringLiteral("note");
+        }
+        safeId = QStringLiteral("%1-%2.md").arg(slug.left(28)).arg(QDateTime::currentMSecsSinceEpoch());
+    }
+
+    const QString cleanTitle = title.trimmed().isEmpty() ? QStringLiteral("Untitled Note") : title.trimmed();
+    QString payload = QStringLiteral("# ") + cleanTitle + QStringLiteral("\n\n") + content;
+    if (!payload.endsWith(QLatin1Char('\n'))) {
+        payload += QLatin1Char('\n');
+    }
+
+    QSaveFile f(notesDir + QLatin1Char('/') + safeId);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return {};
+    }
+    f.write(payload.toUtf8());
+    if (!f.commit()) {
+        return {};
+    }
+
+    QSet<QString> pinnedSet = loadPinnedNoteIds(notesDir);
+    if (pinned) {
+        pinnedSet.insert(safeId);
+    } else {
+        pinnedSet.remove(safeId);
+    }
+    savePinnedNoteIds(notesDir, pinnedSet);
+    return safeId;
+}
+
+bool HubBackend::deleteNote(const QString& id) {
+    const QString notesDir = resolveNotesDir();
+    const QString safeId = QFileInfo(id).fileName();
+    if (safeId.isEmpty()) {
+        return false;
+    }
+    QSet<QString> pinnedSet = loadPinnedNoteIds(notesDir);
+    pinnedSet.remove(safeId);
+    savePinnedNoteIds(notesDir, pinnedSet);
+    return QFile::remove(notesDir + QLatin1Char('/') + safeId);
+}
+
+void HubBackend::openNotesFolder() {
+    openPathWithDefault(resolveNotesDir());
+}
+
+QVariantMap HubBackend::inspectFileForPreview(const QString& path) {
+    const QString norm = normalizeLocalPath(path);
+    const QFileInfo fi(norm);
+    if (norm.isEmpty() || !fi.exists()) {
+        return QVariantMap{
+            {QStringLiteral("exists"), false},
+            {QStringLiteral("path"), norm},
+            {QStringLiteral("fileName"), fi.fileName().isEmpty() ? QStringLiteral("Missing File") : fi.fileName()},
+        };
+    }
+
+    QMimeDatabase mimeDb;
+    const QMimeType mime = mimeDb.mimeTypeForFile(fi);
+    const QString mimeName = mime.name();
+    const QString ext = fi.suffix().toLower();
+
+    QVariantMap res{
+        {QStringLiteral("exists"), true},
+        {QStringLiteral("path"), fi.absoluteFilePath()},
+        {QStringLiteral("dirPath"), fi.absolutePath()},
+        {QStringLiteral("fileName"), fi.fileName()},
+        {QStringLiteral("sizeText"), fi.isDir() ? QStringLiteral("Folder") : formatHumanSize(fi.size())},
+        {QStringLiteral("modifiedText"), fi.lastModified().toString(QStringLiteral("yyyy-MM-dd hh:mm"))},
+        {QStringLiteral("permissions"), formatPermissions(fi.permissions())},
+        {QStringLiteral("mimeType"), mimeName},
+        {QStringLiteral("kind"), QStringLiteral("binary")},
+        {QStringLiteral("previewUrl"), QString()},
+        {QStringLiteral("textContent"), QString()},
+        {QStringLiteral("truncated"), false},
+        {QStringLiteral("mediaInfo"), QString()},
+        {QStringLiteral("entries"), QVariantList{}},
+        {QStringLiteral("pdfPages"), QStringList{}},
+    };
+
+    if (fi.isDir()) {
+        res[QStringLiteral("kind")] = QStringLiteral("directory");
+        const QFileInfoList children = QDir(fi.absoluteFilePath()).entryInfoList(
+            QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot,
+            QDir::DirsFirst | QDir::Name);
+        QVariantList list;
+        const int cap = qMin(200, children.size());
+        for (int i = 0; i < cap; ++i) {
+            const QFileInfo& c = children.at(i);
+            list.append(QVariantMap{
+                {QStringLiteral("name"), c.fileName()},
+                {QStringLiteral("path"), c.absoluteFilePath()},
+                {QStringLiteral("isDir"), c.isDir()},
+                {QStringLiteral("sizeText"), c.isDir() ? QStringLiteral("Folder") : formatHumanSize(c.size())},
+            });
+        }
+        res[QStringLiteral("entries")] = list;
+        res[QStringLiteral("sizeText")] = QStringLiteral("%1 items").arg(children.size());
+        return res;
+    }
+
+    static const QSet<QString> imageExts{
+        QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("gif"),
+        QStringLiteral("webp"), QStringLiteral("svg"), QStringLiteral("bmp"), QStringLiteral("ico"),
+        QStringLiteral("avif")
+    };
+    if (mimeName.startsWith(QStringLiteral("image/")) || imageExts.contains(ext)) {
+        res[QStringLiteral("kind")] = QStringLiteral("image");
+        res[QStringLiteral("previewUrl")] = QUrl::fromLocalFile(fi.absoluteFilePath()).toString();
+        res[QStringLiteral("isAnimated")] = (ext == QStringLiteral("gif") || ext == QStringLiteral("webp"));
+        return res;
+    }
+
+    if (mimeName == QStringLiteral("application/pdf") || ext == QStringLiteral("pdf")) {
+        res[QStringLiteral("kind")] = QStringLiteral("pdf");
+        const QString cacheDir = QStringLiteral("/tmp/yohaku-preview-pdf-%1")
+                                     .arg(QCoreApplication::applicationPid());
+        QDir(cacheDir).removeRecursively();
+        QDir().mkpath(cacheDir);
+        if (!QStandardPaths::findExecutable(QStringLiteral("pdftoppm")).isEmpty()) {
+            runCmd(QStringLiteral("pdftoppm"),
+                   {QStringLiteral("-png"), QStringLiteral("-f"), QStringLiteral("1"),
+                    QStringLiteral("-l"), QStringLiteral("6"),
+                    QStringLiteral("-scale-to"), QStringLiteral("1400"),
+                    fi.absoluteFilePath(), cacheDir + QStringLiteral("/page")},
+                   6000);
+            QStringList pages;
+            for (const QFileInfo& pf : QDir(cacheDir).entryInfoList(
+                     {QStringLiteral("page-*.png")}, QDir::Files, QDir::Name)) {
+                pages.append(QUrl::fromLocalFile(pf.absoluteFilePath()).toString());
+            }
+            if (!pages.isEmpty()) {
+                res[QStringLiteral("pdfPages")] = pages;
+                res[QStringLiteral("previewUrl")] = pages.first();
+            }
+        }
+        if (res.value(QStringLiteral("pdfPages")).toStringList().isEmpty()
+            && !QStandardPaths::findExecutable(QStringLiteral("pdftotext")).isEmpty()) {
+            const QString txt = runCmd(QStringLiteral("pdftotext"), {fi.absoluteFilePath(), QStringLiteral("-")}, 4000);
+            res[QStringLiteral("textContent")] = txt.left(65536);
+        }
+        return res;
+    }
+
+    if (mimeName.startsWith(QStringLiteral("audio/")) || mimeName.startsWith(QStringLiteral("video/"))) {
+        const bool isVid = mimeName.startsWith(QStringLiteral("video/"));
+        res[QStringLiteral("kind")] = isVid ? QStringLiteral("video") : QStringLiteral("audio");
+        if (!QStandardPaths::findExecutable(QStringLiteral("ffprobe")).isEmpty()) {
+            const QString probe = runCmd(
+                QStringLiteral("ffprobe"),
+                {QStringLiteral("-v"), QStringLiteral("error"),
+                 QStringLiteral("-show_entries"), QStringLiteral("format=duration:stream=codec_name,width,height"),
+                 QStringLiteral("-of"), QStringLiteral("default=noprint_wrappers=1"),
+                 fi.absoluteFilePath()},
+                3000);
+            res[QStringLiteral("mediaInfo")] = probe.trimmed();
+        }
+        if (isVid) {
+            const QString thumb = QStringLiteral("/tmp/yohaku-preview-vid-%1.png")
+                                      .arg(QCoreApplication::applicationPid());
+            QFile::remove(thumb);
+            if (!QStandardPaths::findExecutable(QStringLiteral("ffmpegthumbnailer")).isEmpty()) {
+                runCmd(QStringLiteral("ffmpegthumbnailer"),
+                       {QStringLiteral("-i"), fi.absoluteFilePath(), QStringLiteral("-o"), thumb,
+                        QStringLiteral("-s"), QStringLiteral("960")},
+                       4000);
+            } else if (!QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty()) {
+                runCmd(QStringLiteral("ffmpeg"),
+                       {QStringLiteral("-y"), QStringLiteral("-ss"), QStringLiteral("00:00:01"),
+                        QStringLiteral("-i"), fi.absoluteFilePath(),
+                        QStringLiteral("-vframes"), QStringLiteral("1"), thumb},
+                       4000);
+            }
+            if (QFileInfo::exists(thumb)) {
+                res[QStringLiteral("previewUrl")] = QUrl::fromLocalFile(thumb).toString();
+            }
+        }
+        return res;
+    }
+
+    static const QSet<QString> archiveExts{
+        QStringLiteral("zip"), QStringLiteral("tar"), QStringLiteral("gz"),
+        QStringLiteral("tgz"), QStringLiteral("xz"), QStringLiteral("bz2"),
+        QStringLiteral("zst"), QStringLiteral("deb"), QStringLiteral("7z")
+    };
+    if (archiveExts.contains(ext) || mimeName.contains(QStringLiteral("zip"))
+        || mimeName.contains(QStringLiteral("tar")) || mimeName.contains(QStringLiteral("debian-package"))) {
+        QString listing;
+        if (ext == QStringLiteral("zip") && !QStandardPaths::findExecutable(QStringLiteral("unzip")).isEmpty()) {
+            listing = runCmd(QStringLiteral("unzip"), {QStringLiteral("-l"), fi.absoluteFilePath()}, 4000);
+        } else if (ext == QStringLiteral("deb") && !QStandardPaths::findExecutable(QStringLiteral("dpkg-deb")).isEmpty()) {
+            listing = runCmd(QStringLiteral("dpkg-deb"), {QStringLiteral("-c"), fi.absoluteFilePath()}, 4000);
+        } else if (!QStandardPaths::findExecutable(QStringLiteral("tar")).isEmpty()) {
+            listing = runCmd(QStringLiteral("tar"), {QStringLiteral("-tf"), fi.absoluteFilePath()}, 4000);
+        }
+        if (!listing.isEmpty()) {
+            res[QStringLiteral("kind")] = QStringLiteral("archive");
+            res[QStringLiteral("textContent")] = listing.left(65536);
+            return res;
+        }
+    }
+
+    static const QSet<QString> textExts{
+        QStringLiteral("txt"), QStringLiteral("md"), QStringLiteral("markdown"), QStringLiteral("json"),
+        QStringLiteral("jsonc"), QStringLiteral("yaml"), QStringLiteral("yml"), QStringLiteral("toml"),
+        QStringLiteral("conf"), QStringLiteral("ini"), QStringLiteral("cfg"), QStringLiteral("desktop"),
+        QStringLiteral("qml"), QStringLiteral("cpp"), QStringLiteral("hpp"), QStringLiteral("c"),
+        QStringLiteral("h"), QStringLiteral("py"), QStringLiteral("sh"), QStringLiteral("bash"),
+        QStringLiteral("zsh"), QStringLiteral("fish"), QStringLiteral("js"), QStringLiteral("ts"),
+        QStringLiteral("css"), QStringLiteral("html"), QStringLiteral("xml"), QStringLiteral("svg"),
+        QStringLiteral("csv"), QStringLiteral("log"), QStringLiteral("patch"), QStringLiteral("diff")
+    };
+    QFile tf(fi.absoluteFilePath());
+    if (tf.open(QIODevice::ReadOnly)) {
+        const qint64 maxBytes = 262144;
+        const QByteArray raw = tf.read(maxBytes);
+        const bool looksText = mimeName.startsWith(QStringLiteral("text/"))
+            || mimeName.contains(QStringLiteral("json"))
+            || mimeName.contains(QStringLiteral("xml"))
+            || mimeName.contains(QStringLiteral("javascript"))
+            || textExts.contains(ext)
+            || (!raw.isEmpty() && !raw.contains('\0'));
+        if (looksText) {
+            res[QStringLiteral("kind")] = QStringLiteral("text");
+            res[QStringLiteral("textContent")] = QString::fromUtf8(raw);
+            res[QStringLiteral("truncated")] = (fi.size() > maxBytes);
+        }
+    }
+    return res;
+}
+
+void HubBackend::stopPreviewAudio() {
+    if (m_previewAudioProc) {
+        if (m_previewAudioProc->state() != QProcess::NotRunning) {
+            m_previewAudioProc->terminate();
+            if (!m_previewAudioProc->waitForFinished(400)) {
+                m_previewAudioProc->kill();
+            }
+        }
+        m_previewAudioProc->deleteLater();
+        m_previewAudioProc = nullptr;
+    }
+    if (m_previewAudioPlaying) {
+        m_previewAudioPlaying = false;
+        emit previewAudioChanged();
+    }
+}
+
+void HubBackend::togglePreviewAudio(const QString& path) {
+    if (m_previewAudioPlaying) {
+        stopPreviewAudio();
+        return;
+    }
+    const QString norm = normalizeLocalPath(path);
+    if (norm.isEmpty() || !QFileInfo::exists(norm)) {
+        return;
+    }
+    QString bin;
+    QStringList args;
+    if (!QStandardPaths::findExecutable(QStringLiteral("ffplay")).isEmpty()) {
+        bin = QStringLiteral("ffplay");
+        args = {QStringLiteral("-nodisp"), QStringLiteral("-autoexit"), QStringLiteral("-loglevel"), QStringLiteral("quiet"), norm};
+    } else if (!QStandardPaths::findExecutable(QStringLiteral("gst-play-1.0")).isEmpty()) {
+        bin = QStringLiteral("gst-play-1.0");
+        args = {QStringLiteral("--no-interactive"), norm};
+    } else if (!QStandardPaths::findExecutable(QStringLiteral("paplay")).isEmpty()) {
+        bin = QStringLiteral("paplay");
+        args = {norm};
+    }
+    if (bin.isEmpty()) {
+        openPathWithDefault(norm);
+        return;
+    }
+    stopPreviewAudio();
+    m_previewAudioProc = new QProcess(this);
+    connect(m_previewAudioProc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+            this, [this](int, QProcess::ExitStatus) {
+        m_previewAudioPlaying = false;
+        emit previewAudioChanged();
+    });
+    m_previewAudioProc->start(bin, args);
+    m_previewAudioPlaying = true;
+    emit previewAudioChanged();
+}
+
+void HubBackend::openPathWithDefault(const QString& path) {
+    const QString norm = normalizeLocalPath(path);
+    if (norm.isEmpty()) {
+        return;
+    }
+    QProcess::startDetached(QStringLiteral("xdg-open"), {norm});
+}
+
+void HubBackend::revealInFiles(const QString& path) {
+    const QString norm = normalizeLocalPath(path);
+    if (norm.isEmpty()) {
+        return;
+    }
+    QDBusInterface fm(QStringLiteral("org.freedesktop.FileManager1"),
+                      QStringLiteral("/org/freedesktop/FileManager1"),
+                      QStringLiteral("org.freedesktop.FileManager1"),
+                      QDBusConnection::sessionBus());
+    if (fm.isValid()) {
+        const QString uri = QUrl::fromLocalFile(norm).toString();
+        fm.asyncCall(QStringLiteral("ShowItems"), QStringList{uri}, QString());
+        return;
+    }
+    const QFileInfo fi(norm);
+    QProcess::startDetached(QStringLiteral("xdg-open"), {fi.isDir() ? fi.absoluteFilePath() : fi.absolutePath()});
+}
+
+void HubBackend::copyTextToClipboard(const QString& text) {
+    if (QClipboard* cb = QGuiApplication::clipboard()) {
+        cb->setText(text);
+    }
+    if (!QStandardPaths::findExecutable(QStringLiteral("wl-copy")).isEmpty()) {
+        auto* proc = new QProcess(this);
+        connect(proc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), proc, &QObject::deleteLater);
+        proc->start(QStringLiteral("wl-copy"), {});
+        if (proc->waitForStarted(300)) {
+            proc->write(text.toUtf8());
+            proc->closeWriteChannel();
+        }
+    }
 }
 
 } // namespace yohaku

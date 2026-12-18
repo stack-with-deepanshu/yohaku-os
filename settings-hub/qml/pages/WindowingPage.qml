@@ -96,9 +96,40 @@ ColumnLayout {
     }
 
     HubCard {
+        id: workspacesCard
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "Workspace Labels (Spaces 1 – 6)"
-        subtitle: "Name your 6 virtual desktops for Workspace Overview & tooltips"
+        readonly property int wsCount: Math.max(1, Math.min(9, (hub.settings && hub.settings.shell && hub.settings.shell.workspaceCount !== undefined) ? hub.settings.shell.workspaceCount : 1))
+        title: `Workspaces & Labels (${wsCount} Active)`
+        subtitle: "Start minimal with 1 workspace or add up to 9 virtual spaces dynamically."
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text { Layout.fillWidth: true; text: "Active Workspace Count"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+            HubChip {
+                text: "–"
+                active: false
+                onClicked: {
+                    const n = Math.max(1, workspacesCard.wsCount - 1);
+                    hub.setSetting("shell.workspaceCount", n);
+                }
+            }
+            Text {
+                text: String(workspacesCard.wsCount)
+                font.family: "Red Hat Mono"; font.pixelSize: 14; font.weight: Font.Bold
+                color: pal.primary || "#00652C"
+                horizontalAlignment: Text.AlignHCenter
+                Layout.preferredWidth: 26
+            }
+            HubChip {
+                text: "+"
+                active: false
+                onClicked: {
+                    const n = Math.min(9, workspacesCard.wsCount + 1);
+                    hub.setSetting("shell.workspaceCount", n);
+                }
+            }
+        }
 
         GridLayout {
             Layout.fillWidth: true
@@ -107,7 +138,7 @@ ColumnLayout {
             rowSpacing: 8
 
             Repeater {
-                model: 6
+                model: workspacesCard.wsCount
                 delegate: RowLayout {
                     required property int index
                     readonly property var namesArr: win.workspaceNames || ["1 · Focus", "2 · Code", "3 · Web", "4 · Media", "5 · Notes", "6 · Misc"]
@@ -138,13 +169,13 @@ ColumnLayout {
                             clip: true
                             onAccepted: {
                                 const arr = namesArr.slice();
-                                while (arr.length < 6) arr.push(String(arr.length + 1));
+                                while (arr.length <= index) arr.push(String(arr.length + 1));
                                 arr[index] = text.trim() || `${index + 1}`;
                                 hub.setSetting("windowing.workspaceNames", arr);
                             }
                             onEditingFinished: {
                                 const arr = namesArr.slice();
-                                while (arr.length < 6) arr.push(String(arr.length + 1));
+                                while (arr.length <= index) arr.push(String(arr.length + 1));
                                 const v = text.trim() || `${index + 1}`;
                                 if (arr[index] !== v) {
                                     arr[index] = v;

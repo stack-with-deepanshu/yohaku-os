@@ -5,6 +5,7 @@
 
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QProcess>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -33,9 +34,12 @@ class HubBackend : public QObject {
     Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY brightnessChanged)
     Q_PROPERTY(int requestedSection READ requestedSection NOTIFY requestedSectionChanged)
     Q_PROPERTY(QStringList pickerCandidates READ pickerCandidates NOTIFY pickerCandidatesChanged)
+    Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewPathChanged)
+    Q_PROPERTY(bool previewAudioPlaying READ previewAudioPlaying NOTIFY previewAudioChanged)
 
 public:
     explicit HubBackend(QObject* parent = nullptr);
+    ~HubBackend() override;
 
     QVariantMap settings() const { return m_settings; }
     QVariantMap palette() const { return m_palette; }
@@ -55,6 +59,9 @@ public:
     QStringList pickerCandidates() const { return m_pickerCandidates; }
     void setPickerCandidates(const QStringList& candidates);
     bool pickerDone() const { return m_pickerDone; }
+    QString previewPath() const { return m_previewPath; }
+    bool previewAudioPlaying() const { return m_previewAudioPlaying; }
+    Q_INVOKABLE void setPreviewPath(const QString& path);
 
     void setRequestedSection(int section);
     Q_INVOKABLE void reloadState();
@@ -146,6 +153,21 @@ public:
     Q_INVOKABLE void selectScreenCastOutput(const QString& outputName);
     Q_INVOKABLE void cancelScreenCastPicker();
 
+    // Native Notes App (yohaku-notes)
+    Q_INVOKABLE QVariantList listNotes();
+    Q_INVOKABLE QVariantMap loadNote(const QString& id);
+    Q_INVOKABLE QString saveNote(const QString& id, const QString& title, const QString& content, bool pinned);
+    Q_INVOKABLE bool deleteNote(const QString& id);
+    Q_INVOKABLE void openNotesFolder();
+
+    // System-wide Quick Look Preview (yohaku-preview)
+    Q_INVOKABLE QVariantMap inspectFileForPreview(const QString& path);
+    Q_INVOKABLE void togglePreviewAudio(const QString& path);
+    Q_INVOKABLE void stopPreviewAudio();
+    Q_INVOKABLE void openPathWithDefault(const QString& path);
+    Q_INVOKABLE void revealInFiles(const QString& path);
+    Q_INVOKABLE void copyTextToClipboard(const QString& text);
+
 signals:
     void stateChanged();
     void systemInfoChanged();
@@ -158,6 +180,8 @@ signals:
     void brightnessChanged();
     void requestedSectionChanged();
     void pickerCandidatesChanged();
+    void previewPathChanged();
+    void previewAudioChanged();
     void statusBanner(const QString& message);
 
 private:
@@ -186,6 +210,9 @@ private:
     int m_requestedSection = 0;
     QStringList m_pickerCandidates;
     bool m_pickerDone = false;
+    QString m_previewPath;
+    QProcess* m_previewAudioProc = nullptr;
+    bool m_previewAudioPlaying = false;
 };
 
 } // namespace yohaku

@@ -34,7 +34,42 @@ PanelWindow {
 
     color: "transparent"
 
-    property string selectedEntryName: ""
+    property var selectedEntryNames: []
+    property bool marqueeActive: false
+    property real marqueeStartX: 0
+    property real marqueeStartY: 0
+    property real marqueeEndX: 0
+    property real marqueeEndY: 0
+    property var groupDragStarts: ({})
+    property string dragAnchorName: ""
+    property real groupDeltaX: 0
+    property real groupDeltaY: 0
+
+    function isEntrySelected(name: string): bool {
+        return selectedEntryNames.indexOf(name) >= 0;
+    }
+
+    function selectSingleEntry(name: string): void {
+        selectedEntryNames = name ? [name] : [];
+    }
+
+    function toggleEntrySelection(name: string): void {
+        if (!name) return;
+        const arr = selectedEntryNames.slice();
+        const idx = arr.indexOf(name);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(name);
+        selectedEntryNames = arr;
+    }
+
+    function selectedEntriesList(): var {
+        const list = DesktopItems.entries || [];
+        const out = [];
+        for (let i = 0; i < list.length; ++i) {
+            if (isEntrySelected(list[i].name)) out.push(list[i]);
+        }
+        return out;
+    }
 
     readonly property int bottomSafeClearance: (Theme.dockPosition === "bottom" && !Theme.dockAutoHide) ? (Theme.dockIconSize + 28) : 16
 
@@ -67,10 +102,20 @@ PanelWindow {
         return Math.max(12, Math.min(maxY, rawY));
     }
 
-    function saveEntryPosition(name: string, nx: real, ny: real): void {
+    function saveEntryPositionsBatch(posUpdates: var): void {
         const copy = Object.assign({}, Theme.desktopIconPositions || {});
-        copy[name] = { x: Math.round(nx), y: Math.round(ny) };
+        const keys = Object.keys(posUpdates || {});
+        for (let i = 0; i < keys.length; ++i) {
+            const k = keys[i];
+            copy[k] = { x: Math.round(posUpdates[k].x), y: Math.round(posUpdates[k].y) };
+        }
         Theme.setSetting("shell.desktopIconPositions", copy);
+    }
+
+    function saveEntryPosition(name: string, nx: real, ny: real): void {
+        const patch = {};
+        patch[name] = { x: nx, y: ny };
+        saveEntryPositionsBatch(patch);
     }
 
     function resolvedSysmonX(): real {
@@ -92,12 +137,12 @@ PanelWindow {
         focus: true
 
         function selectedEntryObj(): var {
-            if (!desktopWin.selectedEntryName) return null;
-            const list = DesktopItems.entries || [];
-            for (let i = 0; i < list.length; ++i) {
-                if (list[i].name === desktopWin.selectedEntryName) return list[i];
-            }
-            return null;
+            const sel = desktopWin.selectedEntriesList();
+            return sel.length > 0 ? sel[0] : null;
+        }
+
+        function selectedPaths(): var {
+            return desktopWin.selectedEntriesList().map(e => e.path);
         }
 
         Keys.onSpacePressed: (event) => {
@@ -108,40 +153,107 @@ PanelWindow {
             }
         }
         Keys.onReturnPressed: (event) => {
-            const entry = selectedEntryObj();
-            if (entry) {
-                DesktopItems.openEntry(entry.path);
+            const sel = desktopWin.selectedEntriesList();
+            if (sel.length > 0) {
+                for (let i = 0; i < sel.length; ++i) {
+                    DesktopItems.openEntry(sel[i].path);
+                }
                 event.accepted = true;
             }
         }
         Keys.onDeletePressed: (event) => {
-            const entry = selectedEntryObj();
-            if (entry) {
-                DesktopItems.trashEntry(entry.name);
-                desktopWin.selectedEntryName = "";
+            if (desktopWin.selectedEntryNames.length > 0) {
+                DesktopItems.trashEntries(desktopWin.selectedEntryNames);
+                desktopWin.selectedEntryNames = [];
                 event.accepted = true;
             }
         }
         Keys.onEscapePressed: (event) => {
-            desktopWin.selectedEntryName = "";
+            desktopWin.selectedEntryNames = [];
             event.accepted = true;
         }
-
-        // Desktop Empty-Space Left/Right Click Catcher
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: (mouse) => {
-                desktopWin.selectedEntryName = "";
-                if (mouse.button === Qt.RightButton) {
-                    ShellState.openContextMenu(desktopWin.modelData.name || "", mouse.x, mouse.y, "desktop", null);
-                } else {
-                    ShellState.closeAllPopups();
+        Keys.onPressed: (event) => {
+            if (event.modifiers & Qt.ControlModifier) {
+                if (event.key === Qt.Key_A) {
+                    desktopWin.selectedEntryNames = (DesktopItems.entries || []).map(e => e.name);
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_C && desktopWin.selectedEntryNames.length > 0) {
+                    DesktopItems.copyEntries(selectedPaths());
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_X && desktopWin.selectedEntryNames.length > 0) {
+                    DesktopItems.cutEntries(selectedPaths());
+                    event.accepted = true;
+                } else if (event.key === Qt.Key_V) {
+                    DesktopItems.pasteToDesktop();
+                    event.accepted = true;
                 }
             }
         }
 
-        // ~/Desktop Folders & Files (Movable, Double-Click Open, Right-Click Menu)
+        // Desktop Empty-Space Left/Right Click + Rubber-Band Marquee Selector
+        MouseArea {
+            id: bgMa
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressed: (mouse) => {
+                desktopRoot.forceActiveFocus();
+                if (mouse.button === Qt.LeftButton) {
+                    ShellState.closeAllPopups();
+                    desktopWin.marqueeStartX = mouse.x;
+                    desktopWin.marqueeStartY = mouse.y;
+                    desktopWin.marqueeEndX = mouse.x;
+                    desktopWin.marqueeEndY = mouse.y;
+                    desktopWin.marqueeActive = true;
+                    if (!(mouse.modifiers & Qt.ControlModifier)) {
+                        desktopWin.selectedEntryNames = [];
+                    }
+                }
+            }
+            onPositionChanged: (mouse) => {
+                if (!desktopWin.marqueeActive) return;
+                desktopWin.marqueeEndX = mouse.x;
+                desktopWin.marqueeEndY = mouse.y;
+                const rx = Math.min(desktopWin.marqueeStartX, desktopWin.marqueeEndX);
+                const ry = Math.min(desktopWin.marqueeStartY, desktopWin.marqueeEndY);
+                const rw = Math.abs(desktopWin.marqueeEndX - desktopWin.marqueeStartX);
+                const rh = Math.abs(desktopWin.marqueeEndY - desktopWin.marqueeStartY);
+                if (rw < 6 && rh < 6) return;
+                const list = DesktopItems.entries || [];
+                const nextSel = [];
+                for (let i = 0; i < list.length; ++i) {
+                    const ex = desktopWin.resolvedEntryX(list[i].name, i);
+                    const ey = desktopWin.resolvedEntryY(list[i].name, i);
+                    const hits = !(ex + 88 < rx || ex > rx + rw || ey + 96 < ry || ey > ry + rh);
+                    if (hits) nextSel.push(list[i].name);
+                }
+                desktopWin.selectedEntryNames = nextSel;
+            }
+            onReleased: (mouse) => {
+                desktopWin.marqueeActive = false;
+                if (mouse.button === Qt.RightButton) {
+                    desktopWin.selectedEntryNames = [];
+                    ShellState.openContextMenu(desktopWin.modelData.name || "", mouse.x, mouse.y, "desktop", null);
+                }
+            }
+        }
+
+        // Rubber-Band Marquee Overlay Rectangle
+        Rectangle {
+            visible: desktopWin.marqueeActive &&
+                     (Math.abs(desktopWin.marqueeEndX - desktopWin.marqueeStartX) > 4 ||
+                      Math.abs(desktopWin.marqueeEndY - desktopWin.marqueeStartY) > 4)
+            x: Math.min(desktopWin.marqueeStartX, desktopWin.marqueeEndX)
+            y: Math.min(desktopWin.marqueeStartY, desktopWin.marqueeEndY)
+            width: Math.abs(desktopWin.marqueeEndX - desktopWin.marqueeStartX)
+            height: Math.abs(desktopWin.marqueeEndY - desktopWin.marqueeStartY)
+            radius: 6
+            color: Theme.colorWithAlpha(Theme.primary, 0.16)
+            border.width: 1
+            border.color: Theme.primary
+            z: 50
+        }
+
+        // ~/Desktop Folders & Files (Multi-Select, Group Drag, Double-Click Open, Space Preview)
         Repeater {
             model: Theme.showDesktopIcons ? DesktopItems.entries : []
             delegate: Item {
@@ -149,7 +261,7 @@ PanelWindow {
                 required property var modelData
                 required property int index
 
-                readonly property bool selected: desktopWin.selectedEntryName === modelData.name
+                readonly property bool selected: desktopWin.isEntrySelected(modelData.name)
                 readonly property string extLower: (modelData.ext || "").toLowerCase()
                 readonly property bool isImageFile: !modelData.isDir && (
                     extLower === ".png" || extLower === ".jpg" || extLower === ".jpeg" ||
@@ -157,8 +269,16 @@ PanelWindow {
 
                 width: 88
                 height: 96
-                x: iconMa.drag.active ? x : desktopWin.resolvedEntryX(modelData.name, index)
-                y: iconMa.drag.active ? y : desktopWin.resolvedEntryY(modelData.name, index)
+                x: iconMa.drag.active
+                   ? x
+                   : ((selected && desktopWin.dragAnchorName !== "" && desktopWin.dragAnchorName !== modelData.name && desktopWin.groupDragStarts[modelData.name])
+                      ? Math.max(10, Math.min(desktopRoot.width - width - 10, desktopWin.groupDragStarts[modelData.name].x + desktopWin.groupDeltaX))
+                      : desktopWin.resolvedEntryX(modelData.name, index))
+                y: iconMa.drag.active
+                   ? y
+                   : ((selected && desktopWin.dragAnchorName !== "" && desktopWin.dragAnchorName !== modelData.name && desktopWin.groupDragStarts[modelData.name])
+                      ? Math.max(10, Math.min(desktopRoot.height - height - desktopWin.bottomSafeClearance, desktopWin.groupDragStarts[modelData.name].y + desktopWin.groupDeltaY))
+                      : desktopWin.resolvedEntryY(modelData.name, index))
 
                 property real pressStartX: x
                 property real pressStartY: y
@@ -280,22 +400,82 @@ PanelWindow {
                     drag.maximumY: Math.max(10, desktopRoot.height - iconTile.height - desktopWin.bottomSafeClearance)
 
                     onPressed: (mouse) => {
-                        desktopWin.selectedEntryName = modelData.name;
                         desktopRoot.forceActiveFocus();
+                        const ctrlHeld = (mouse.modifiers & Qt.ControlModifier) !== 0;
+                        if (ctrlHeld) {
+                            desktopWin.toggleEntrySelection(modelData.name);
+                        } else if (!desktopWin.isEntrySelected(modelData.name)) {
+                            desktopWin.selectSingleEntry(modelData.name);
+                        }
                         iconTile.pressStartX = iconTile.x;
                         iconTile.pressStartY = iconTile.y;
+
+                        if (desktopWin.isEntrySelected(modelData.name) && desktopWin.selectedEntryNames.length > 1) {
+                            const starts = {};
+                            const list = DesktopItems.entries || [];
+                            for (let i = 0; i < list.length; ++i) {
+                                if (desktopWin.isEntrySelected(list[i].name)) {
+                                    starts[list[i].name] = {
+                                        x: desktopWin.resolvedEntryX(list[i].name, i),
+                                        y: desktopWin.resolvedEntryY(list[i].name, i)
+                                    };
+                                }
+                            }
+                            desktopWin.groupDragStarts = starts;
+                            desktopWin.dragAnchorName = modelData.name;
+                            desktopWin.groupDeltaX = 0;
+                            desktopWin.groupDeltaY = 0;
+                        } else {
+                            desktopWin.dragAnchorName = "";
+                        }
+                    }
+                    onPositionChanged: {
+                        if (iconMa.drag.active && desktopWin.dragAnchorName === modelData.name) {
+                            desktopWin.groupDeltaX = iconTile.x - iconTile.pressStartX;
+                            desktopWin.groupDeltaY = iconTile.y - iconTile.pressStartY;
+                        }
                     }
                     onReleased: {
                         const moved = Math.hypot(iconTile.x - iconTile.pressStartX, iconTile.y - iconTile.pressStartY);
                         if (moved > 5) {
-                            desktopWin.saveEntryPosition(modelData.name, iconTile.x, iconTile.y);
+                            if (desktopWin.dragAnchorName === modelData.name && desktopWin.selectedEntryNames.length > 1) {
+                                const updates = {};
+                                const keys = Object.keys(desktopWin.groupDragStarts);
+                                for (let i = 0; i < keys.length; ++i) {
+                                    const k = keys[i];
+                                    const s = desktopWin.groupDragStarts[k];
+                                    updates[k] = {
+                                        x: Math.max(10, Math.min(desktopRoot.width - iconTile.width - 10, s.x + (iconTile.x - iconTile.pressStartX))),
+                                        y: Math.max(10, Math.min(desktopRoot.height - iconTile.height - desktopWin.bottomSafeClearance, s.y + (iconTile.y - iconTile.pressStartY)))
+                                    };
+                                }
+                                desktopWin.dragAnchorName = "";
+                                desktopWin.groupDeltaX = 0;
+                                desktopWin.groupDeltaY = 0;
+                                desktopWin.saveEntryPositionsBatch(updates);
+                            } else {
+                                desktopWin.saveEntryPosition(modelData.name, iconTile.x, iconTile.y);
+                            }
+                        } else {
+                            desktopWin.dragAnchorName = "";
+                            desktopWin.groupDeltaX = 0;
+                            desktopWin.groupDeltaY = 0;
                         }
                     }
                     onClicked: (mouse) => {
-                        desktopWin.selectedEntryName = modelData.name;
+                        const ctrlHeld = (mouse.modifiers & Qt.ControlModifier) !== 0;
                         if (mouse.button === Qt.RightButton) {
+                            if (!desktopWin.isEntrySelected(modelData.name)) {
+                                desktopWin.selectSingleEntry(modelData.name);
+                            }
                             const pt = mapToItem(desktopRoot, mouse.x, mouse.y);
-                            ShellState.openContextMenu(desktopWin.modelData.name || "", pt.x, pt.y, "desktopEntry", modelData);
+                            const selObjs = desktopWin.selectedEntriesList();
+                            const ctxPayload = selObjs.length > 1
+                                ? Object.assign({}, modelData, { selectedEntries: selObjs })
+                                : modelData;
+                            ShellState.openContextMenu(desktopWin.modelData.name || "", pt.x, pt.y, "desktopEntry", ctxPayload);
+                        } else if (!ctrlHeld && desktopWin.selectedEntryNames.length > 1 && desktopWin.isEntrySelected(modelData.name)) {
+                            desktopWin.selectSingleEntry(modelData.name);
                         }
                     }
                     onDoubleClicked: (mouse) => {

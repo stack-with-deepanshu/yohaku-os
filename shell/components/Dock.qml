@@ -375,8 +375,9 @@ PanelWindow {
 
                 Repeater {
                     model: [
+                        { id: "notes", icon: "edit_note", tip: "Yohaku Notes" },
+                        { id: "clipboard", icon: "content_paste", tip: "Global Clipboard (Super+V)" },
                         { id: "settings", icon: "settings", tip: "System Settings" },
-                        { id: "theme", icon: Theme.isDark ? "light_mode" : "dark_mode", tip: "Switch Theme" },
                         { id: "movedock", icon: "dock_to_left", tip: "Move Dock to Left Sidebar" }
                     ]
                     delegate: Item {
@@ -460,10 +461,12 @@ PanelWindow {
                                     } else {
                                         Theme.openSettingsHub();
                                     }
+                                } else if (modelData.id === "notes") {
+                                    Quickshell.execDetached(["yohaku", "notes"]);
+                                } else if (modelData.id === "clipboard") {
+                                    ShellState.toggleClipboard();
                                 } else if (modelData.id === "movedock") {
                                     Theme.toggleDockPosition();
-                                } else {
-                                    Theme.toggleTheme();
                                 }
                             }
                         }

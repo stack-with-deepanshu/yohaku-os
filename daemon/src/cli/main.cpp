@@ -56,7 +56,7 @@ QString resolveYohakuShellDir() {
 }
 
 void printHelp(QTextStream& out) {
-    out << "YohakuOS CLI (yohaku 1.4)\n\n"
+    out << "YohakuOS CLI (yohaku 1.7)\n\n"
         << "Usage:\n"
         << "  yohaku status [--system]        Show YohakuOS DE, compositor, theme & snapshot status\n"
         << "  yohaku theme <twilight|sakura|mineral|moss|toggle|wallpaper <path>>\n"
@@ -67,6 +67,13 @@ void printHelp(QTextStream& out) {
         << "                                Switch MangoWC layout for active workspace\n"
         << "  yohaku set <key> <jsonValue>  Update any dotted setting key cleanly\n"
         << "  yohaku settings                 Launch Unified Control Hub (yohaku-hub)\n"
+        << "  yohaku notes                    Launch YohakuOS Markdown Notes (yohaku-notes)\n"
+        << "  yohaku preview [--toggle] <path>\n"
+        << "                                Open system-wide Spacebar Quick Look preview\n"
+        << "  yohaku clipboard                Toggle Global Clipboard history popup (SUPER+V)\n"
+        << "  yohaku mission                  Toggle Mission Control (all open windows)\n"
+        << "  yohaku expose                   Toggle App Expose (focused app windows)\n"
+        << "  yohaku sync-apps                Refresh ~/Applications symlinks & Files bookmark\n"
         << "  yohaku welcome                  Launch First-Boot Welcome & Onboarding Wizard\n"
         << "  yohaku fetch [fastfetch args]   Run YohakuOS Fastfetch with crispy Sixel/Chafa/ASCII logo\n"
         << "  yohaku sound <event>            Play Yohaku system sound (login|screenshot|volume|notify|plug|unplug|test)\n"
@@ -369,6 +376,50 @@ int main(int argc, char* argv[]) {
 
     if (cmd == QStringLiteral("settings")) {
         return QProcess::startDetached(QStringLiteral("yohaku-hub"), {}) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("notes")) {
+        const QString bin = QStandardPaths::findExecutable(QStringLiteral("yohaku-notes"));
+        return (!bin.isEmpty()
+                    ? QProcess::startDetached(bin, {})
+                    : QProcess::startDetached(QStringLiteral("yohaku-hub"), {QStringLiteral("--notes")}))
+                   ? 0
+                   : 1;
+    }
+
+    if (cmd == QStringLiteral("preview")) {
+        QStringList pArgs = args.mid(2);
+        if (pArgs.isEmpty()) {
+            err << "Usage: yohaku preview [--toggle] <path>\n";
+            return 1;
+        }
+        const QString bin = QStandardPaths::findExecutable(QStringLiteral("yohaku-preview"));
+        if (!bin.isEmpty()) {
+            return QProcess::startDetached(bin, pArgs) ? 0 : 1;
+        }
+        QStringList hubArgs{QStringLiteral("--preview")};
+        hubArgs.append(pArgs);
+        return QProcess::startDetached(QStringLiteral("yohaku-hub"), hubArgs) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("sync-apps")) {
+        const QString env = qEnvironmentVariable("XDG_CONFIG_HOME");
+        const QString cfg = env.isEmpty() ? (QDir::homePath() + QStringLiteral("/.config")) : env;
+        return yohaku::TokenSync::syncApplicationsFolder(QDir::homePath(), cfg) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("clipboard") || cmd == QStringLiteral("mission") || cmd == QStringLiteral("expose")) {
+        const QString ipcMethod =
+            (cmd == QStringLiteral("clipboard")) ? QStringLiteral("toggleClipboard")
+            : (cmd == QStringLiteral("mission")) ? QStringLiteral("toggleMissionControl")
+                                                 : QStringLiteral("toggleAppExpose");
+        return QProcess::startDetached(resolveQuickshellBin(),
+                                       {QStringLiteral("ipc"), QStringLiteral("--any-display"),
+                                        QStringLiteral("-p"), resolveYohakuShellDir(),
+                                        QStringLiteral("call"), QStringLiteral("yohaku"),
+                                        ipcMethod})
+                   ? 0
+                   : 1;
     }
 
     if (cmd == QStringLiteral("welcome")) {

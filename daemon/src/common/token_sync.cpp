@@ -5,9 +5,11 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMap>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 
 namespace yohaku {
@@ -82,15 +84,16 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
     }
     QString text = QString::fromUtf8(f.readAll());
     f.close();
-    if (text.contains(QStringLiteral("yohaku-config-v1.5.0"))) {
+    if (text.contains(QStringLiteral("yohaku-config-v1.7.0"))) {
         return;
     }
 
-    // Normalize legacy always_show_group_bar / floating_titlebar defaults:
+    // Normalize legacy always_show_group_bar / floating_titlebar / tag_num defaults:
     // Yohaku SSD only applies when allow_csd==0 (patch 0004), so always_show_group_bar=1 gives
     // consistent Yohaku frames to SSD apps (including foot) without doubling CSD apps.
     text.replace(QRegularExpression(QStringLiteral("(?m)^always_show_group_bar=0$")), QStringLiteral("always_show_group_bar=1"));
     text.replace(QRegularExpression(QStringLiteral("(?m)^floating_titlebar=0$")), QStringLiteral("floating_titlebar=1"));
+    text.replace(QRegularExpression(QStringLiteral("(?m)^tag_num=6$")), QStringLiteral("tag_num=1"));
 
     // Strip stale rules/shortcuts we are replacing cleanly (prevents conflict_check nag banners)
     QStringList kept;
@@ -101,20 +104,29 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
             t.startsWith(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")) ||
             t.startsWith(QStringLiteral("bind=SUPER+SHIFT,3,spawn,yohaku screenshot")) ||
             t.startsWith(QStringLiteral("bind=SUPER+SHIFT,4,spawn,yohaku screenshot")) ||
+            t.startsWith(QStringLiteral("bind=SUPER,v,spawn,yohaku clipboard")) ||
             t.startsWith(QStringLiteral("bind=NONE,XF86Audio")) ||
             t.startsWith(QStringLiteral("bind=NONE,XF86MonBrightness")) ||
+            t.startsWith(QStringLiteral("gesturebind=none,up,3,")) ||
+            t.startsWith(QStringLiteral("gesturebind=none,down,3,")) ||
             t.contains(QStringLiteral("layer_name:yohaku-screenshot")) ||
             t.contains(QStringLiteral("layer_name:yohaku-dismiss")) ||
+            t.contains(QStringLiteral("layer_name:yohaku-clipboard")) ||
+            t.contains(QStringLiteral("layer_name:yohaku-mission-control")) ||
+            t.contains(QStringLiteral("layer_name:yohaku-startup-splash")) ||
             (t.startsWith(QStringLiteral("window_rule=")) &&
              (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("allow_csd:0")) ||
               t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")) ||
               t.contains(QStringLiteral("yohaku-welcome")) || t.contains(QStringLiteral("ScreenCastPicker")) ||
+              t.contains(QStringLiteral("yohaku-notes")) || t.contains(QStringLiteral("yohaku-preview")) ||
               t.contains(QStringLiteral("NautilusPreviewer")) || t.contains(QStringLiteral("footclient")))) ||
             (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
             t.startsWith(QStringLiteral("# YohakuOS 1.3")) ||
             t.startsWith(QStringLiteral("# yohaku-config-v1.3")) ||
             t.startsWith(QStringLiteral("# yohaku-config-v1.4")) ||
-            t.startsWith(QStringLiteral("# yohaku-config-v1.5"))) {
+            t.startsWith(QStringLiteral("# yohaku-config-v1.5")) ||
+            t.startsWith(QStringLiteral("# yohaku-config-v1.6")) ||
+            t.startsWith(QStringLiteral("# yohaku-config-v1.7"))) {
             continue;
         }
         kept.append(line);
@@ -122,8 +134,8 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 
     QString out = kept.join(QLatin1Char('\n')).trimmed();
     out += QStringLiteral(
-        "\n\n# yohaku-config-v1.5.0 — Unified Yohaku SSD/CSD Rules, Welcome/Picker, Previewer, Hardware OSD & Theme Hook\n"
-        "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub|yohaku-welcome|org\\.yohaku\\.Welcome)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "\n\n# yohaku-config-v1.7.0 — Unified Yohaku Rules, Notes/Preview/Clipboard, Mission Control & Theme Hook\n"
+        "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub|yohaku-welcome|org\\.yohaku\\.Welcome|yohaku-notes|org\\.yohaku\\.Notes|yohaku-preview|org\\.yohaku\\.Preview)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "window_rule=app_id:^(yohaku-screencast-picker|org\\.yohaku\\.ScreenCastPicker)$,is_floating:1,allow_csd:1,ignore_maximize:1,ignore_minimize:1\n"
         "window_rule=app_id:^(org\\.gnome\\.NautilusPreviewer|sushi)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "window_rule=app_id:^(foot|footclient)$,allow_csd:0,ignore_maximize:0,ignore_minimize:0\n"
@@ -132,14 +144,20 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
         "bind=SUPER+SHIFT,s,spawn,yohaku screenshot\n"
         "bind=SUPER+SHIFT,3,spawn,yohaku screenshot full\n"
         "bind=SUPER+SHIFT,4,spawn,yohaku screenshot region\n"
+        "bind=SUPER,v,spawn,yohaku clipboard\n"
         "bind=NONE,XF86AudioRaiseVolume,spawn,yohaku osd vol-up\n"
         "bind=NONE,XF86AudioLowerVolume,spawn,yohaku osd vol-down\n"
         "bind=NONE,XF86AudioMute,spawn,yohaku osd vol-mute\n"
         "bind=NONE,XF86AudioMicMute,spawn,yohaku osd mic-mute\n"
         "bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up\n"
         "bind=NONE,XF86MonBrightnessDown,spawn,yohaku osd bright-down\n"
+        "gesturebind=none,up,3,spawn,yohaku mission\n"
+        "gesturebind=none,down,3,spawn,yohaku expose\n"
         "layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:1,layer_name:yohaku-screenshot\n"
+        "layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:0,layer_name:yohaku-clipboard\n"
+        "layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:0,layer_name:yohaku-mission-control\n"
         "layer_rule=no_shadow:1,no_blur:1,no_animation:1,layer_name:yohaku-dismiss\n"
+        "layer_rule=no_shadow:1,no_blur:1,no_animation:1,layer_name:yohaku-startup-splash\n"
         "\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
     writeTextAtomic(confPath, out.toUtf8());
 }
@@ -199,7 +217,89 @@ QString TokenSync::toHexRgbaMango(const QString& cssHex, const QString& alpha) {
     return QStringLiteral("0x00652Cff");
 }
 
-QString TokenSync::generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal) {
+static QString gtkWindowControlsCss(bool forGtk4) {
+    QString css = forGtk4 ? QStringLiteral(R"(/* YohakuOS Unified Headerbar Window Controls (GTK4 / libadwaita) */
+headerbar windowcontrols > button,
+windowcontrols > button,
+headerbar button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 8px 3px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  color: #FFFFFF;
+  -gtk-icon-size: 10px;
+  transition: all 120ms ease-out;
+}
+
+headerbar windowcontrols > button > image,
+windowcontrols > button > image,
+headerbar button.titlebutton > image {
+  min-width: 10px;
+  min-height: 10px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: #FFFFFF;
+  -gtk-icon-size: 10px;
+  margin: 0;
+  padding: 0;
+})") : QStringLiteral(R"(/* YohakuOS Unified Headerbar Window Controls (GTK3) */
+headerbar windowcontrols > button,
+headerbar button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 6px 3px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  color: #FFFFFF;
+  transition: all 120ms ease-out;
+}
+
+headerbar windowcontrols > button > image,
+headerbar button.titlebutton > image {
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  color: #FFFFFF;
+  -gtk-icon-transform: scale(0.75);
+  margin: 0;
+  padding: 0;
+})");
+
+    struct ControlColor {
+        const char* cls;
+        const char* baseHex;
+        const char* hoverHex;
+    };
+    static constexpr ControlColor kControls[] = {
+        {"minimize", "#F59E0B", "#FBBF24"},
+        {"maximize", "#10B981", "#34D399"},
+        {"close",    "#F43F5E", "#FB7185"},
+    };
+    for (const ControlColor& c : kControls) {
+        const QString cls = QString::fromLatin1(c.cls);
+        const QString selectors = forGtk4
+            ? QStringLiteral("headerbar windowcontrols > button.%1,\nwindowcontrols > button.%1,\nheaderbar button.titlebutton.%1").arg(cls)
+            : QStringLiteral("headerbar windowcontrols > button.%1,\nheaderbar button.titlebutton.%1").arg(cls);
+        const QString hoverSelectors = forGtk4
+            ? QStringLiteral("headerbar windowcontrols > button.%1:hover,\nwindowcontrols > button.%1:hover,\nheaderbar button.titlebutton.%1:hover").arg(cls)
+            : QStringLiteral("headerbar windowcontrols > button.%1:hover,\nheaderbar button.titlebutton.%1:hover").arg(cls);
+        css += QStringLiteral("\n\n%1 {\n  background-color: %2;\n}\n%3 {\n  background-color: %4;\n  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);\n}")
+                   .arg(selectors, QString::fromLatin1(c.baseHex), hoverSelectors, QString::fromLatin1(c.hoverHex));
+    }
+    return css;
+}
+
+QString TokenSync::generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal, bool forGtk4) {
     const QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
     const int radius = app.value(QStringLiteral("windowRadius")).toInt(14);
     const QString uiFont = app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora"));
@@ -262,58 +362,7 @@ button.suggested-action {
   border-color: %1;
 }
 
-/* YohakuOS Unified Headerbar Window Controls (GTK3 & GTK4/libadwaita) */
-headerbar windowcontrols > button,
-headerbar button.titlebutton {
-  min-width: 18px;
-  min-height: 18px;
-  padding: 0;
-  margin: 0 3px;
-  border-radius: 9999px;
-  border: none;
-  box-shadow: none;
-  color: #FFFFFF;
-  -gtk-icon-size: 11px;
-  transition: all 120ms ease-out;
-}
-
-headerbar windowcontrols > button > image,
-headerbar button.titlebutton > image {
-  color: #FFFFFF;
-  -gtk-icon-size: 11px;
-  margin: 0;
-  padding: 0;
-}
-
-headerbar windowcontrols > button.minimize,
-headerbar button.titlebutton.minimize {
-  background-color: #F59E0B;
-}
-headerbar windowcontrols > button.minimize:hover,
-headerbar button.titlebutton.minimize:hover {
-  background-color: #FBBF24;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}
-
-headerbar windowcontrols > button.maximize,
-headerbar button.titlebutton.maximize {
-  background-color: #10B981;
-}
-headerbar windowcontrols > button.maximize:hover,
-headerbar button.titlebutton.maximize:hover {
-  background-color: #34D399;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}
-
-headerbar windowcontrols > button.close,
-headerbar button.titlebutton.close {
-  background-color: #F43F5E;
-}
-headerbar windowcontrols > button.close:hover,
-headerbar button.titlebutton.close:hover {
-  background-color: #FB7185;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
-}
+/* @YOHAKU_WINDOW_CONTROLS@ */
 
 /* Custom YohakuOS Pill Sliders (GtkScale) */
 scale trough {
@@ -372,7 +421,8 @@ scrollbar slider {
              uiFont)
         .arg(fontSize)
         .arg(radius)
-        .arg(borderCol, pal.surfaceContainer, pal.surfaceHighest, pal.outline);
+        .arg(borderCol, pal.surfaceContainer, pal.surfaceHighest, pal.outline)
+        .replace(QStringLiteral("/* @YOHAKU_WINDOW_CONTROLS@ */"), gtkWindowControlsCss(forGtk4));
 }
 
 bool TokenSync::writeShellTokens(const QJsonObject& settings, const YohakuPalette& pal) const {
@@ -625,6 +675,24 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         .arg(app.value(QStringLiteral("cursorTheme")).toString(QStringLiteral("Yohaku-Cursor")))
         .arg(app.value(QStringLiteral("cursorSize")).toInt(24));
 
+    const QJsonObject sh = settings.value(QStringLiteral("shell")).toObject();
+    int wsCount = sh.value(QStringLiteral("workspaceCount")).toInt(-1);
+    if (wsCount < 1) {
+        wsCount = win.value(QStringLiteral("workspaceCount")).toInt(1);
+    }
+    wsCount = qBound(1, wsCount, 9);
+
+    content += QStringLiteral(
+        "\n# Dynamic Workspace Count & Lightweight 4-Finger Overview\n"
+        "tag_num=%1\n"
+        "overview_gap_inner=8\n"
+        "overview_gap_outer=20\n"
+        "workspace_overview_gap=10\n"
+        "workspace_overview_unfocused_dim_opacity=0.10\n"
+        "animation_duration_workspace_overview_open=180\n"
+        "animation_duration_workspace_overview_close=140\n")
+        .arg(wsCount);
+
     const QJsonArray customShortcuts = win.value(QStringLiteral("customShortcuts")).toArray();
     if (!customShortcuts.isEmpty()) {
         content += QStringLiteral("\n# User Custom Keyboard Shortcuts\n");
@@ -745,14 +813,15 @@ bool TokenSync::writeGtkThemes(const QJsonObject& settings, const YohakuPalette&
         .arg(cursorSize)
         .arg(pal.isDark ? 1 : 0);
 
-    const QByteArray cssBytes = generateGtkCss(settings, pal).toUtf8();
+    const QByteArray gtk3CssBytes = generateGtkCss(settings, pal, false).toUtf8();
+    const QByteArray gtk4CssBytes = generateGtkCss(settings, pal, true).toUtf8();
     const QByteArray iniBytes = settingsIni.toUtf8();
 
     const QString cfg = xdgConfigHome();
     bool ok = true;
-    ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-3.0/gtk.css"), cssBytes);
+    ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-3.0/gtk.css"), gtk3CssBytes);
     ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-3.0/settings.ini"), iniBytes);
-    ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-4.0/gtk.css"), cssBytes);
+    ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-4.0/gtk.css"), gtk4CssBytes);
     ok &= writeTextAtomic(cfg + QStringLiteral("/gtk-4.0/settings.ini"), iniBytes);
     return ok;
 }
@@ -1042,16 +1111,15 @@ bool TokenSync::writeGreeterConfig(const QJsonObject& settings, const YohakuPale
              app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")),
              app.value(QStringLiteral("fontMono")).toString(QStringLiteral("Red Hat Mono")));
 
-    QSaveFile f(sddmUserConf);
+    // Write in-place (never QSaveFile) because /usr/share/sddm/themes/yohaku-sddm is root-owned 0755
+    // while theme.conf.user itself is pre-created writable for desktop theme persistence across logout/login.
+    QFile f(sddmUserConf);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return true;
     }
     f.write(conf.toUtf8());
-    if (f.commit()) {
-        QFile::setPermissions(sddmUserConf, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
-                                            QFileDevice::ReadGroup | QFileDevice::WriteGroup |
-                                            QFileDevice::ReadOther);
-    }
+    f.flush();
+    f.close();
     return true;
 }
 
@@ -1106,6 +1174,174 @@ void TokenSync::triggerMangoReload() const {
     QProcess::startDetached(QStringLiteral("mmsg"), {QStringLiteral("dispatch"), QStringLiteral("reload_config")});
 }
 
+bool TokenSync::syncApplicationsFolder(const QString& homeDir,
+                                      const QString& gtkConfigDir,
+                                      const QStringList& appDirsOverride) {
+    if (homeDir.isEmpty()) {
+        return false;
+    }
+
+    const QString appsDir = homeDir + QStringLiteral("/Applications");
+    QDir().mkpath(appsDir);
+
+    const QStringList searchDirs = !appDirsOverride.isEmpty() ? appDirsOverride : QStringList{
+        QStringLiteral("/usr/share/applications"),
+        QStringLiteral("/usr/local/share/applications"),
+        QStringLiteral("/var/lib/snapd/desktop/applications"),
+        QStringLiteral("/var/lib/flatpak/exports/share/applications"),
+        homeDir + QStringLiteral("/.local/share/flatpak/exports/share/applications"),
+        homeDir + QStringLiteral("/.local/share/applications"),
+    };
+
+    struct DesktopMeta {
+        QString desktopId;
+        QString targetPath;
+        QString displayName;
+    };
+    QMap<QString, DesktopMeta> discovered;
+
+    for (const QString& dirPath : searchDirs) {
+        const QDir dir(dirPath);
+        if (!dir.exists()) {
+            continue;
+        }
+        const QFileInfoList entries = dir.entryInfoList(
+            {QStringLiteral("*.desktop")}, QDir::Files | QDir::Readable, QDir::Name);
+        for (const QFileInfo& fi : entries) {
+            QFile f(fi.absoluteFilePath());
+            if (!f.open(QIODevice::ReadOnly)) {
+                continue;
+            }
+            const QString raw = QString::fromUtf8(f.readAll());
+            bool inEntry = false;
+            bool skip = false;
+            bool isApp = false;
+            QString execCmd;
+            QString dispName;
+            for (const QString& line : raw.split(QLatin1Char('\n'))) {
+                const QString t = line.trimmed();
+                if (t.isEmpty() || t.startsWith(QLatin1Char('#'))) {
+                    continue;
+                }
+                if (t.startsWith(QLatin1Char('['))) {
+                    if (t == QStringLiteral("[Desktop Entry]")) {
+                        inEntry = true;
+                        continue;
+                    }
+                    if (inEntry) {
+                        break;
+                    }
+                    continue;
+                }
+                if (!inEntry) {
+                    continue;
+                }
+                const int eq = t.indexOf(QLatin1Char('='));
+                if (eq <= 0) {
+                    continue;
+                }
+                const QString key = t.left(eq).trimmed();
+                const QString val = t.mid(eq + 1).trimmed();
+                if (key == QStringLiteral("Type")) {
+                    isApp = (val == QStringLiteral("Application"));
+                } else if (key == QStringLiteral("NoDisplay") || key == QStringLiteral("Hidden")) {
+                    if (val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0) {
+                        skip = true;
+                    }
+                } else if (key == QStringLiteral("Name") && dispName.isEmpty()) {
+                    dispName = val;
+                } else if (key == QStringLiteral("Exec") && execCmd.isEmpty()) {
+                    execCmd = val;
+                }
+            }
+            const QString desktopId = fi.fileName();
+            if (skip || !isApp || execCmd.isEmpty()) {
+                discovered.remove(desktopId);
+                continue;
+            }
+            if (dispName.isEmpty()) {
+                dispName = fi.completeBaseName();
+            }
+            discovered.insert(desktopId, DesktopMeta{desktopId, fi.absoluteFilePath(), dispName});
+        }
+    }
+
+    QMap<QString, QString> desiredLinks; // symlinkPath -> targetPath
+    QSet<QString> usedNames;
+    for (auto it = discovered.cbegin(); it != discovered.cend(); ++it) {
+        QString clean = it->displayName;
+        clean.replace(QLatin1Char('/'), QLatin1Char('-'));
+        clean.replace(QLatin1Char('\\'), QLatin1Char('-'));
+        clean.remove(QLatin1Char('\0'));
+        clean = clean.trimmed();
+        if (clean.isEmpty()) {
+            clean = QFileInfo(it->desktopId).completeBaseName();
+        }
+        QString linkName = clean + QStringLiteral(".desktop");
+        if (usedNames.contains(linkName.toLower())) {
+            const QString stem = QFileInfo(it->desktopId).completeBaseName();
+            linkName = clean + QStringLiteral(" (") + stem + QStringLiteral(").desktop");
+        }
+        usedNames.insert(linkName.toLower());
+        desiredLinks.insert(appsDir + QLatin1Char('/') + linkName, it->targetPath);
+    }
+
+    const QFileInfoList existing = QDir(appsDir).entryInfoList(
+        QDir::Files | QDir::System | QDir::Hidden | QDir::NoDotAndDotDot);
+    for (const QFileInfo& fi : existing) {
+        if (!fi.isSymLink()) {
+            continue;
+        }
+        const QString p = fi.absoluteFilePath();
+        const QString desiredTarget = desiredLinks.value(p);
+        if (desiredTarget.isEmpty() || !fi.exists() || fi.symLinkTarget() != desiredTarget) {
+            QFile::remove(p);
+        }
+    }
+
+    for (auto it = desiredLinks.cbegin(); it != desiredLinks.cend(); ++it) {
+        const QFileInfo fi(it.key());
+        if (fi.exists() || fi.isSymLink()) {
+            if (fi.isSymLink() && fi.symLinkTarget() == it.value()) {
+                continue;
+            }
+            if (!fi.isSymLink()) {
+                continue;
+            }
+            QFile::remove(it.key());
+        }
+        QFile::link(it.value(), it.key());
+    }
+
+    if (!gtkConfigDir.isEmpty()) {
+        const QString bookmarkPath = gtkConfigDir + QStringLiteral("/gtk-3.0/bookmarks");
+        const QString targetLine = QStringLiteral("file://") + appsDir + QStringLiteral(" Applications");
+        QString existingBookmarks;
+        QFile bf(bookmarkPath);
+        if (bf.open(QIODevice::ReadOnly)) {
+            existingBookmarks = QString::fromUtf8(bf.readAll());
+        }
+        const QStringList lines = existingBookmarks.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        bool hasAppsBookmark = false;
+        for (const QString& ln : lines) {
+            if (ln.startsWith(QStringLiteral("file://") + appsDir)) {
+                hasAppsBookmark = true;
+                break;
+            }
+        }
+        if (!hasAppsBookmark) {
+            QString updated = existingBookmarks.trimmed();
+            if (!updated.isEmpty()) {
+                updated += QLatin1Char('\n');
+            }
+            updated += targetLine + QLatin1Char('\n');
+            writeTextAtomic(bookmarkPath, updated.toUtf8());
+        }
+    }
+
+    return true;
+}
+
 bool TokenSync::applyAll(bool reloadCompositor) const {
     const QJsonObject settings = m_store.loadSettings();
     const YohakuPalette pal = m_store.resolveActivePalette(settings);
@@ -1120,6 +1356,7 @@ bool TokenSync::applyAll(bool reloadCompositor) const {
     ok &= writeTerminalThemes(settings, pal);
     ok &= writePortalConfig();
     ok &= writeGreeterConfig(settings, pal);
+    ok &= syncApplicationsFolder(m_homeDir, xdgConfigHome());
 
     if (reloadCompositor) {
         applyGSettings(settings, pal);

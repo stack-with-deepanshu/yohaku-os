@@ -25,7 +25,10 @@ public:
     bool writeGreeterConfig(const QJsonObject& settings, const YohakuPalette& pal) const;
 
     static QString toHexRgbaMango(const QString& cssHex, const QString& alpha = QStringLiteral("ff"));
-    static QString generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal);
+    static QString generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal, bool forGtk4 = false);
+    static bool syncApplicationsFolder(const QString& homeDir,
+                                       const QString& gtkConfigDir,
+                                       const QStringList& appDirsOverride = {});
     static QStringList buildSwayidleArgs(const QJsonObject& settings);
     static QString detectGpuVendorLabel();
     static QString resolveEffectiveGraphicsProfile(const QJsonObject& settings);

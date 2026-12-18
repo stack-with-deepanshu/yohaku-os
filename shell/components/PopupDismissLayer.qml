@@ -15,6 +15,9 @@ PanelWindow {
         || ShellState.powerMenuOpen
         || ShellState.barMenuOpen
         || ShellState.contextMenuOpen
+        || ShellState.clipboardOpen
+        || ShellState.missionControlOpen
+        || ShellState.appExposeOpen
 
     visible: hasDismissablePopup
 

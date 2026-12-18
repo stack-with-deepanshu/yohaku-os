@@ -60,6 +60,19 @@ PanelWindow {
         const k = ShellState.contextMenuKind;
         const tgt = ShellState.contextMenuTarget;
         if (k === "desktopEntry" && tgt) {
+            const batch = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries : null;
+            if (batch) {
+                return [
+                    { id: "open", icon: "open_in_new", label: `Open ${batch.length} Items`, danger: false },
+                    { id: "preview_entry", icon: "visibility", label: "Quick Look (Space)", danger: false },
+                    { id: "sep", separator: true },
+                    { id: "copy_entry", icon: "content_copy", label: `Copy ${batch.length} Items`, danger: false },
+                    { id: "cut_entry", icon: "content_cut", label: `Cut ${batch.length} Items`, danger: false },
+                    { id: "reset_icon", icon: "restart_alt", label: "Reset Selected Positions", danger: false },
+                    { id: "sep2", separator: true },
+                    { id: "trash", icon: "delete", label: `Move ${batch.length} Items to Trash`, danger: true }
+                ];
+            }
             const arr = [
                 { id: "open", icon: tgt.isDir ? "folder_open" : "open_in_new", label: tgt.isDir ? "Open Folder" : "Open File", danger: false },
                 { id: "preview_entry", icon: "visibility", label: "Quick Look (Space)", danger: false }
@@ -144,15 +157,22 @@ PanelWindow {
         ShellState.contextMenuOpen = false;
 
         if (actId === "open" && tgt) {
-            DesktopItems.openEntry(tgt.path);
+            const batch = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries : null;
+            if (batch) {
+                for (let i = 0; i < batch.length; ++i) DesktopItems.openEntry(batch[i].path);
+            } else {
+                DesktopItems.openEntry(tgt.path);
+            }
         } else if (actId === "preview_entry" && tgt) {
             DesktopItems.previewEntry(tgt.path);
         } else if (actId === "term_dir" && tgt) {
             DesktopItems.openTerminalHere(tgt.path);
         } else if (actId === "copy_entry" && tgt) {
-            DesktopItems.copyEntry(tgt.path);
+            const batch = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries.map(e => e.path) : [tgt.path];
+            DesktopItems.copyEntries(batch);
         } else if (actId === "cut_entry" && tgt) {
-            DesktopItems.cutEntry(tgt.path);
+            const batch = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries.map(e => e.path) : [tgt.path];
+            DesktopItems.cutEntries(batch);
         } else if (actId === "duplicate_entry" && tgt) {
             DesktopItems.duplicateEntry(tgt.name);
         } else if (actId === "paste_desktop") {
@@ -161,10 +181,12 @@ PanelWindow {
             ShellState.openPromptDialog("rename", `Rename "${tgt.name}"`, tgt.name, tgt.name, sname);
         } else if (actId === "reset_icon" && tgt) {
             const copy = Object.assign({}, Theme.desktopIconPositions || {});
-            delete copy[tgt.name];
+            const batch = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries : [tgt];
+            for (let i = 0; i < batch.length; ++i) delete copy[batch[i].name];
             Theme.setSetting("shell.desktopIconPositions", copy);
         } else if (actId === "trash" && tgt) {
-            DesktopItems.trashEntry(tgt.name);
+            const names = (tgt.selectedEntries && tgt.selectedEntries.length > 1) ? tgt.selectedEntries.map(e => e.name) : [tgt.name];
+            DesktopItems.trashEntries(names);
         } else if (actId === "new_folder") {
             ShellState.openPromptDialog("newFolder", "Create Desktop Folder", "New Folder", "", sname);
         } else if (actId === "new_file") {

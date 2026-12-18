@@ -55,6 +55,41 @@ Scope {
         }
     }
 
+    function activateNotificationCard(notif: var): void {
+        if (!notif) return;
+        const acts = notif.actions || [];
+        for (let i = 0; i < acts.length; ++i) {
+            if (acts[i].identifier === "default") {
+                acts[i].invoke();
+                ShellState.notificationsOpen = false;
+                notifScope.toastActive = false;
+                return;
+            }
+        }
+        const appHint = String(notif.desktopEntry || notif.appName || "").toLowerCase();
+        if (appHint !== "") {
+            const tls = ToplevelManager.toplevels.values || [];
+            for (let i = 0; i < tls.length; ++i) {
+                const aid = String(tls[i].appId || "").toLowerCase();
+                if (aid !== "" && (aid === appHint || aid.includes(appHint) || appHint.includes(aid))) {
+                    if (tls[i].minimized) tls[i].minimized = false;
+                    tls[i].activate();
+                    ShellState.notificationsOpen = false;
+                    notifScope.toastActive = false;
+                    return;
+                }
+            }
+        }
+        const sumLower = String(notif.summary || "").toLowerCase();
+        if (appHint.includes("yohaku") && sumLower.includes("screenshot")) {
+            Quickshell.execDetached(["yohaku", "screenshot", "folder"]);
+        } else if (acts.length > 0) {
+            acts[0].invoke();
+        }
+        ShellState.notificationsOpen = false;
+        notifScope.toastActive = false;
+    }
+
     // Live Popup Toasts + Notification History Drawer
     PanelWindow {
         screen: notifScope.screen
@@ -149,10 +184,18 @@ Scope {
                     Layout.fillWidth: true
                     implicitHeight: cardCol.implicitHeight + 24
                     radius: Theme.radiusLg
-                    color: Theme.surfaceLowest
+                    color: cardClickMa.containsMouse ? Theme.surfaceLow : Theme.surfaceLowest
                     border.width: 1
                     border.color: modelData.urgency === NotificationUrgency.Critical
-                                  ? Theme.error : Theme.outlineVariant
+                                  ? Theme.error : (cardClickMa.containsMouse ? Theme.primary : Theme.outlineVariant)
+
+                    MouseArea {
+                        id: cardClickMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: notifScope.activateNotificationCard(modelData)
+                    }
 
                     ColumnLayout {
                         id: cardCol
@@ -160,7 +203,7 @@ Scope {
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.margins: 12
-                        spacing: 4
+                        spacing: 6
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -180,7 +223,10 @@ Scope {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: modelData.dismiss()
+                                    onClicked: (mouse) => {
+                                        mouse.accepted = true;
+                                        modelData.dismiss();
+                                    }
                                 }
                             }
                         }
@@ -203,6 +249,28 @@ Scope {
                             font.pixelSize: 12
                             color: Theme.fgOnSurfaceVariant
                             wrapMode: Text.WordWrap
+                        }
+
+                        Flow {
+                            visible: modelData.actions && modelData.actions.length > 0
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            spacing: 6
+
+                            Repeater {
+                                model: modelData.actions || []
+                                delegate: YohakuChip {
+                                    required property var modelData
+                                    visible: (modelData.text || "") !== ""
+                                    text: modelData.text || "Open"
+                                    active: modelData.identifier === "default"
+                                    onClicked: {
+                                        modelData.invoke();
+                                        ShellState.notificationsOpen = false;
+                                        notifScope.toastActive = false;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

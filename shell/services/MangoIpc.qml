@@ -8,10 +8,7 @@ Singleton {
     id: root
 
     property var tags: [
-        { index: 1, is_active: true, is_urgent: false, client_count: 0, open_as_floating: false, layout: "T" },
-        { index: 2, is_active: false, is_urgent: false, client_count: 0, open_as_floating: false, layout: "DW" },
-        { index: 3, is_active: false, is_urgent: false, client_count: 0, open_as_floating: false, layout: "S" },
-        { index: 4, is_active: false, is_urgent: false, client_count: 0, open_as_floating: true, layout: "T" }
+        { index: 1, is_active: true, is_urgent: false, client_count: 0, open_as_floating: false, layout: "T" }
     ]
     property int activeTagIndex: 1
     property bool isFloatingMode: false

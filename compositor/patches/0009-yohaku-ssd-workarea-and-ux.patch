@@ -1,0 +1,67 @@
+diff --git a/src/animation/client.c b/src/animation/client.c
+index 74d11d2..70d4c34 100644
+--- a/src/animation/client.c
++++ b/src/animation/client.c
+@@ -454,9 +454,10 @@ static int32_t client_ssd_bar_extension(Client *c, struct ivec2 offsets) {
+ 		offsets.height >= c->animation.current.height)
+ 		return 0;
+ 	int32_t raw_top = c->animation.current.y - (int32_t)config.group_bar_height;
++	int32_t min_top = c->mon ? MANGO_MAX(c->mon->m.y, c->mon->w.y) : 0;
+ 	int32_t clamped_top =
+ 		(!c->drag_card_tree && !client_is_ignore_output_clip(c) && c->mon)
+-			? MANGO_MAX(raw_top, c->mon->m.y)
++			? MANGO_MAX(raw_top, min_top)
+ 			: raw_top;
+ 	int32_t cur_top = c->animation.current.y + offsets.y;
+ 	int32_t th = cur_top - clamped_top;
+@@ -602,11 +603,13 @@ void client_draw_group_bar(Client *c, struct ivec2 offsets) {
+ 		tab_x = 0;
+ 		tab_y = -(int32_t)config.group_bar_height;
+ 		top_over = bottom_over = left_over = right_over = 0;
+-	} else if (!client_is_ignore_output_clip(c) && c->mon &&
+-			   tab_y < c->mon->m.y) {
+-		int32_t mon_clip = c->mon->m.y - tab_y;
+-		tab_y = c->mon->m.y;
+-		th -= mon_clip;
++	} else if (!client_is_ignore_output_clip(c) && c->mon) {
++		int32_t work_top = MANGO_MAX(c->mon->m.y, c->mon->w.y);
++		if (tab_y < work_top) {
++			int32_t mon_clip = work_top - tab_y;
++			tab_y = work_top;
++			th -= mon_clip;
++		}
+ 	}
+ 
+ 	if (bottom_over > 0) {
+diff --git a/src/manage/client.c b/src/manage/client.c
+index e430fff..30cb01d 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -1053,6 +1053,16 @@ client_center_geometry(Client *c, Monitor *tm, struct wlr_box geom,
+ 
+ 	tempbox.width = geom.width;
+ 	tempbox.height = geom.height;
++	if (c && client_wants_group_bar(c) && !c->isfullscreen) {
++		int32_t min_body_y = m->w.y + (int32_t)config.group_bar_height;
++		int32_t max_body_h = m->w.height - (int32_t)config.group_bar_height - 2 * m->gappov;
++		if (max_body_h >= 120 && tempbox.height > max_body_h) {
++			tempbox.height = max_body_h;
++		}
++		if (tempbox.y < min_body_y) {
++			tempbox.y = min_body_y;
++		}
++	}
+ 
+ 	if (offsetx != 0) {
+ 		len = (m->w.width - tempbox.width - 2 * m->gappoh) / 2;
+@@ -3656,6 +3666,10 @@ static void client_set_floating_internal(Client *c, int32_t floating,
+ 				c->float_geom =
+ 					client_center_geometry(c, c->mon, c->float_geom, 0, 0);
+ 			}
++			if (c->mon && client_wants_group_bar(c) &&
++				c->float_geom.y < c->mon->w.y + (int32_t)config.group_bar_height) {
++				c->float_geom.y = c->mon->w.y + (int32_t)config.group_bar_height;
++			}
+ 			resize(c, c->float_geom, (ResizeOpts){.interact = 0});
+ 		} else {
+ 			resize(c, target_box, (ResizeOpts){.interact = 0});
