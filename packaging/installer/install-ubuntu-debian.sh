@@ -120,6 +120,7 @@ bash "${REPO_ROOT}/compositor/scripts/build-compositor.sh"
 bash "${REPO_ROOT}/packaging/scripts/build-debs.sh"
 if [[ -n "${SUDO_USER:-}" ]]; then
   chown -R "${SUDO_USER}:${SUDO_USER}" "${REPO_ROOT}/dist" || true
+  usermod -aG video "${SUDO_USER}" >/dev/null 2>&1 || true
 fi
 dpkg -i "${REPO_ROOT}"/dist/yohaku-daemon_*.deb \
         "${REPO_ROOT}"/dist/yohaku-hub_*.deb \

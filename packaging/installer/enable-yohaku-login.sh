@@ -44,7 +44,15 @@ if [[ "${CONFIGURE_ONLY}" -eq 0 ]]; then
   apt-get install -y sddm qml6-module-qtquick-layouts libqt6svg6
 fi
 
-mkdir -p /etc/sddm.conf.d
+mkdir -p /etc/sddm.conf.d /var/lib/yohaku/greeter
+if [[ -d /usr/share/sddm/themes/yohaku-sddm ]]; then
+  touch /usr/share/sddm/themes/yohaku-sddm/theme.conf.user
+  if getent group sudo >/dev/null 2>&1; then
+    chgrp sudo /var/lib/yohaku/greeter /usr/share/sddm/themes/yohaku-sddm/theme.conf.user || true
+    chmod 2775 /var/lib/yohaku/greeter || true
+    chmod 0664 /usr/share/sddm/themes/yohaku-sddm/theme.conf.user || true
+  fi
+fi
 rm -f /etc/sddm.conf.d/10-yohaku.conf /etc/sddm.conf.d/10-vayu.conf /etc/sddm.conf.d/99-vayu.conf
 
 # Override any pre-existing theme selection (e.g. Layan in /etc/sddm.conf or kde_settings.conf)

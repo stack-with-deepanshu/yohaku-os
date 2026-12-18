@@ -36,7 +36,50 @@ PanelWindow {
     property bool windowActionsOpen: false
     property var windowActionsAnchorItem: null
     property string syntheticMenuKind: ""
+    property bool switchingMenu: false
     property string dateText: Qt.formatDateTime(new Date(), "ddd MMM d")
+
+    function syncBarMenuState(): void {
+        ShellState.barMenuOpen = topBar.switchingMenu
+            || topBar.yohakuMenuOpen
+            || (topBar.openMenuData !== null && topBar.openMenuAnchorItem !== null)
+            || (topBar.windowActionsOpen && topBar.windowActionsAnchorItem !== null);
+    }
+
+    onYohakuMenuOpenChanged: syncBarMenuState()
+    onOpenMenuDataChanged: syncBarMenuState()
+    onWindowActionsOpenChanged: syncBarMenuState()
+
+    Connections {
+        target: ShellState
+        function onCloseBarMenus(): void {
+            topBar.switchingMenu = false;
+            topBar.yohakuMenuOpen = false;
+            topBar.openMenuData = null;
+            topBar.openMenuAnchorItem = null;
+            topBar.windowActionsOpen = false;
+            topBar.windowActionsAnchorItem = null;
+            topBar.syntheticMenuKind = "";
+            topBar.syncBarMenuState();
+        }
+        function onControlCenterOpenChanged(): void { if (ShellState.controlCenterOpen) ShellState.closeBarMenus(); }
+        function onNotificationsOpenChanged(): void { if (ShellState.notificationsOpen) ShellState.closeBarMenus(); }
+        function onMonitorOpenChanged(): void { if (ShellState.monitorOpen) ShellState.closeBarMenus(); }
+        function onPowerMenuOpenChanged(): void { if (ShellState.powerMenuOpen) ShellState.closeBarMenus(); }
+        function onDrawerOpenChanged(): void { if (ShellState.drawerOpen) ShellState.closeBarMenus(); }
+    }
+
+    Connections {
+        target: GlobalMenuService
+        function onItemsChanged(): void {
+            if (!topBar.openMenuData || !GlobalMenuService.items)
+                return;
+            const curId = topBar.openMenuData.id;
+            const fresh = GlobalMenuService.items.find(it => it && it.id === curId);
+            if (fresh)
+                topBar.openMenuData = fresh;
+        }
+    }
 
     readonly property string activeAppId: {
         if (GlobalMenuService.appName && GlobalMenuService.appName !== "YohakuOS") {
@@ -88,6 +131,12 @@ PanelWindow {
         color: Theme.colorWithAlpha(Theme.outlineVariant, 0.35)
     }
 
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onClicked: ShellState.closeAllPopups()
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 10
@@ -118,11 +167,12 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 6
                     Image {
-                        width: 20
-                        height: 12
-                        source: Theme.brandEmblem
+                        width: 18
+                        height: 18
+                        source: Theme.brandIcon
                         fillMode: Image.PreserveAspectFit
                         smooth: true
+                        mipmap: true
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
@@ -141,10 +191,12 @@ PanelWindow {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        topBar.openMenuData = null;
-                        topBar.windowActionsOpen = false;
-                        topBar.syntheticMenuKind = "";
-                        topBar.yohakuMenuOpen = !topBar.yohakuMenuOpen;
+                        const wasOpen = topBar.yohakuMenuOpen;
+                        ShellState.closeAllPopups();
+                        if (!wasOpen) {
+                            topBar.yohakuMenuOpen = true;
+                            topBar.syncBarMenuState();
+                        }
                     }
                 }
             }
@@ -202,20 +254,31 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                topBar.yohakuMenuOpen = false;
-                                topBar.windowActionsOpen = false;
-                                topBar.syntheticMenuKind = "";
                                 if (modelData.hasChildren) {
-                                    GlobalMenuService.aboutToShow(modelData.id);
-                                    if (topBar.openMenuData && topBar.openMenuData.id === modelData.id) {
-                                        topBar.openMenuData = null;
-                                        topBar.openMenuAnchorItem = null;
-                                    } else {
-                                        topBar.openMenuAnchorItem = gmBtn;
-                                        topBar.openMenuData = modelData;
+                                    const isSame = topBar.openMenuData && topBar.openMenuData.id === modelData.id;
+                                    if (isSame) {
+                                        ShellState.closeAllPopups();
+                                        return;
                                     }
+                                    const targetId = modelData.id;
+                                    const clickedData = modelData;
+                                    ShellState.closeAllPopups();
+                                    GlobalMenuService.aboutToShow(targetId);
+                                    topBar.switchingMenu = true;
+                                    topBar.syncBarMenuState();
+                                    Qt.callLater(() => {
+                                        if (!topBar.switchingMenu || !gmBtn)
+                                            return;
+                                        const fresh = GlobalMenuService.items
+                                            ? GlobalMenuService.items.find(it => it && it.id === targetId)
+                                            : null;
+                                        topBar.switchingMenu = false;
+                                        topBar.openMenuAnchorItem = gmBtn;
+                                        topBar.openMenuData = fresh || clickedData;
+                                        topBar.syncBarMenuState();
+                                    });
                                 } else {
-                                    topBar.openMenuData = null;
+                                    ShellState.closeAllPopups();
                                     GlobalMenuService.activateItem(modelData.id);
                                 }
                             }
@@ -250,16 +313,23 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                topBar.yohakuMenuOpen = false;
-                                topBar.openMenuData = null;
-                                if (synBtn.isOpen) {
-                                    topBar.windowActionsOpen = false;
-                                    topBar.syntheticMenuKind = "";
-                                } else {
-                                    topBar.windowActionsAnchorItem = synBtn;
-                                    topBar.syntheticMenuKind = modelData;
-                                    topBar.windowActionsOpen = true;
+                                const wasSame = topBar.windowActionsOpen && topBar.syntheticMenuKind === modelData;
+                                if (wasSame) {
+                                    ShellState.closeAllPopups();
+                                    return;
                                 }
+                                ShellState.closeAllPopups();
+                                topBar.switchingMenu = true;
+                                topBar.windowActionsAnchorItem = synBtn;
+                                topBar.syntheticMenuKind = modelData;
+                                topBar.syncBarMenuState();
+                                Qt.callLater(() => {
+                                    if (!topBar.switchingMenu || !synBtn)
+                                        return;
+                                    topBar.switchingMenu = false;
+                                    topBar.windowActionsOpen = true;
+                                    topBar.syncBarMenuState();
+                                });
                             }
                         }
                     }
@@ -527,8 +597,13 @@ PanelWindow {
         anchor.item: brandBtn
         anchor.edges: Edges.Bottom | Edges.Left
         anchor.gravity: Edges.Bottom | Edges.Right
-        grabFocus: true
-        onVisibleChanged: if (!visible) topBar.yohakuMenuOpen = false
+        grabFocus: false
+        onVisibleChanged: {
+            if (!visible && !topBar.switchingMenu) {
+                topBar.yohakuMenuOpen = false;
+                topBar.syncBarMenuState();
+            }
+        }
 
         implicitWidth: 232
         implicitHeight: yohakuMenuCol.implicitHeight + 16
@@ -652,11 +727,12 @@ PanelWindow {
         anchor.item: topBar.openMenuAnchorItem
         anchor.edges: Edges.Bottom | Edges.Left
         anchor.gravity: Edges.Bottom | Edges.Right
-        grabFocus: true
+        grabFocus: false
         onVisibleChanged: {
-            if (!visible) {
+            if (!visible && !topBar.switchingMenu) {
                 topBar.openMenuData = null;
                 topBar.openMenuAnchorItem = null;
+                topBar.syncBarMenuState();
             }
         }
 
@@ -753,8 +829,15 @@ PanelWindow {
         anchor.item: topBar.windowActionsAnchorItem
         anchor.edges: Edges.Bottom | Edges.Left
         anchor.gravity: Edges.Bottom | Edges.Right
-        grabFocus: true
-        onVisibleChanged: if (!visible) topBar.windowActionsOpen = false
+        grabFocus: false
+        onVisibleChanged: {
+            if (!visible && !topBar.switchingMenu) {
+                topBar.windowActionsOpen = false;
+                topBar.windowActionsAnchorItem = null;
+                topBar.syntheticMenuKind = "";
+                topBar.syncBarMenuState();
+            }
+        }
 
         implicitWidth: 220
         implicitHeight: winActCol.implicitHeight + 16
@@ -781,6 +864,7 @@ PanelWindow {
                             return [
                                 { id: "new_app", label: topBar.activeAppDisplay !== "YohakuOS" ? `New ${topBar.activeAppDisplay} Window` : "New Files Window", icon: "open_in_new", danger: false },
                                 { id: "new_term", label: "New Terminal (Foot)", icon: "terminal", danger: false },
+                                { id: "open_home", label: "Open Home Folder", icon: "folder_open", danger: false },
                                 { id: "shot", label: "Take Screenshot...", icon: "photo_camera", danger: false },
                                 { id: "settings", label: "System Settings...", icon: "settings", danger: false },
                                 { id: "close", label: "Close Window", icon: "close", danger: true }
@@ -788,9 +872,12 @@ PanelWindow {
                         }
                         if (topBar.syntheticMenuKind === "View") {
                             return [
-                                { id: "full", label: "Toggle Fullscreen", icon: "fullscreen", danger: false },
                                 { id: "overview", label: "Workspace Overview", icon: "space_dashboard", danger: false },
+                                { id: "full", label: "Toggle Fullscreen", icon: "fullscreen", danger: false },
+                                { id: "monitor", label: ShellState.monitorOpen ? "Hide System Monitor" : "Show System Monitor", icon: "monitoring", danger: false },
                                 { id: "mode", label: MangoIpc.isFloatingMode ? "Switch to Hybrid Tile" : "Switch to Free Float", icon: "grid_view", danger: false },
+                                { id: "layout", label: `Cycle Layout (${MangoIpc.activeLayoutName})`, icon: "view_quilt", danger: false },
+                                { id: "dock", label: Theme.dockPosition === "left" ? "Move Dock to Bottom" : "Move Dock to Left", icon: "dock_to_bottom", danger: false },
                                 { id: "theme", label: Theme.isDark ? "Switch to Light Mode" : "Switch to Dark Mode", icon: Theme.isDark ? "light_mode" : "dark_mode", danger: false }
                             ];
                         }
@@ -800,6 +887,7 @@ PanelWindow {
                             { id: "float", label: "Toggle Float / Tile", icon: "filter_none", danger: false },
                             { id: "left", label: "Snap Left Half", icon: "align_horizontal_left", danger: false },
                             { id: "right", label: "Snap Right Half", icon: "align_horizontal_right", danger: false },
+                            { id: "center", label: "Center Floating Window", icon: "center_focus_strong", danger: false },
                             { id: "close", label: "Close Window", icon: "close", danger: true }
                         ];
                     }
@@ -835,7 +923,7 @@ PanelWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                topBar.windowActionsOpen = false;
+                                ShellState.closeAllPopups();
                                 if (modelData.id === "new_app") {
                                     const aid = topBar.activeAppId;
                                     if (aid && aid !== "YohakuOS") {
@@ -846,17 +934,22 @@ PanelWindow {
                                         Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") || "/"]);
                                     }
                                 } else if (modelData.id === "new_term") Quickshell.execDetached(["foot"]);
+                                else if (modelData.id === "open_home") Quickshell.execDetached(["xdg-open", Quickshell.env("HOME") || "/"]);
                                 else if (modelData.id === "shot") ShellState.toggleScreenshot(topBar.modelData.name || "");
                                 else if (modelData.id === "settings") Theme.openSettingsHub();
                                 else if (modelData.id === "full") MangoIpc.toggleFullscreen();
                                 else if (modelData.id === "overview") MangoIpc.toggleOverview();
+                                else if (modelData.id === "monitor") ShellState.monitorOpen = !ShellState.monitorOpen;
                                 else if (modelData.id === "mode") MangoIpc.toggleWorkspaceMode();
+                                else if (modelData.id === "layout") MangoIpc.switchLayout();
+                                else if (modelData.id === "dock") Quickshell.execDetached(["yohaku", "set", "dock.position", Theme.dockPosition === "left" ? "bottom" : "left"]);
                                 else if (modelData.id === "theme") Theme.toggleTheme();
                                 else if (modelData.id === "min") MangoIpc.minimizeFocused();
                                 else if (modelData.id === "max") MangoIpc.maximizeFocused();
                                 else if (modelData.id === "float") MangoIpc.toggleFocusedFloating();
                                 else if (modelData.id === "left") MangoIpc.snapFocused("left");
                                 else if (modelData.id === "right") MangoIpc.snapFocused("right");
+                                else if (modelData.id === "center") Quickshell.execDetached(["mmsg", "dispatch", "centerwin"]);
                                 else if (modelData.id === "close") MangoIpc.closeFocused();
                             }
                         }

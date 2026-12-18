@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Networking
 import Quickshell.Bluetooth
@@ -37,7 +38,49 @@ PanelWindow {
         objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
     }
 
-    property real brightnessPct: 0.8
+    property real brightnessPct: ShellState.brightnessLevel
+
+    function refreshBrightness(): void {
+        if (!brightQueryProc.running)
+            brightQueryProc.running = true;
+    }
+
+    onVisibleChanged: {
+        if (visible)
+            refreshBrightness();
+    }
+
+    Component.onCompleted: refreshBrightness()
+
+    Process {
+        id: brightQueryProc
+        command: [
+            "sh", "-c",
+            "if command -v brightnessctl >/dev/null 2>&1; then "
+            + "pct=$(brightnessctl -m 2>/dev/null | awk -F, '{gsub(\"%\",\"\",$4); if ($4!=\"\") {printf \"%.4f\", $4/100; exit}}'); "
+            + "if [ -n \"$pct\" ]; then printf '%s\\n' \"$pct\"; exit 0; fi; fi; "
+            + "for d in /sys/class/backlight/*; do "
+            + "[ -r \"$d/brightness\" ] && [ -r \"$d/max_brightness\" ] && "
+            + "awk -v c=\"$(cat \"$d/brightness\")\" -v m=\"$(cat \"$d/max_brightness\")\" "
+            + "'BEGIN{if(m>0) printf \"%.4f\\n\", c/m}' && exit 0; done"
+        ]
+        stdout: SplitParser {
+            onRead: (data) => {
+                const v = parseFloat(data.trim());
+                if (!isNaN(v) && v >= 0 && v <= 1) {
+                    ShellState.brightnessLevel = Math.max(0.05, v);
+                }
+            }
+        }
+    }
+
+    Item {
+        width: 1
+        height: 1
+        opacity: 0
+        focus: ShellState.controlCenterOpen
+        Keys.onEscapePressed: ShellState.closeAllPopups()
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -436,7 +479,7 @@ PanelWindow {
                     accentColor: Theme.secondary
                     value: ctrl.brightnessPct
                     onMoved: (val) => {
-                        ctrl.brightnessPct = val;
+                        ShellState.brightnessLevel = val;
                         const pct = Math.max(5, Math.round(val * 100));
                         Quickshell.execDetached(["brightnessctl", "set", `${pct}%`]);
                         ShellState.showOsd("brightness_6", "Brightness", val, true);

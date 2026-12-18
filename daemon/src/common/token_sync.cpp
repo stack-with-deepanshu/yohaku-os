@@ -32,7 +32,7 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
     }
     QString text = QString::fromUtf8(f.readAll());
     f.close();
-    if (text.contains(QStringLiteral("yohaku-config-v1.4.0"))) {
+    if (text.contains(QStringLiteral("yohaku-config-v1.4.1"))) {
         return;
     }
 
@@ -53,6 +53,7 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
             t.startsWith(QStringLiteral("bind=NONE,XF86Audio")) ||
             t.startsWith(QStringLiteral("bind=NONE,XF86MonBrightness")) ||
             t.contains(QStringLiteral("layer_name:yohaku-screenshot")) ||
+            t.contains(QStringLiteral("layer_name:yohaku-dismiss")) ||
             (t.startsWith(QStringLiteral("window_rule=")) &&
              (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")))) ||
             (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
@@ -66,7 +67,7 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 
     QString out = kept.join(QLatin1Char('\n')).trimmed();
     out += QStringLiteral(
-        "\n\n# yohaku-config-v1.4.0 — Integrated CSD Rules, Hardware OSD Keys & Theme Hook\n"
+        "\n\n# yohaku-config-v1.4.1 — Integrated CSD Rules, Hardware OSD Keys, Dismiss Layer & Theme Hook\n"
         "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "window_rule=app_id:^(foot|footclient|firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "bind=NONE,Print,spawn,yohaku screenshot\n"
@@ -80,6 +81,7 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
         "bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up\n"
         "bind=NONE,XF86MonBrightnessDown,spawn,yohaku osd bright-down\n"
         "layer_rule=animation_type_open:fade,animation_type_close:fade,no_shadow:1,no_blur:1,layer_name:yohaku-screenshot\n"
+        "layer_rule=no_shadow:1,no_blur:1,no_animation:1,layer_name:yohaku-dismiss\n"
         "\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
     writeTextAtomic(confPath, out.toUtf8());
 }
@@ -625,6 +627,72 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
     return ok;
 }
 
+bool TokenSync::writeGreeterConfig(const QJsonObject& settings, const YohakuPalette& pal) const {
+    if (m_homeDir != QDir::homePath()) {
+        return true;
+    }
+
+    const QString sddmUserConf = QStringLiteral("/usr/share/sddm/themes/yohaku-sddm/theme.conf.user");
+    const QFileInfo confInfo(sddmUserConf);
+    if (!confInfo.exists() || !confInfo.isWritable()) {
+        return true;
+    }
+
+    const QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
+    QString wp = app.value(QStringLiteral("wallpaperPath")).toString(
+        QStringLiteral("/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"));
+    if (wp.startsWith(QStringLiteral("~/"))) {
+        wp = QDir::homePath() + wp.mid(1);
+    }
+
+    QString greeterBg = wp;
+    if (!wp.startsWith(QStringLiteral("/usr/share/"))) {
+        const QFileInfo wpInfo(wp);
+        const QString greeterDir = QStringLiteral("/var/lib/yohaku/greeter");
+        if (wpInfo.exists() && wpInfo.isFile() && QFileInfo(greeterDir).isWritable()) {
+            const QString ext = wpInfo.suffix().isEmpty() ? QStringLiteral("png") : wpInfo.suffix();
+            const QString dst = greeterDir + QStringLiteral("/live-wallpaper.") + ext;
+            QFile srcFile(wp);
+            if (srcFile.open(QIODevice::ReadOnly)) {
+                QSaveFile out(dst);
+                if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                    out.write(srcFile.readAll());
+                    if (out.commit()) {
+                        QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                                   QFileDevice::ReadGroup | QFileDevice::ReadOther);
+                        greeterBg = dst;
+                    }
+                }
+            }
+        }
+    }
+
+    const QString conf = QStringLiteral(
+        "[General]\n"
+        "background=%1\n"
+        "themeMode=%2\n"
+        "fontDisplay=%3\n"
+        "fontUi=%4\n"
+        "fontMono=%5\n")
+        .arg(greeterBg,
+             pal.id,
+             app.value(QStringLiteral("fontDisplay")).toString(QStringLiteral("Ubuntu Sans")),
+             app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")),
+             app.value(QStringLiteral("fontMono")).toString(QStringLiteral("Red Hat Mono")));
+
+    QSaveFile f(sddmUserConf);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return true;
+    }
+    f.write(conf.toUtf8());
+    if (f.commit()) {
+        QFile::setPermissions(sddmUserConf, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
+                                            QFileDevice::ReadGroup | QFileDevice::WriteGroup |
+                                            QFileDevice::ReadOther);
+    }
+    return true;
+}
+
 void TokenSync::applyGSettings(const QJsonObject& settings, const YohakuPalette& pal) const {
     if (QStandardPaths::findExecutable(QStringLiteral("gsettings")).isEmpty()) {
         return;
@@ -685,6 +753,7 @@ bool TokenSync::applyAll(bool reloadCompositor) const {
     ok &= writeGtkThemes(settings, pal);
     ok &= writeQtPaletteAndCt(settings, pal);
     ok &= writeTerminalThemes(settings, pal);
+    ok &= writeGreeterConfig(settings, pal);
 
     if (reloadCompositor) {
         applyGSettings(settings, pal);

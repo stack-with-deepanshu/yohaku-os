@@ -37,11 +37,22 @@ PanelWindow {
 
     color: "transparent"
 
-    onVisibleChanged: {
+    function syncPromptFocus(): void {
         if (ShellState.promptDialogOpen && isTargetScreen) {
             promptInput.text = ShellState.promptDefaultValue || "";
-            promptInput.forceActiveFocus();
-            promptInput.selectAll();
+            Qt.callLater(() => {
+                promptInput.forceActiveFocus();
+                promptInput.selectAll();
+            });
+        }
+    }
+
+    onVisibleChanged: syncPromptFocus()
+
+    Connections {
+        target: ShellState
+        function onPromptDialogOpenChanged() {
+            ctxWin.syncPromptFocus();
         }
     }
 
@@ -56,6 +67,9 @@ PanelWindow {
                 arr.push({ id: "term_dir", icon: "terminal", label: "Open Terminal Here", danger: false });
             }
             arr.push(
+                { id: "copy_entry", icon: "content_copy", label: "Copy", danger: false },
+                { id: "cut_entry", icon: "content_cut", label: "Cut", danger: false },
+                { id: "duplicate_entry", icon: "file_copy", label: "Duplicate", danger: false },
                 { id: "rename", icon: "edit", label: "Rename...", danger: false },
                 { id: "sep", separator: true },
                 { id: "reset_icon", icon: "restart_alt", label: "Reset Icon Position", danger: false },
@@ -107,6 +121,7 @@ PanelWindow {
         return [
             { id: "new_folder", icon: "create_new_folder", label: "New Folder...", danger: false },
             { id: "new_file", icon: "note_add", label: "New Text File...", danger: false },
+            { id: "paste_desktop", icon: "content_paste", label: "Paste", danger: false },
             { id: "sep", separator: true },
             { id: "term_desktop", icon: "terminal", label: "Open Terminal Here", danger: false },
             { id: "open_files", icon: "folder_open", label: "Open Desktop in Files", danger: false },
@@ -131,6 +146,14 @@ PanelWindow {
             DesktopItems.openEntry(tgt.path);
         } else if (actId === "term_dir" && tgt) {
             DesktopItems.openTerminalHere(tgt.path);
+        } else if (actId === "copy_entry" && tgt) {
+            DesktopItems.copyEntry(tgt.path);
+        } else if (actId === "cut_entry" && tgt) {
+            DesktopItems.cutEntry(tgt.path);
+        } else if (actId === "duplicate_entry" && tgt) {
+            DesktopItems.duplicateEntry(tgt.name);
+        } else if (actId === "paste_desktop") {
+            DesktopItems.pasteToDesktop();
         } else if (actId === "rename" && tgt) {
             ShellState.openPromptDialog("rename", `Rename "${tgt.name}"`, tgt.name, tgt.name, sname);
         } else if (actId === "reset_icon" && tgt) {

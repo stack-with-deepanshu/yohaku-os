@@ -82,7 +82,7 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.0 screenshot + hardware OSD binds
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.1 screenshot, dismiss layer & hardware OSD binds
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
         oldCfg.write("always_show_group_bar=1\nfloating_titlebar=0\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
@@ -91,7 +91,8 @@ private slots:
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.1")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("layer_name:yohaku-dismiss")));
         QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));

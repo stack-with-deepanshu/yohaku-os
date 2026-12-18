@@ -63,6 +63,7 @@ ShellRoot {
             CaelestiaFrame { modelData: screenScope.modelData }
             PowerCornerButton { modelData: screenScope.modelData }
             Dock { modelData: screenScope.modelData }
+            PopupDismissLayer { modelData: screenScope.modelData }
             AppDrawer { modelData: screenScope.modelData }
             ControlPopup { modelData: screenScope.modelData }
             ScreenshotOverlay { modelData: screenScope.modelData }

@@ -1,0 +1,128 @@
+diff --git a/include/mango/manage/client.h b/include/mango/manage/client.h
+index 9f958af..3ec8959 100644
+--- a/include/mango/manage/client.h
++++ b/include/mango/manage/client.h
+@@ -102,6 +102,8 @@ struct Client {
+ 	struct wl_listener destroy;
+ 	struct wl_listener set_title;
+ 	struct wl_listener fullscreen;
++	struct wl_listener request_move;
++	struct wl_listener request_resize;
+ #ifdef XWAYLAND
+ 	struct wl_listener activate;
+ 	struct wl_listener associate;
+@@ -410,6 +412,8 @@ void handle_client_destroy(struct wl_listener *listener, void *data);
+ void handle_client_request_fullscreen(struct wl_listener *listener, void *data);
+ void handle_client_request_maximize(struct wl_listener *listener, void *data);
+ void handle_client_request_minimize(struct wl_listener *listener, void *data);
++void handle_client_request_move(struct wl_listener *listener, void *data);
++void handle_client_request_resize(struct wl_listener *listener, void *data);
+ void handle_client_set_title(struct wl_listener *listener, void *data);
+ void handle_client_activation_request(struct wl_listener *listener, void *data);
+ void pending_kill_client(Client *c);
+diff --git a/src/manage/client.c b/src/manage/client.c
+index b10e1e3..6f21e25 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -2170,6 +2170,10 @@ void handle_new_xdg_toplevel(struct wl_listener *listener, void *data) {
+ 		   handle_client_request_maximize);
+ 	LISTEN(&toplevel->events.request_minimize, &c->minimize,
+ 		   handle_client_request_minimize);
++	LISTEN(&toplevel->events.request_move, &c->request_move,
++		   handle_client_request_move);
++	LISTEN(&toplevel->events.request_resize, &c->request_resize,
++		   handle_client_request_resize);
+ 	LISTEN(&toplevel->events.set_title, &c->set_title, handle_client_set_title);
+ }
+ 
+@@ -2855,6 +2859,8 @@ void handle_client_destroy(struct wl_listener *listener, void *data) {
+ 		wl_list_remove(&c->commit.link);
+ 		wl_list_remove(&c->map.link);
+ 		wl_list_remove(&c->unmap.link);
++		wl_list_remove(&c->request_move.link);
++		wl_list_remove(&c->request_resize.link);
+ 	}
+ 	/*
+ 	 * Decoration listeners are attached to deco->events; wlroots tears down
+@@ -2920,6 +2926,81 @@ void handle_client_request_minimize(struct wl_listener *listener, void *data) {
+ 	}
+ }
+ 
++static bool client_validate_xdg_grab(Client *c, uint32_t serial) {
++	if (!c || !server.seat)
++		return false;
++	struct wlr_surface *focused = server.seat->pointer_state.focused_surface;
++	if (!focused || wlr_surface_get_root_surface(focused) != client_surface(c))
++		return false;
++	return wlr_seat_validate_pointer_grab_serial(server.seat, focused,
++												 serial) ||
++		   wlr_seat_validate_pointer_grab_serial(server.seat, client_surface(c),
++												 serial);
++}
++
++void handle_client_request_move(struct wl_listener *listener, void *data) {
++	Client *c = wl_container_of(listener, c, request_move);
++	struct wlr_xdg_toplevel_move_event *event = data;
++
++	if (!c || !event || !c->mon || c->iskilling || client_is_parked(c) ||
++		c->isfullscreen || client_is_unmanaged(c))
++		return;
++
++	if (client_is_x11(c) || !c->surface.xdg || !c->surface.xdg->initialized ||
++		!client_surface(c)->mapped)
++		return;
++
++	if (!client_validate_xdg_grab(c, event->serial))
++		return;
++
++	if (c->isfloating && c->ismaximizescreen) {
++		client_set_maximize_screen(c, 0, true);
++		if (c->geom.width > 0 &&
++			(server.cursor->x < c->geom.x ||
++			 server.cursor->x >= c->geom.x + c->geom.width)) {
++			c->geom.x = (int32_t)server.cursor->x - c->geom.width / 2;
++		}
++		if (c->geom.height > 0 &&
++			(server.cursor->y < c->geom.y ||
++			 server.cursor->y >= c->geom.y + c->geom.height)) {
++			c->geom.y = MANGO_MAX(c->mon->w.y, (int32_t)server.cursor->y - 18);
++		}
++		c->float_geom = c->geom;
++	}
++
++	if (client_is_group_member(c))
++		client_group_leave(c);
++	client_focus(c, 1);
++	if (pointer_begin_move_resize(c, CurMove, server.cursor->x,
++								  server.cursor->y, 0)) {
++		mango_seat_pointer_notify_clear_focus(server.seat);
++	}
++}
++
++void handle_client_request_resize(struct wl_listener *listener, void *data) {
++	Client *c = wl_container_of(listener, c, request_resize);
++	struct wlr_xdg_toplevel_resize_event *event = data;
++
++	if (!c || !event || !c->mon || c->iskilling || client_is_parked(c) ||
++		c->isfullscreen || c->ismaximizescreen || client_is_unmanaged(c))
++		return;
++
++	if (client_is_x11(c) || !c->surface.xdg || !c->surface.xdg->initialized ||
++		!client_surface(c)->mapped)
++		return;
++
++	if (!client_validate_xdg_grab(c, event->serial))
++		return;
++
++	if (client_is_group_member(c))
++		client_group_leave(c);
++	client_focus(c, 1);
++	if (pointer_begin_move_resize(c, CurResize, server.cursor->x,
++								  server.cursor->y, event->edges)) {
++		mango_seat_pointer_notify_clear_focus(server.seat);
++	}
++}
++
+ void handle_client_set_title(struct wl_listener *listener, void *data) {
+ 	Client *c = wl_container_of(listener, c, set_title);
+ 

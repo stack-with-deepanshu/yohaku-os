@@ -3,6 +3,7 @@ usr/bin/yohaku-session
 usr/share/xdg-desktop-portal/yohaku-portals.conf
 usr/share/applications/yohaku-mimeapps.list
 usr/share/polkit-1/rules.d/90-yohaku-power.rules
+usr/lib/udev/rules.d/90-yohaku-backlight.rules
 usr/lib/systemd/user/yohaku-session.target
 usr/lib/systemd/user/yohakud.service
 usr/lib/systemd/user/yohaku-shell.service

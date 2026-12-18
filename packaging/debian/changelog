@@ -1,3 +1,35 @@
+yohaku-desktop (1.4.1-1) unstable; urgency=high
+
+  * Polish & Stability Bugfix Release:
+    - SDDM & LockScreen visual overhaul: replaced legacy QtQuickControls
+      ComboBox selectors with sleek pill dropdowns (`themes/sddm/yohaku-sddm`),
+      upgraded distorted logos to 1:1 square `yohaku-logo-*.png` icons on
+      TopBar, LockScreen, and SDDM, and restored crisp live wallpapers on
+      both LockScreen and SDDM with automatic greeter sync in `yohakud`.
+    - Desktop folder & clipboard reliability (`DesktopItems.qml`,
+      `DesktopContextMenu.qml`): fixed XDG Desktop resolution, queued shell
+      operations to stop busy-process drops, fixed prompt input keyboard focus,
+      and added Copy/Cut/Duplicate/Paste with Wayland `wl-copy`/`wl-paste`
+      (`x-special/gnome-copied-files`, `text/uri-list`) support.
+    - MangoWC Free-Float CSD move/resize (`0005-yohaku-xdg-request-move-resize.patch`):
+      implemented `xdg_toplevel` `request_move` and `request_resize` handlers
+      with subsurface-aware seat serial validation so Files (Nautilus) and GTK4
+      apps drag freely in Free Float mode.
+    - MangoWC dark-mode / layer-blur crash guard (`0006-yohaku-blur-safety.patch`):
+      added `l->blur` NULL safety in `layer.c`, reused `m->blur` across theme
+      reloads in `reset_blur_params()`, and normalized `always_show_group_bar=0`
+      in `yohaku-theme.default.conf`.
+    - Global Menu & Click-Outside Dismiss (`TopBar.qml`, `PopupDismissLayer.qml`,
+      `ShellState.qml`): added `PopupDismissLayer` (`yohaku-dismiss`), separated
+      `File` / `View` / `Window` menus cleanly, fixed `PopupWindow` re-anchor
+      race when switching menus, and synced async DBusMenu updates.
+    - Brightness Slider Sync & Backlight Udev (`ControlPopup.qml`,
+      `YohakuSlider.qml`, `90-yohaku-backlight.rules`): preserved declarative
+      slider bindings while dragging, synced `ShellState.brightnessLevel` with
+      `brightnessctl` and hardware OSD keys, and installed backlight udev rules.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 14:15:00 +0530
+
 yohaku-desktop (1.4.0-1) unstable; urgency=medium
 
   * COSMIC-parity Desktop Plumbing, Smart Launchpad & Expanded Unified Settings:

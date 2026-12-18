@@ -11,6 +11,13 @@ if [ "$1" = "configure" ]; then
     gtk-update-icon-cache -q /usr/share/icons/Yohaku-Twilight || true
     gtk-update-icon-cache -q /usr/share/icons/hicolor || true
   fi
+  mkdir -p /var/lib/yohaku/greeter
+  touch /usr/share/sddm/themes/yohaku-sddm/theme.conf.user
+  if getent group sudo >/dev/null 2>&1; then
+    chgrp sudo /var/lib/yohaku/greeter /usr/share/sddm/themes/yohaku-sddm/theme.conf.user || true
+    chmod 2775 /var/lib/yohaku/greeter || true
+    chmod 0664 /usr/share/sddm/themes/yohaku-sddm/theme.conf.user || true
+  fi
 fi
 #DEBHELPER#
 exit 0

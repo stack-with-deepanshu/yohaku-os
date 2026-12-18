@@ -29,6 +29,7 @@ override_dh_auto_install:
 	install -Dm644 session/portals/yohaku-portals.conf $(CURDIR)/debian/tmp/usr/share/xdg-desktop-portal/yohaku-portals.conf
 	install -Dm644 session/mime/yohaku-mimeapps.list $(CURDIR)/debian/tmp/usr/share/applications/yohaku-mimeapps.list
 	install -Dm644 session/polkit/90-yohaku-power.rules $(CURDIR)/debian/tmp/usr/share/polkit-1/rules.d/90-yohaku-power.rules
+	install -Dm644 session/udev/90-yohaku-backlight.rules $(CURDIR)/debian/tmp/usr/lib/udev/rules.d/90-yohaku-backlight.rules
 	install -Dm644 session/systemd/user/yohaku-session.target $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-session.target
 	install -Dm644 session/systemd/user/yohakud.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohakud.service
 	install -Dm644 session/systemd/user/yohaku-shell.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-shell.service

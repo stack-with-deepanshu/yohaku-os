@@ -26,8 +26,12 @@ Singleton {
     property string promptTargetName: ""
     property bool locked: false
     property var activeGlobalMenuItem: null
+    property bool barMenuOpen: false
+    property real brightnessLevel: 0.8
     property int unreadNotificationCount: 0
     property string latestNotificationSummary: ""
+
+    signal closeBarMenus()
 
     // Floating OSD State
     property bool osdVisible: false
@@ -47,6 +51,8 @@ Singleton {
         root.osdLabel = label;
         root.osdValue = Math.max(0, Math.min(1, value));
         root.osdHasProgress = hasProgress;
+        if (iconName === "brightness_6" && hasProgress)
+            root.brightnessLevel = root.osdValue;
         root.osdVisible = true;
         osdHideTimer.restart();
     }
@@ -61,6 +67,8 @@ Singleton {
         promptDialogOpen = false;
         screenshotOpen = false;
         activeGlobalMenuItem = null;
+        barMenuOpen = false;
+        closeBarMenus();
     }
 
     function openContextMenu(screenName: string, x: real, y: real, kind: string, target: var): void {

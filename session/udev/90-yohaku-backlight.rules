@@ -1,0 +1,6 @@
+# Grant active local session users (via systemd-logind uaccess) and video group
+# members permission to adjust display and keyboard backlights cleanly.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", RUN+="/bin/chgrp video /sys/class/leds/%k/brightness", RUN+="/bin/chmod g+w /sys/class/leds/%k/brightness"
+SUBSYSTEM=="backlight", TAG+="uaccess"
+SUBSYSTEM=="leds", KERNEL=="*kbd_backlight*", TAG+="uaccess"

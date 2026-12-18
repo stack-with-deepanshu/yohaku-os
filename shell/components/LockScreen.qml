@@ -49,12 +49,18 @@ WlSessionLock {
             anchors.fill: parent
             source: Theme.wallpaperPath.startsWith("/") ? ("file://" + Theme.wallpaperPath) : Theme.wallpaperPath
             fillMode: Image.PreserveAspectCrop
-            opacity: Theme.isDark ? 0.30 : 0.72
+            asynchronous: true
+            smooth: true
+            opacity: Theme.isDark ? 0.94 : 0.98
         }
 
         Rectangle {
             anchors.fill: parent
-            color: Theme.colorWithAlpha(Theme.surface, Theme.isDark ? 0.65 : 0.45)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.colorWithAlpha(Theme.surface, Theme.isDark ? 0.24 : 0.08) }
+                GradientStop { position: 0.5; color: Theme.colorWithAlpha(Theme.surface, Theme.isDark ? 0.14 : 0.04) }
+                GradientStop { position: 1.0; color: Theme.colorWithAlpha(Theme.surface, Theme.isDark ? 0.28 : 0.12) }
+            }
         }
 
         ColumnLayout {
@@ -95,7 +101,7 @@ WlSessionLock {
                 Layout.fillWidth: true
                 implicitHeight: cardCol.implicitHeight + 36
                 radius: Theme.radiusXl
-                color: Theme.colorWithAlpha(Theme.surfaceLowest, 0.92)
+                color: Theme.colorWithAlpha(Theme.surfaceLowest, 0.86)
                 border.width: 1
                 border.color: Theme.outlineVariant
 
@@ -105,24 +111,34 @@ WlSessionLock {
                     anchors.margins: 20
                     spacing: 12
 
-                    Row {
+                    Column {
                         Layout.alignment: Qt.AlignHCenter
                         spacing: 8
-                        Image {
-                            width: 26
-                            height: 15
-                            source: Theme.brandEmblem
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            anchors.verticalCenter: parent.verticalCenter
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 48
+                            height: 48
+                            radius: 14
+                            color: Theme.colorWithAlpha(Theme.primary, 0.14)
+                            border.width: 1
+                            border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.7)
+                            Image {
+                                anchors.centerIn: parent
+                                width: 38
+                                height: 38
+                                source: Theme.brandIcon
+                                fillMode: Image.PreserveAspectFit
+                                mipmap: true
+                                smooth: true
+                            }
                         }
                         Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
                             text: Theme.showUserOnLockScreen ? (Theme.shellCfg.userName || Quickshell.env("USER") || "User") : "Session Locked"
                             font.family: Theme.fontDisplay
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
                             color: Theme.fgOnSurface
-                            anchors.verticalCenter: parent.verticalCenter
                         }
                     }
 

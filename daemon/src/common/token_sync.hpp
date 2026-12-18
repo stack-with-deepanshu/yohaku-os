@@ -21,6 +21,7 @@ public:
     bool writeGtkThemes(const QJsonObject& settings, const YohakuPalette& pal) const;
     bool writeQtPaletteAndCt(const QJsonObject& settings, const YohakuPalette& pal) const;
     bool writeTerminalThemes(const QJsonObject& settings, const YohakuPalette& pal) const;
+    bool writeGreeterConfig(const QJsonObject& settings, const YohakuPalette& pal) const;
 
     static QString toHexRgbaMango(const QString& cssHex, const QString& alpha = QStringLiteral("ff"));
     static QString generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal);

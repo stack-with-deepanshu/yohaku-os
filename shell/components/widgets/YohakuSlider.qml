@@ -18,9 +18,12 @@ Item {
     implicitWidth: 180
     implicitHeight: 28
 
+    property real dragValue: 0.0
+
     readonly property real normValue: {
         const span = Math.max(0.0001, to - from);
-        return Math.max(0, Math.min(1, (value - from) / span));
+        const cur = dragArea.pressed ? dragValue : value;
+        return Math.max(0, Math.min(1, (cur - from) / span));
     }
 
     // Track background
@@ -86,7 +89,7 @@ Item {
         function updateFromX(mx: real): void {
             const ratio = Math.max(0, Math.min(1, mx / Math.max(1, width)));
             const v = root.from + ratio * (root.to - root.from);
-            root.value = v;
+            root.dragValue = v;
             root.moved(v);
         }
 

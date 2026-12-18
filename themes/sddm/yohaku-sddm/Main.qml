@@ -35,22 +35,73 @@ Rectangle {
          : (modeId === "twilight" ? "#100C22"
          : (modeId === "sakura" ? "#FAF7FD" : "#F7FAF8"))
 
+    readonly property string brandIconPath: "/usr/share/yohaku/brand/icons/" + (
+        (modeId === "sakura" || modeId === "mineral")
+            ? "yohaku-icon-mineral.png"
+            : (modeId === "moss" ? "yohaku-icon-moss.png" : "yohaku-icon-scenic.png")
+    )
+    readonly property color pillBg: root.isDark ? Qt.rgba(0.11, 0.09, 0.21, 0.78) : Qt.rgba(0.97, 0.96, 1.0, 0.86)
+    readonly property color cardBg: root.isDark ? Qt.rgba(0.06, 0.05, 0.12, 0.82) : Qt.rgba(0.99, 0.98, 1.0, 0.88)
+
     property int sessionIdx: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
     property int userIdx: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
+    property bool userMenuOpen: false
+    property bool sessionMenuOpen: false
     property string errorText: ""
 
     function performLogin() {
         var idx = userModel.index(root.userIdx, 0);
-        var u = userModel.data(idx, Qt.UserRole + 1) || userModel.lastUser || "";
+        var u = userModel.data(idx, Qt.UserRole + 1) || userProxy.currentText || userModel.lastUser || "";
         root.errorText = "";
         sddm.login(u, passwordField.text, root.sessionIdx);
+    }
+
+    // Hidden model proxies guarantee display names match SDDM C++ roles across versions
+    ComboBox {
+        id: userProxy
+        visible: false
+        width: 0
+        height: 0
+        model: userModel
+        index: root.userIdx
+    }
+
+    ComboBox {
+        id: sessionProxy
+        visible: false
+        width: 0
+        height: 0
+        model: sessionModel
+        index: root.sessionIdx
     }
 
     Image {
         anchors.fill: parent
         source: config.background || "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"
         fillMode: Image.PreserveAspectCrop
-        opacity: root.isDark ? 0.85 : 0.94
+        smooth: true
+        opacity: root.isDark ? 0.95 : 0.98
+    }
+
+    // Subtle atmospheric vignette preserving full live wallpaper clarity
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: root.isDark ? Qt.rgba(0.04, 0.03, 0.09, 0.24) : Qt.rgba(0.98, 0.97, 1.0, 0.08) }
+            GradientStop { position: 0.5; color: root.isDark ? Qt.rgba(0.04, 0.03, 0.09, 0.14) : Qt.rgba(0.98, 0.97, 1.0, 0.04) }
+            GradientStop { position: 1.0; color: root.isDark ? Qt.rgba(0.04, 0.03, 0.09, 0.28) : Qt.rgba(0.98, 0.97, 1.0, 0.12) }
+        }
+    }
+
+    // Outside click dismisses any open dropdown menu
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: {
+            root.userMenuOpen = false;
+            root.sessionMenuOpen = false;
+            passwordField.forceActiveFocus();
+        }
     }
 
     // Subtle Caelestia-style outer frame border around login screen
@@ -78,7 +129,7 @@ Rectangle {
         height: 40
         width: topRow.implicitWidth + 32
         radius: 9999
-        color: root.surfaceLow
+        color: root.pillBg
         border.width: 1
         border.color: root.outlineVariant
 
@@ -112,13 +163,24 @@ Rectangle {
 
     // Center Login Card
     Rectangle {
+        id: loginCard
+        z: (root.userMenuOpen || root.sessionMenuOpen) ? 20 : 1
         anchors.centerIn: parent
-        width: Math.min(390, parent.width - 48)
+        width: Math.min(400, parent.width - 48)
         height: loginCol.implicitHeight + 56
-        radius: 24
-        color: root.surfaceLowest
+        radius: 26
+        color: root.cardBg
         border.width: 1
         border.color: root.outlineVariant
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                root.userMenuOpen = false;
+                root.sessionMenuOpen = false;
+                passwordField.forceActiveFocus();
+            }
+        }
 
         ColumnLayout {
             id: loginCol
@@ -126,24 +188,34 @@ Rectangle {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: 28
-            spacing: 16
+            spacing: 14
 
             Column {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 6
-                Image {
+                spacing: 8
+                Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 68
-                    height: 36
-                    source: "/usr/share/yohaku/brand/logos/yohaku-logo-twilight-emblem.png"
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
+                    width: 64
+                    height: 64
+                    radius: 18
+                    color: Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.14)
+                    border.width: 1
+                    border.color: Qt.rgba(root.outlineVariant.r, root.outlineVariant.g, root.outlineVariant.b, 0.7)
+                    Image {
+                        anchors.centerIn: parent
+                        width: 50
+                        height: 50
+                        source: root.brandIconPath
+                        fillMode: Image.PreserveAspectFit
+                        mipmap: true
+                        smooth: true
+                    }
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "YohakuOS"
                     font.family: config.fontDisplay || "Ubuntu Sans"
-                    font.pixelSize: 26
+                    font.pixelSize: 25
                     font.weight: Font.Bold
                     color: root.primary
                 }
@@ -156,30 +228,148 @@ Rectangle {
                 }
             }
 
-            // User Selector
-            ComboBox {
-                id: userBox
+            // Rounded Pill User Selector (replaces boxy legacy ComboBox)
+            Item {
+                id: userSelectorWrap
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                model: userModel
-                index: root.userIdx
-                color: root.surfaceLow
-                borderColor: root.outlineVariant
-                focusColor: root.primary
-                hoverColor: root.surfaceHigh
-                menuColor: root.surfaceLowest
-                textColor: root.fgOnSurface
-                arrowColor: root.fgOnSurfaceVariant
-                font.family: config.fontUi || "Sora"
-                font.pixelSize: 13
-                onIndexChanged: root.userIdx = index
+                Layout.preferredHeight: 42
+                z: root.userMenuOpen ? 30 : 1
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 14
+                    color: userPillMa.containsMouse || root.userMenuOpen ? root.surfaceHigh : root.surfaceLow
+                    border.width: root.userMenuOpen ? 2 : 1
+                    border.color: root.userMenuOpen ? root.primary : root.outlineVariant
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            radius: 12
+                            color: Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.18)
+                            Text {
+                                anchors.centerIn: parent
+                                text: ((userProxy.currentText || userModel.lastUser || "U").slice(0, 1)).toUpperCase()
+                                font.family: config.fontUi || "Sora"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                color: root.primary
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: userProxy.currentText || userModel.lastUser || "User"
+                            font.family: config.fontUi || "Sora"
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            color: root.fgOnSurface
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: root.userMenuOpen ? "▲" : "▼"
+                            font.pixelSize: 9
+                            color: root.fgOnSurfaceVariant
+                        }
+                    }
+
+                    MouseArea {
+                        id: userPillMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.sessionMenuOpen = false;
+                            root.userMenuOpen = !root.userMenuOpen;
+                        }
+                    }
+                }
+
+                // Rounded Floating User Dropdown Menu
+                Rectangle {
+                    visible: root.userMenuOpen
+                    anchors.top: parent.bottom
+                    anchors.topMargin: 6
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: userDropCol.implicitHeight + 12
+                    radius: 16
+                    color: root.surfaceLowest
+                    border.width: 1
+                    border.color: root.outlineVariant
+                    z: 40
+
+                    Column {
+                        id: userDropCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 6
+                        spacing: 4
+
+                        Repeater {
+                            model: userModel
+                            delegate: Rectangle {
+                                readonly property string labelStr: (typeof model.realName !== "undefined" && model.realName)
+                                                                   ? model.realName
+                                                                   : (typeof model.name !== "undefined" ? model.name : ("User " + (index + 1)))
+                                width: userDropCol.width
+                                height: 36
+                                radius: 11
+                                color: (index === root.userIdx)
+                                       ? Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.16)
+                                       : (uRowMa.containsMouse ? root.surfaceHigh : "transparent")
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: labelStr
+                                        font.family: config.fontUi || "Sora"
+                                        font.pixelSize: 13
+                                        font.weight: index === root.userIdx ? Font.DemiBold : Font.Normal
+                                        color: index === root.userIdx ? root.primary : root.fgOnSurface
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        visible: index === root.userIdx
+                                        text: "●"
+                                        font.pixelSize: 9
+                                        color: root.primary
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: uRowMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.userIdx = index;
+                                        root.userMenuOpen = false;
+                                        passwordField.forceActiveFocus();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Password Input
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
-                radius: 12
+                radius: 14
                 color: root.surfaceLow
                 border.width: passwordField.activeFocus ? 2 : 1
                 border.color: passwordField.activeFocus ? root.primary : root.outlineVariant
@@ -229,28 +419,128 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
+                z: root.sessionMenuOpen ? 30 : 1
 
-                ComboBox {
-                    id: sessionBox
+                Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 38
-                    model: sessionModel
-                    index: root.sessionIdx
-                    color: root.surfaceLow
-                    borderColor: root.outlineVariant
-                    focusColor: root.primary
-                    hoverColor: root.surfaceHigh
-                    menuColor: root.surfaceLowest
-                    textColor: root.fgOnSurface
-                    arrowColor: root.fgOnSurfaceVariant
-                    font.family: config.fontUi || "Sora"
-                    font.pixelSize: 12
-                    onIndexChanged: root.sessionIdx = index
+                    Layout.preferredHeight: 40
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 14
+                        color: sessPillMa.containsMouse || root.sessionMenuOpen ? root.surfaceHigh : root.surfaceLow
+                        border.width: root.sessionMenuOpen ? 2 : 1
+                        border.color: root.sessionMenuOpen ? root.primary : root.outlineVariant
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 12
+                            spacing: 8
+                            Text {
+                                Layout.fillWidth: true
+                                text: sessionProxy.currentText || "YohakuOS"
+                                font.family: config.fontUi || "Sora"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                color: root.fgOnSurface
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: root.sessionMenuOpen ? "▲" : "▼"
+                                font.pixelSize: 9
+                                color: root.fgOnSurfaceVariant
+                            }
+                        }
+
+                        MouseArea {
+                            id: sessPillMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                root.userMenuOpen = false;
+                                root.sessionMenuOpen = !root.sessionMenuOpen;
+                            }
+                        }
+                    }
+
+                    // Rounded Floating Session Dropdown Menu
+                    Rectangle {
+                        visible: root.sessionMenuOpen
+                        anchors.top: parent.bottom
+                        anchors.topMargin: 6
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: sessDropCol.implicitHeight + 12
+                        radius: 16
+                        color: root.surfaceLowest
+                        border.width: 1
+                        border.color: root.outlineVariant
+                        z: 40
+
+                        Column {
+                            id: sessDropCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 6
+                            spacing: 4
+
+                            Repeater {
+                                model: sessionModel
+                                delegate: Rectangle {
+                                    readonly property string sessStr: (typeof model.name !== "undefined" && model.name)
+                                                                      ? model.name
+                                                                      : ("Session " + (index + 1))
+                                    width: sessDropCol.width
+                                    height: 34
+                                    radius: 10
+                                    color: (index === root.sessionIdx)
+                                           ? Qt.rgba(root.primary.r, root.primary.g, root.primary.b, 0.16)
+                                           : (sRowMa.containsMouse ? root.surfaceHigh : "transparent")
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: sessStr
+                                            font.family: config.fontUi || "Sora"
+                                            font.pixelSize: 12
+                                            font.weight: index === root.sessionIdx ? Font.DemiBold : Font.Normal
+                                            color: index === root.sessionIdx ? root.primary : root.fgOnSurface
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            visible: index === root.sessionIdx
+                                            text: "●"
+                                            font.pixelSize: 9
+                                            color: root.primary
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: sRowMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.sessionIdx = index;
+                                            root.sessionMenuOpen = false;
+                                            passwordField.forceActiveFocus();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: unlockLbl.implicitWidth + 28
-                    Layout.preferredHeight: 38
+                    Layout.preferredWidth: unlockLbl.implicitWidth + 32
+                    Layout.preferredHeight: 40
                     radius: 9999
                     color: unlockArea.containsMouse ? Qt.darker(root.primary, 1.08) : root.primary
                     Text {
@@ -282,7 +572,7 @@ Rectangle {
         width: pwrRow.implicitWidth + 24
         height: 44
         radius: 9999
-        color: root.surfaceLow
+        color: root.pillBg
         border.width: 1
         border.color: root.outlineVariant
 
