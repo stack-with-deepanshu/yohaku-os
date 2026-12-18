@@ -78,6 +78,7 @@ ColumnLayout {
 
             // Hybrid Tile / Free Float Tile
             Rectangle {
+                id: modeTile
                 readonly property bool floating: (winCfg.workspaceMode || "hybrid") === "float"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 60
@@ -88,19 +89,19 @@ ColumnLayout {
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 10
                     Text {
-                        text: floating ? "filter_none" : "grid_view"
+                        text: modeTile.floating ? "filter_none" : "grid_view"
                         font.family: "Material Symbols Outlined"; font.pixelSize: 20
                         color: pal.primary || "#00652C"
                     }
                     Column {
                         Layout.fillWidth: true
                         Text { text: "Windowing Mode"; font.family: "Sora"; font.pixelSize: 13; font.weight: Font.DemiBold; color: pal.onSurface || "#181C1B" }
-                        Text { text: floating ? "Free Float" : "Hybrid Tile"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+                        Text { text: modeTile.floating ? "Free Float" : "Hybrid Tile"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
                     }
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                    onClicked: hub.setWorkspaceMode(floating ? "hybrid" : "float")
+                    onClicked: hub.setWorkspaceMode(modeTile.floating ? "hybrid" : "float")
                 }
             }
 

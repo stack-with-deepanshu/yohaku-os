@@ -50,8 +50,8 @@ echo "[yohaku-compositor] Fetching & patching mangowm/mango..."
 if [[ ! -d "${WORK_DIR}/mango/.git" ]]; then
   git clone --depth 1 "https://github.com/mangowm/mango.git" "${WORK_DIR}/mango"
 else
-  git -C "${WORK_DIR}/mango" reset --hard HEAD
-  git -C "${WORK_DIR}/mango" clean -fd
+  git -c safe.directory='*' -C "${WORK_DIR}/mango" reset --hard HEAD
+  git -c safe.directory='*' -C "${WORK_DIR}/mango" clean -fd
 fi
 
 bash "${SCRIPT_DIR}/apply-patches.sh" "${WORK_DIR}/mango"

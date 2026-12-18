@@ -1,0 +1,123 @@
+diff --git a/src/animation/client.c b/src/animation/client.c
+index 35b2b7f..406532f 100644
+--- a/src/animation/client.c
++++ b/src/animation/client.c
+@@ -510,12 +510,17 @@ void client_draw_shadow(Client *c, struct ivec2 offsets) {
+ 	top = MANGO_MIN(top, shadow_box.height);
+ 	bottom = MANGO_MIN(bottom, shadow_box.height);
+ 
++	int32_t shadow_w = GEZERO(shadow_box.width - left - right);
++	int32_t shadow_h = GEZERO(shadow_box.height - top - bottom);
++	if (shadow_w <= 0 || shadow_h <= 0) {
++		wlr_scene_node_set_enabled(&c->shadow->node, false);
++		return;
++	}
++
+ 	wlr_scene_node_set_position(&c->shadow->node, shadow_box.x + left,
+ 								shadow_box.y + top);
+ 
+-	wlr_scene_shadow_set_size(c->shadow,
+-							  GEZERO(shadow_box.width - left - right),
+-							  GEZERO(shadow_box.height - top - bottom));
++	wlr_scene_shadow_set_size(c->shadow, shadow_w, shadow_h);
+ 
+ 	clipped_region.area.x = clipped_region.area.x - left;
+ 	clipped_region.area.y = clipped_region.area.y - top;
+diff --git a/src/animation/layer.c b/src/animation/layer.c
+index 6973072..1928bd7 100644
+--- a/src/animation/layer.c
++++ b/src/animation/layer.c
+@@ -252,7 +252,7 @@ void layer_draw_shadow(LayerSurface *l) {
+ 		return;
+ 
+ 	if (!config.shadows || !config.layer_shadows || l->no_shadow) {
+-		wlr_scene_shadow_set_size(l->shadow, 0, 0);
++		wlr_scene_node_set_enabled(&l->shadow->node, false);
+ 		return;
+ 	}
+ 
+@@ -275,6 +275,13 @@ void layer_draw_shadow(LayerSurface *l) {
+ 		.height = height + 2 * delta,
+ 	};
+ 
++	if (shadow_box.width <= 0 || shadow_box.height <= 0) {
++		wlr_scene_node_set_enabled(&l->shadow->node, false);
++		return;
++	}
++	if (l->scene->node.enabled && !l->shadow->node.enabled)
++		wlr_scene_node_set_enabled(&l->shadow->node, true);
++
+ 	struct wlr_box intersection_box;
+ 	wlr_box_intersection(&intersection_box, &layer_box, &shadow_box);
+ 	intersection_box.x -= config.shadows_position_x;
+diff --git a/src/ipc/ipc.c b/src/ipc/ipc.c
+index a62f1f3..2a00d61 100644
+--- a/src/ipc/ipc.c
++++ b/src/ipc/ipc.c
+@@ -592,7 +592,10 @@ cJSON *build_client_json(Client *c) {
+ 	cJSON_AddStringToObject(obj, "appmenu_service", c->appmenu_service);
+ 	cJSON_AddStringToObject(obj, "appmenu_path", c->appmenu_path);
+ 	cJSON_AddStringToObject(obj, "foreign_toplevel_id",
+-							c->ext_foreign_toplevel->identifier);
++							(c->ext_foreign_toplevel &&
++							 c->ext_foreign_toplevel->identifier)
++								? c->ext_foreign_toplevel->identifier
++								: "");
+ 	cJSON_AddStringToObject(obj, "title", client_get_title(c));
+ 	cJSON_AddStringToObject(obj, "appid", client_get_appid(c));
+ 	cJSON_AddStringToObject(obj, "monitor", client_output_name(c));
+diff --git a/src/manage/client.c b/src/manage/client.c
+index 6f21e25..bace249 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -121,6 +121,8 @@ int32_t toplevel_from_wlr_surface(struct wlr_surface *s, Client **pc,
+ #ifdef XWAYLAND
+ 	if ((xsurface = wlr_xwayland_surface_try_from_wlr_surface(root_surface))) {
+ 		c = xsurface->data;
++		if (!c)
++			return -1;
+ 		type = c->type;
+ 		goto end;
+ 	}
+@@ -129,6 +131,8 @@ int32_t toplevel_from_wlr_surface(struct wlr_surface *s, Client **pc,
+ 	if ((layer_surface =
+ 			 wlr_layer_surface_v1_try_from_wlr_surface(root_surface))) {
+ 		l = layer_surface->data;
++		if (!l)
++			return -1;
+ 		type = LayerShell;
+ 		goto end;
+ 	}
+@@ -152,6 +156,8 @@ int32_t toplevel_from_wlr_surface(struct wlr_surface *s, Client **pc,
+ 			break;
+ 		case WLR_XDG_SURFACE_ROLE_TOPLEVEL:
+ 			c = xdg_surface->data;
++			if (!c)
++				return -1;
+ 			type = c->type;
+ 			goto end;
+ 		case WLR_XDG_SURFACE_ROLE_NONE:
+diff --git a/src/manage/misc.c b/src/manage/misc.c
+index 1021513..e1d3dc8 100644
+--- a/src/manage/misc.c
++++ b/src/manage/misc.c
+@@ -738,6 +738,9 @@ void handle_xdg_decoration_mode_request(struct wl_listener *listener,
+ 										void *data) {
+ 	Client *c = wl_container_of(listener, c, set_decoration_mode);
+ 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
++	if (!c || !deco || !c->decoration || c->type != XDGShell ||
++		!c->surface.xdg)
++		return;
+ 
+ 	if (c->surface.xdg->initialized) {
+ 		// Gets the mode requested by the client.
+@@ -747,6 +750,9 @@ void handle_xdg_decoration_mode_request(struct wl_listener *listener,
+ 		// If the client did not specify one, use the default mode.
+ 		if (!c->allow_csd) {
+ 			requested_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
++		} else if (requested_mode ==
++				   WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_NONE) {
++			requested_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+ 		}
+ 
+ 		wlr_xdg_toplevel_decoration_v1_set_mode(c->decoration, requested_mode);

@@ -173,6 +173,8 @@ ColumnLayout {
                             Image {
                                 anchors.fill: parent
                                 source: modelData.url
+                                sourceSize.width: 320
+                                sourceSize.height: 180
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                             }

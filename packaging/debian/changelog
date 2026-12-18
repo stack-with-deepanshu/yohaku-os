@@ -1,3 +1,23 @@
+yohaku-desktop (1.4.2-1) unstable; urgency=high
+
+  * Compositor & Settings Crash Fixes:
+    - MangoWC xdg-decoration & NULL-dereference safety
+      (`0007-yohaku-xdg-decoration-and-safety.patch`):
+      default unset (`NONE`) decoration requests on `allow_csd:1` clients
+      (including `yohaku-hub` with `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`,
+      Firefox, Chrome, and GTK4/Files) to `CLIENT_SIDE` instead of hitting
+      wlroots `assert(mode != WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_NONE)`; guard
+      unassociated surface `->data` pointers in `toplevel_from_wlr_surface()`
+      and `c->ext_foreign_toplevel` in `build_client_json()`; disable empty
+      shadow scene nodes instead of sizing them to `0x0`.
+    - Build script safety (`build-compositor.sh`): pass `safe.directory='*'`
+      when resetting cached Mango checkouts during root upgrades.
+    - System Settings (`settings-hub`): fix `ControlCenterPage` `modeTile`
+      scope `ReferenceError` and bound 4K wallpaper thumbnail `sourceSize` to
+      prevent excessive GPU/RAM decode pressure when opening Settings.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 15:00:00 +0530
+
 yohaku-desktop (1.4.1-1) unstable; urgency=high
 
   * Polish & Stability Bugfix Release:
