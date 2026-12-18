@@ -3,10 +3,13 @@
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QFile>
+#include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QWindow>
+#include <unistd.h>
 
 namespace {
 
@@ -75,14 +78,85 @@ private:
 int main(int argc, char* argv[]) {
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("yohaku-hub"));
-    app.setApplicationDisplayName(QStringLiteral("System Settings"));
     app.setOrganizationName(QStringLiteral("YohakuOS"));
-    app.setDesktopFileName(QStringLiteral("yohaku-hub"));
 
-    const int sectionReq = parseRequestedSection(app.arguments());
+    const QStringList args = app.arguments();
+    const QString exeName = QFileInfo(args.first()).fileName().toLower();
+    const bool isWelcome = args.contains(QStringLiteral("--welcome")) || exeName.contains(QStringLiteral("welcome"));
+    const bool isPicker = args.contains(QStringLiteral("--screencast-picker")) || exeName.contains(QStringLiteral("screencast-picker"));
+
+    if (isPicker) {
+        app.setApplicationName(QStringLiteral("yohaku-screencast-picker"));
+        app.setApplicationDisplayName(QStringLiteral("Share Screen"));
+        app.setDesktopFileName(QStringLiteral("yohaku-screencast-picker"));
+
+        QStringList candidates;
+        if (!isatty(STDIN_FILENO)) {
+            QFile inFile;
+            if (inFile.open(STDIN_FILENO, QIODevice::ReadOnly)) {
+                const QString raw = QString::fromUtf8(inFile.readAll());
+                for (const QString& ln : raw.split(QLatin1Char('\n'))) {
+                    const QString trimmed = ln.trimmed();
+                    if (!trimmed.isEmpty()) {
+                        candidates.append(trimmed);
+                    }
+                }
+            }
+        }
+
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        yohaku::HubBackend backend;
+        backend.setPickerCandidates(candidates);
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("hub"), &backend);
+        engine.load(QUrl(QStringLiteral("qrc:/qml/ScreenCastPicker.qml")));
+        if (engine.rootObjects().isEmpty()) {
+            return 1;
+        }
+        const int rc = app.exec();
+        return backend.pickerDone() ? rc : 1;
+    }
 
     QDBusConnection bus = QDBusConnection::sessionBus();
+    if (isWelcome) {
+        app.setApplicationName(QStringLiteral("yohaku-welcome"));
+        app.setApplicationDisplayName(QStringLiteral("Welcome to YohakuOS"));
+        app.setDesktopFileName(QStringLiteral("yohaku-welcome"));
+
+        if (bus.isConnected() && !bus.registerService(QStringLiteral("org.yohaku.Welcome"))) {
+            QDBusInterface iface(QStringLiteral("org.yohaku.Welcome"),
+                                 QStringLiteral("/Hub"),
+                                 QStringLiteral("org.yohaku.Hub"),
+                                 bus);
+            if (iface.isValid()) {
+                iface.call(QStringLiteral("Raise"));
+                return 0;
+            }
+        }
+
+        QQuickStyle::setStyle(QStringLiteral("Basic"));
+        yohaku::HubBackend backend;
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("hub"), &backend);
+        engine.load(QUrl(QStringLiteral("qrc:/qml/WelcomeWizard.qml")));
+        if (engine.rootObjects().isEmpty()) {
+            return 1;
+        }
+        HubInstanceBridge bridge(&engine, &backend);
+        if (bus.isConnected()) {
+            bus.registerObject(QStringLiteral("/Hub"),
+                               &bridge,
+                               QDBusConnection::ExportScriptableSlots);
+        }
+        return app.exec();
+    }
+
+    app.setApplicationName(QStringLiteral("yohaku-hub"));
+    app.setApplicationDisplayName(QStringLiteral("System Settings"));
+    app.setDesktopFileName(QStringLiteral("yohaku-hub"));
+
+    const int sectionReq = parseRequestedSection(args);
+
     if (bus.isConnected() && !bus.registerService(QStringLiteral("org.yohaku.Hub"))) {
         QDBusInterface iface(QStringLiteral("org.yohaku.Hub"),
                              QStringLiteral("/Hub"),

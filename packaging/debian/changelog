@@ -1,3 +1,28 @@
+yohaku-desktop (1.5.0-1) unstable; urgency=high
+
+  * Phase 3 Complete DE Polish — YohakuOS Fastfetch, First-Boot Welcome Wizard,
+    System Sound Theme & Wayland ScreenCast Picker:
+    - YohakuOS Fastfetch (`yohaku fetch`, `~/.config/fastfetch/config.jsonc` +
+      Fish integration via `TokenSync`, and `themes/brand/yohaku-logo-ascii.txt`):
+      renders pixel-crisp Sixel/Kitty/Chafa Yohaku logos matching the active
+      theme (`Twilight`, `Sakura`, `Mineral`, `Moss`) in Foot/Wayland terminals
+      and falls back cleanly to custom 4-color Fuji sunrise ASCII art on plain
+      TTYs without ever falling back to Ubuntu's orange logo.
+    - First-Boot Welcome & Onboarding Wizard (`yohaku-welcome` /
+      `yohaku-hub --welcome`, `WelcomeWizard.qml`, `yohaku-welcome.desktop`):
+      5-step live onboarding tour (Welcome, Theme Atmosphere, Windowing/Dock/
+      Sound Ergonomics, Essential Shortcuts, Quick Launch) auto-opened once on
+      first login until `~/.config/yohaku/welcomed` is saved.
+    - System Sound Theme (`yohaku sound <event>`, `SoundDisplayPage.qml` toggle
+      & test buttons, `yohakud` login chime, and `ScreenshotOverlay` shutter):
+      calibrated PipeWire/Pulse audio feedback respecting `soundFeedback` and DND.
+    - Wayland ScreenCast Portal Picker (`yohaku-screencast-picker` /
+      `ScreenCastPicker.qml` + `~/.config/xdg-desktop-portal-wlr/config`):
+      native `chooser_type=dmenu` themed monitor picker for Chromium, Firefox,
+      OBS, and WebRTC screen sharing on Wayland.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 16:00:00 +0530
+
 yohaku-desktop (1.4.4-1) unstable; urgency=high
 
   * Unified Yohaku Window Controls (`–`, `□`, `×`), Display Apply Fix, Desktop Icons & Spacebar Quick Look:

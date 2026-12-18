@@ -28,7 +28,7 @@
 
 <p align="center">
   <a href="packaging/debian/copyright"><img src="https://img.shields.io/badge/license-MIT-00652C.svg" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/release-v1.0.0-1a1533.svg" alt="Release v1.0.0">
+  <img src="https://img.shields.io/badge/release-v1.5.0-1a1533.svg" alt="Release v1.5.0">
   <img src="https://img.shields.io/badge/display-Wayland%20Native-642ab5.svg" alt="Wayland Native">
 </p>
 
@@ -91,7 +91,8 @@ Switch once via **`Super + T`**, the **Unified Control Hub**, or the CLI — and
 2. **Yohaku-Mango Compositor** → `~/.config/mango/yohaku-theme.conf` + live `mmsg dispatch reload_config`
 3. **GTK 3 & GTK 4 / libadwaita** → `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css`, and `gsettings` (`color-scheme`, icons, cursor, fonts)
 4. **Qt 5 & Qt 6 + Custom Style** → `~/.config/yohaku/qt-palette.json`, `qt6ct.conf`, `qt5ct.conf`, powered by `libyohakuqt6.so` (`YohakuProxyStyle`)
-5. **Foot Terminal & Fish Shell** → `~/.config/foot/yohaku.ini` & `~/.config/fish/conf.d/yohaku.fish`
+5. **Foot Terminal, Fish Shell & Fastfetch** → `~/.config/foot/yohaku.ini`, `~/.config/fish/conf.d/yohaku.fish`, & `~/.config/fastfetch/config.jsonc` (crispy Sixel/Chafa/ASCII Yohaku logo via `fastfetch` / `yohaku fetch`)
+6. **Wayland ScreenCast Portal** → `~/.config/xdg-desktop-portal-wlr/config` (`chooser_type=dmenu`, `yohaku-screencast-picker`)
 
 ```bash
 yohaku theme mineral            # Switch the entire DE to Daylight Mineral (Light)
@@ -154,6 +155,9 @@ After installation, select **YohakuOS** on your login screen (SDDM / GDM) — or
 
 ```bash
 yohaku status                   # Inspect active DE mode, compositor, theme & fonts
+yohaku fetch                    # Crisp theme-synced Fastfetch (Sixel in Foot, Chafa/ASCII fallback)
+yohaku welcome                  # Launch First-Boot Welcome & Onboarding Wizard
+yohaku sound <login|screenshot|volume|notify|test>
 yohaku doctor                   # Verify mango, mmsg, quickshell, yohakud, yohaku-hub & tools
 yohaku mode <hybrid|float|toggle>
 yohaku layout <tile|scroller|dwindle|grid|monocle>

@@ -97,6 +97,9 @@ Recommends: yohaku-hub,
             pulseaudio-utils,
             sound-theme-freedesktop,
             gnome-sushi,
+            fastfetch,
+            chafa,
+            libmagickwand-7.q16-10,
             wvkbd,
             sddm
 Description: YohakuOS Wayland session and systemd integration
@@ -119,6 +122,9 @@ Depends: ${misc:Depends},
          slurp,
          wl-clipboard
 Recommends: gnome-sushi,
+            fastfetch,
+            chafa,
+            libmagickwand-7.q16-10,
             libnotify-bin
 Conflicts: vayu-desktop
 Replaces: vayu-desktop

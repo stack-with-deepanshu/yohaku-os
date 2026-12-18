@@ -12,6 +12,9 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTextStream>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#include <vector>
 
 namespace {
 
@@ -64,6 +67,9 @@ void printHelp(QTextStream& out) {
         << "                                Switch MangoWC layout for active workspace\n"
         << "  yohaku set <key> <jsonValue>  Update any dotted setting key cleanly\n"
         << "  yohaku settings                 Launch Unified Control Hub (yohaku-hub)\n"
+        << "  yohaku welcome                  Launch First-Boot Welcome & Onboarding Wizard\n"
+        << "  yohaku fetch [fastfetch args]   Run YohakuOS Fastfetch with crispy Sixel/Chafa/ASCII logo\n"
+        << "  yohaku sound <event>            Play Yohaku system sound (login|screenshot|volume|notify|plug|unplug|test)\n"
         << "  yohaku drawer                   Toggle Full App Drawer\n"
         << "  yohaku overview                 Toggle Mutter-style Workspace Overview\n"
         << "  yohaku screenshot [ui|full|region|delay|folder]\n"
@@ -85,7 +91,7 @@ int cmdStatus(QTextStream& out) {
     const QString wsMode = settings.value(QStringLiteral("windowing")).toObject()
                                .value(QStringLiteral("workspaceMode")).toString(QStringLiteral("hybrid"));
 
-    out << "OS           YohakuOS 1.4 (Wayland)\n";
+    out << "OS           YohakuOS 1.5 (Wayland)\n";
     out << "Shell        Yohaku Shell (Quickshell v0.3.2)\n";
     out << "Compositor   Yohaku-Mango (wlroots + scenefx)\n";
     out << "Windowing    " << (wsMode == QStringLiteral("float") ? "Free Float" : "Hybrid (Tile + Float)") << "\n";
@@ -115,6 +121,9 @@ int cmdDoctor(QTextStream& out) {
         QStringLiteral("wpctl"),
         QStringLiteral("brightnessctl"),
         QStringLiteral("wvkbd-mobintl"),
+        QStringLiteral("fastfetch"),
+        QStringLiteral("xdg-desktop-portal-wlr"),
+        QStringLiteral("gnome-sushi"),
     };
     out << "YohakuOS Environment Doctor:\n";
     int missing = 0;
@@ -352,6 +361,135 @@ int main(int argc, char* argv[]) {
 
     if (cmd == QStringLiteral("settings")) {
         return QProcess::startDetached(QStringLiteral("yohaku-hub"), {}) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("welcome")) {
+        if (!QStandardPaths::findExecutable(QStringLiteral("yohaku-welcome")).isEmpty()) {
+            return QProcess::startDetached(QStringLiteral("yohaku-welcome"), {}) ? 0 : 1;
+        }
+        return QProcess::startDetached(QStringLiteral("yohaku-hub"), {QStringLiteral("--welcome")}) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("sound")) {
+        const yohaku::SettingsStore store;
+        const QJsonObject fullSettings = store.loadSettings();
+        const QString ev = args.size() >= 3 ? args.at(2).trimmed().toLower() : QStringLiteral("test");
+        QString snd = QStringLiteral("message-new-instant");
+        if (ev == QStringLiteral("login")) snd = QStringLiteral("desktop-login");
+        else if (ev == QStringLiteral("screenshot")) snd = QStringLiteral("camera-shutter");
+        else if (ev == QStringLiteral("volume")) snd = QStringLiteral("audio-volume-change");
+        else if (ev == QStringLiteral("notify")) snd = QStringLiteral("message-new-instant");
+        else if (ev == QStringLiteral("plug")) snd = QStringLiteral("device-added");
+        else if (ev == QStringLiteral("unplug")) snd = QStringLiteral("device-removed");
+        else if (ev == QStringLiteral("error")) snd = QStringLiteral("bell");
+
+        if (ev == QStringLiteral("test")) {
+            QJsonObject forced = fullSettings;
+            QJsonObject sh = forced.value(QStringLiteral("shell")).toObject();
+            sh.insert(QStringLiteral("soundFeedback"), true);
+            sh.insert(QStringLiteral("dndEnabled"), false);
+            forced.insert(QStringLiteral("shell"), sh);
+            maybePlaySystemSound(forced, QStringLiteral("desktop-login"));
+        } else {
+            maybePlaySystemSound(fullSettings, snd);
+        }
+        return 0;
+    }
+
+    if (cmd == QStringLiteral("fetch")) {
+        const QString ffBin = QStandardPaths::findExecutable(QStringLiteral("fastfetch"));
+        if (ffBin.isEmpty()) {
+            err << "fastfetch is not installed (run: sudo apt install -y fastfetch libmagickwand-7.q16-10 libchafa0t64)\n";
+            return 1;
+        }
+        const yohaku::SettingsStore store;
+        const QJsonObject settings = store.loadSettings();
+        const yohaku::YohakuPalette pal = store.resolveActivePalette(settings);
+        const QString envCfg = qEnvironmentVariable("XDG_CONFIG_HOME");
+        const QString cfgHome = envCfg.isEmpty() ? (QDir::homePath() + QStringLiteral("/.config")) : envCfg;
+        const QString ffCfg = cfgHome + QStringLiteral("/fastfetch/config.jsonc");
+        const QString brandBase = store.dataDir() + QStringLiteral("/brand");
+        const QString iconRel = (pal.id == QStringLiteral("moss"))
+            ? QStringLiteral("icons/yohaku-icon-moss.png")
+            : ((pal.id == QStringLiteral("sakura") || pal.id == QStringLiteral("mineral"))
+                   ? QStringLiteral("icons/yohaku-icon-mineral.png")
+                   : QStringLiteral("icons/yohaku-icon-scenic.png"));
+        const QString pngLogo = brandBase + QLatin1Char('/') + iconRel;
+        const QString asciiLogo = brandBase + QStringLiteral("/yohaku-logo-ascii.txt");
+
+        auto hasLibPrefix = [](const QString& prefix) {
+            for (const QString& dir : {QStringLiteral("/usr/lib/x86_64-linux-gnu"),
+                                       QStringLiteral("/usr/lib/aarch64-linux-gnu"),
+                                       QStringLiteral("/usr/lib")}) {
+                if (!QDir(dir).entryList({prefix + QLatin1Char('*')}, QDir::Files).isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        QStringList passArgs = args.mid(2);
+        const bool hasCustomLogo = passArgs.contains(QStringLiteral("--logo")) || passArgs.contains(QStringLiteral("-l"));
+        QStringList ffArgs;
+        if (QFileInfo::exists(ffCfg) && !passArgs.contains(QStringLiteral("-c")) && !passArgs.contains(QStringLiteral("--config"))) {
+            ffArgs << QStringLiteral("--config") << ffCfg;
+        }
+        if (!hasCustomLogo) {
+            const QString term = qEnvironmentVariable("TERM").toLower();
+            const QString termProg = qEnvironmentVariable("TERM_PROGRAM").toLower();
+            const bool hasMagick = hasLibPrefix(QStringLiteral("libMagickWand-7.Q16"));
+            const bool hasChafa = hasLibPrefix(QStringLiteral("libchafa"));
+            struct winsize ws{};
+            const bool hasPixelCells = ::isatty(STDOUT_FILENO) == 1 &&
+                                       ::ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 &&
+                                       ws.ws_xpixel > 0 && ws.ws_ypixel > 0;
+            if (hasPixelCells && QFileInfo::exists(pngLogo) && hasMagick) {
+                if (term.contains(QStringLiteral("foot")) || term.contains(QStringLiteral("wezterm")) ||
+                    term.contains(QStringLiteral("mlterm")) || termProg.contains(QStringLiteral("wezterm"))) {
+                    ffArgs << QStringLiteral("--logo") << pngLogo
+                           << QStringLiteral("--logo-type") << QStringLiteral("sixel")
+                           << QStringLiteral("--logo-width") << QStringLiteral("28")
+                           << QStringLiteral("--logo-height") << QStringLiteral("14")
+                           << QStringLiteral("--logo-preserve-aspect-ratio");
+                } else if (term.contains(QStringLiteral("kitty")) || term.contains(QStringLiteral("ghostty")) ||
+                           !qEnvironmentVariableIsEmpty("KITTY_WINDOW_ID")) {
+                    ffArgs << QStringLiteral("--logo") << pngLogo
+                           << QStringLiteral("--logo-type") << QStringLiteral("kitty")
+                           << QStringLiteral("--logo-width") << QStringLiteral("28")
+                           << QStringLiteral("--logo-height") << QStringLiteral("14")
+                           << QStringLiteral("--logo-preserve-aspect-ratio");
+                } else if (hasChafa && term != QStringLiteral("linux") && term != QStringLiteral("dumb")) {
+                    ffArgs << QStringLiteral("--logo") << pngLogo
+                           << QStringLiteral("--logo-type") << QStringLiteral("chafa")
+                           << QStringLiteral("--logo-width") << QStringLiteral("30")
+                           << QStringLiteral("--logo-height") << QStringLiteral("15")
+                           << QStringLiteral("--logo-preserve-aspect-ratio");
+                } else if (QFileInfo::exists(asciiLogo)) {
+                    ffArgs << QStringLiteral("--logo") << asciiLogo
+                           << QStringLiteral("--logo-type") << QStringLiteral("file");
+                }
+            } else if (QFileInfo::exists(asciiLogo)) {
+                ffArgs << QStringLiteral("--logo") << asciiLogo
+                       << QStringLiteral("--logo-type") << QStringLiteral("file");
+            }
+        }
+        ffArgs << passArgs;
+
+        // Replace process image so fastfetch sees the caller's shell (fish/bash) & controlling PTY directly
+        std::vector<QByteArray> rawArgs;
+        rawArgs.reserve(ffArgs.size() + 1);
+        rawArgs.push_back(ffBin.toLocal8Bit());
+        for (const QString& a : ffArgs) {
+            rawArgs.push_back(a.toLocal8Bit());
+        }
+        std::vector<char*> cArgs;
+        cArgs.reserve(rawArgs.size() + 1);
+        for (QByteArray& b : rawArgs) {
+            cArgs.push_back(b.data());
+        }
+        cArgs.push_back(nullptr);
+        ::execvp(cArgs[0], cArgs.data());
+        return 1;
     }
 
     if (cmd == QStringLiteral("drawer")) {

@@ -60,6 +60,18 @@ private slots:
         QVERIFY(footText.contains(QStringLiteral("[csd]")));
         QVERIFY(footText.contains(QStringLiteral("preferred=server")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/fish/conf.d/yohaku.fish")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/fastfetch/config.jsonc")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/xdg-desktop-portal-wlr/config")));
+
+        QFile ffCfg(home + QStringLiteral("/.config/fastfetch/config.jsonc"));
+        QVERIFY(ffCfg.open(QIODevice::ReadOnly));
+        const QString ffText = QString::fromUtf8(ffCfg.readAll());
+        QVERIFY(ffText.contains(QStringLiteral("YohakuOS 1.5")));
+        QVERIFY(ffText.contains(QStringLiteral("#C48BFF")));
+
+        QFile portalCfg(home + QStringLiteral("/.config/xdg-desktop-portal-wlr/config"));
+        QVERIFY(portalCfg.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(portalCfg.readAll()).contains(QStringLiteral("chooser_cmd=yohaku-screencast-picker")));
 
         QFile gtkCss(home + QStringLiteral("/.config/gtk-4.0/gtk.css"));
         QVERIFY(gtkCss.open(QIODevice::ReadOnly));
@@ -86,7 +98,7 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.4 SSD foot & previewer rules
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.5.0 welcome/picker/SSD rules
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
         oldCfg.write("always_show_group_bar=0\nfloating_titlebar=0\nwindow_rule=app_id:^(foot|footclient)$,allow_csd:1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
@@ -95,11 +107,13 @@ private slots:
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.4")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.5.0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("layer_name:yohaku-dismiss")));
         QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-welcome")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-screencast-picker")));
         QVERIFY(migratedCfg.contains(QStringLiteral("NautilusPreviewer|sushi")));
         QVERIFY(migratedCfg.contains(QStringLiteral("app_id:^(foot|footclient)$,allow_csd:0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));

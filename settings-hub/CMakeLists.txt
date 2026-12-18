@@ -41,4 +41,7 @@ target_link_libraries(yohaku-hub PRIVATE
 include(GNUInstallDirs)
 install(TARGETS yohaku-hub RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES yohaku-hub.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES yohaku-welcome.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(CODE "file(CREATE_LINK yohaku-hub \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yohaku-settings\" SYMBOLIC)")
+install(CODE "file(CREATE_LINK yohaku-hub \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yohaku-welcome\" SYMBOLIC)")
+install(CODE "file(CREATE_LINK yohaku-hub \"\$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/yohaku-screencast-picker\" SYMBOLIC)")

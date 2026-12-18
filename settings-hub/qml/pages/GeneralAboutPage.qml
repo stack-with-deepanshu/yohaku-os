@@ -89,7 +89,7 @@ ColumnLayout {
 
             Repeater {
                 model: [
-                    { k: "Desktop", v: sysSummary.deVersion || "YohakuOS 1.3 (Wayland)" },
+                    { k: "Desktop", v: sysSummary.deVersion || "YohakuOS 1.5 (Wayland)" },
                     { k: "Base OS", v: sysSummary.osName || "Ubuntu / Debian Linux" },
                     { k: "Machine", v: sysSummary.hardwareModel || "Linux Workstation" },
                     { k: "Compositor", v: sysSummary.compositor || "MangoWC (Wayland + SceneFX)" },
@@ -333,6 +333,8 @@ ColumnLayout {
             HubChip { text: "Reload MangoWC"; onClicked: hub.reloadCompositor() }
             HubChip { text: "Restart Yohaku Shell"; onClicked: hub.restartShell() }
             HubChip { text: "Open Terminal"; onClicked: hub.launchTerminal() }
+            HubChip { text: "Yohaku Fastfetch"; onClicked: hub.launchTerminalFastfetch() }
+            HubChip { text: "Welcome Tour"; onClicked: hub.openWelcomeWizard() }
             HubChip {
                 text: "Run System Doctor"
                 active: true

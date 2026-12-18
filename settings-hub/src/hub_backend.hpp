@@ -32,6 +32,7 @@ class HubBackend : public QObject {
     Q_PROPERTY(bool audioMuted READ audioMuted NOTIFY audioChanged)
     Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY brightnessChanged)
     Q_PROPERTY(int requestedSection READ requestedSection NOTIFY requestedSectionChanged)
+    Q_PROPERTY(QStringList pickerCandidates READ pickerCandidates NOTIFY pickerCandidatesChanged)
 
 public:
     explicit HubBackend(QObject* parent = nullptr);
@@ -51,6 +52,9 @@ public:
     bool audioMuted() const { return m_audioMuted; }
     int brightnessPercent() const { return m_brightnessPercent; }
     int requestedSection() const { return m_requestedSection; }
+    QStringList pickerCandidates() const { return m_pickerCandidates; }
+    void setPickerCandidates(const QStringList& candidates);
+    bool pickerDone() const { return m_pickerDone; }
 
     void setRequestedSection(int section);
     Q_INVOKABLE void reloadState();
@@ -134,6 +138,13 @@ public:
     Q_INVOKABLE void restartShell();
     Q_INVOKABLE QString runDoctor();
     Q_INVOKABLE void sessionAction(const QString& action);
+    Q_INVOKABLE bool isWelcomed() const;
+    Q_INVOKABLE void markWelcomed();
+    Q_INVOKABLE void openWelcomeWizard();
+    Q_INVOKABLE void launchTerminalFastfetch();
+    Q_INVOKABLE void playSystemSound(const QString& eventName);
+    Q_INVOKABLE void selectScreenCastOutput(const QString& outputName);
+    Q_INVOKABLE void cancelScreenCastPicker();
 
 signals:
     void stateChanged();
@@ -146,6 +157,7 @@ signals:
     void audioChanged();
     void brightnessChanged();
     void requestedSectionChanged();
+    void pickerCandidatesChanged();
     void statusBanner(const QString& message);
 
 private:
@@ -172,6 +184,8 @@ private:
     bool m_audioMuted = false;
     int m_brightnessPercent = 80;
     int m_requestedSection = 0;
+    QStringList m_pickerCandidates;
+    bool m_pickerDone = false;
 };
 
 } // namespace yohaku

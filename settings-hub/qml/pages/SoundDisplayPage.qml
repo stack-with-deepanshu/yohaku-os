@@ -6,6 +6,7 @@ ColumnLayout {
     spacing: 16
     readonly property var pal: hub.palette
     readonly property var pwr: (hub.settings && hub.settings.power) ? hub.settings.power : ({})
+    readonly property var sh: (hub.settings && hub.settings.shell) ? hub.settings.shell : ({})
 
     property var audioSinks: []
     property var audioStreams: []
@@ -89,6 +90,22 @@ ColumnLayout {
             onValueCommitted: (v) => {
                 hub.setMicVolume(Math.round(v));
                 micInfo = hub.getMicStatus();
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Column {
+                Layout.fillWidth: true
+                Text { text: "System Sound Effects"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
+                Text { text: "Chimes and subtle cues for login, screenshots, volume OSD & notifications"; font.family: "Sora"; font.pixelSize: 11; color: pal.onSurfaceVariant || "#3F493F" }
+            }
+            HubChip { text: "Test Chime"; onClicked: hub.playSystemSound("test") }
+            HubChip { text: "Test Shutter"; onClicked: hub.playSystemSound("screenshot") }
+            HubSwitch {
+                checked: sh.soundFeedback !== false
+                onToggled: (v) => hub.setSetting("shell.soundFeedback", v)
             }
         }
     }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Yohaku Welcome
+GenericName=YohakuOS First-Boot Welcome & Onboarding
+Comment=Configure theme atmosphere, dock placement, workspace mode, and explore YohakuOS shortcuts
+Exec=yohaku-welcome
+Icon=yohaku-os
+Terminal=false
+Type=Application
+Categories=Settings;System;Utility;Qt;
+Keywords=Welcome;Tour;Onboarding;Theme;Dock;Shortcuts;YohakuOS;
+StartupNotify=true

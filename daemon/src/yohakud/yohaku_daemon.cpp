@@ -94,6 +94,23 @@ bool YohakuDaemon::start() {
         this,
         SLOT(onPrepareForSleep(bool)));
 
+    QTimer::singleShot(900, this, []() {
+        if (!QStandardPaths::findExecutable(QStringLiteral("yohaku")).isEmpty()) {
+            QProcess::startDetached(QStringLiteral("yohaku"), {QStringLiteral("sound"), QStringLiteral("login")});
+        }
+    });
+
+    if (!QFileInfo::exists(m_store.configDir() + QStringLiteral("/welcomed")) &&
+        qEnvironmentVariableIsEmpty("YOHAKU_SKIP_WELCOME")) {
+        QTimer::singleShot(1600, this, []() {
+            if (!QStandardPaths::findExecutable(QStringLiteral("yohaku-welcome")).isEmpty()) {
+                QProcess::startDetached(QStringLiteral("yohaku-welcome"), {});
+            } else if (!QStandardPaths::findExecutable(QStringLiteral("yohaku-hub")).isEmpty()) {
+                QProcess::startDetached(QStringLiteral("yohaku-hub"), {QStringLiteral("--welcome")});
+            }
+        });
+    }
+
     return true;
 }
 
@@ -501,7 +518,7 @@ QString YohakuDaemon::getSystemInfoJson() const {
 
     const QJsonObject info{
         {QStringLiteral("os"), prettyOs},
-        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.4 (Wayland)")},
+        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.5 (Wayland)")},
         {QStringLiteral("kernel"), QSysInfo::kernelVersion()},
         {QStringLiteral("arch"), QSysInfo::currentCpuArchitecture()},
         {QStringLiteral("hostname"), QSysInfo::machineHostName()},

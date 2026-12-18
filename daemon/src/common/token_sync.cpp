@@ -32,7 +32,7 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
     }
     QString text = QString::fromUtf8(f.readAll());
     f.close();
-    if (text.contains(QStringLiteral("yohaku-config-v1.4.4"))) {
+    if (text.contains(QStringLiteral("yohaku-config-v1.5.0"))) {
         return;
     }
 
@@ -58,11 +58,13 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
             (t.startsWith(QStringLiteral("window_rule=")) &&
              (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("allow_csd:0")) ||
               t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")) ||
+              t.contains(QStringLiteral("yohaku-welcome")) || t.contains(QStringLiteral("ScreenCastPicker")) ||
               t.contains(QStringLiteral("NautilusPreviewer")) || t.contains(QStringLiteral("footclient")))) ||
             (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
             t.startsWith(QStringLiteral("# YohakuOS 1.3")) ||
             t.startsWith(QStringLiteral("# yohaku-config-v1.3")) ||
-            t.startsWith(QStringLiteral("# yohaku-config-v1.4"))) {
+            t.startsWith(QStringLiteral("# yohaku-config-v1.4")) ||
+            t.startsWith(QStringLiteral("# yohaku-config-v1.5"))) {
             continue;
         }
         kept.append(line);
@@ -70,8 +72,9 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 
     QString out = kept.join(QLatin1Char('\n')).trimmed();
     out += QStringLiteral(
-        "\n\n# yohaku-config-v1.4.4 — Unified Yohaku SSD/CSD Rules, Previewer, Hardware OSD & Theme Hook\n"
-        "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "\n\n# yohaku-config-v1.5.0 — Unified Yohaku SSD/CSD Rules, Welcome/Picker, Previewer, Hardware OSD & Theme Hook\n"
+        "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub|yohaku-welcome|org\\.yohaku\\.Welcome)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(yohaku-screencast-picker|org\\.yohaku\\.ScreenCastPicker)$,is_floating:1,allow_csd:1,ignore_maximize:1,ignore_minimize:1\n"
         "window_rule=app_id:^(org\\.gnome\\.NautilusPreviewer|sushi)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "window_rule=app_id:^(foot|footclient)$,allow_csd:0,ignore_maximize:0,ignore_minimize:0\n"
         "window_rule=app_id:^(firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
@@ -704,7 +707,17 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
         "set -g yohaku_theme_mode \"%1\"\n"
         "set -g fish_color_command \"%2\"\n"
         "set -g fish_color_param \"%3\"\n"
-        "set -g fish_color_error \"%4\"\n")
+        "set -g fish_color_error \"%4\"\n\n"
+        "alias yfetch 'yohaku fetch'\n\n"
+        "function fastfetch --wraps fastfetch --description \"YohakuOS Fastfetch with crispy logo\"\n"
+        "    if contains -- --logo $argv; or contains -- -l $argv; or contains -- --help $argv; or contains -- -h $argv; or contains -- --version $argv; or contains -- --list-modules $argv; or contains -- --format $argv\n"
+        "        command fastfetch $argv\n"
+        "    else if command -q yohaku\n"
+        "        yohaku fetch $argv\n"
+        "    else\n"
+        "        command fastfetch $argv\n"
+        "    end\n"
+        "end\n")
         .arg(pal.id,
              stripHash(pal.primary),
              stripHash(pal.onSurface),
@@ -731,7 +744,103 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
     }
 
     ok &= writeTextAtomic(cfg + QStringLiteral("/fish/conf.d/yohaku.fish"), fishConf.toUtf8());
+
+    // Write theme-synced Fastfetch configuration
+    const QString brandBase = m_store.dataDir() + QStringLiteral("/brand");
+    const QString iconRel = (pal.id == QStringLiteral("moss"))
+        ? QStringLiteral("icons/yohaku-icon-moss.png")
+        : ((pal.id == QStringLiteral("sakura") || pal.id == QStringLiteral("mineral"))
+               ? QStringLiteral("icons/yohaku-icon-mineral.png")
+               : QStringLiteral("icons/yohaku-icon-scenic.png"));
+    const QString pngLogoPath = brandBase + QLatin1Char('/') + iconRel;
+    const QString asciiLogoPath = brandBase + QStringLiteral("/yohaku-logo-ascii.txt");
+    auto hasLibPrefix = [](const QString& prefix) {
+        for (const QString& dir : {QStringLiteral("/usr/lib/x86_64-linux-gnu"),
+                                   QStringLiteral("/usr/lib/aarch64-linux-gnu"),
+                                   QStringLiteral("/usr/lib")}) {
+            if (!QDir(dir).entryList({prefix + QLatin1Char('*')}, QDir::Files).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const bool useImageLogo = QFileInfo::exists(pngLogoPath) &&
+                              hasLibPrefix(QStringLiteral("libMagickWand-7.Q16")) &&
+                              hasLibPrefix(QStringLiteral("libchafa"));
+
+    QJsonObject logoObj{
+        {QStringLiteral("type"), useImageLogo ? QStringLiteral("auto") : QStringLiteral("file")},
+        {QStringLiteral("source"), useImageLogo ? pngLogoPath : asciiLogoPath},
+        {QStringLiteral("padding"), QJsonObject{
+            {QStringLiteral("top"), 1},
+            {QStringLiteral("left"), 2},
+            {QStringLiteral("right"), 3},
+        }},
+        {QStringLiteral("color"), QJsonObject{
+            {QStringLiteral("1"), pal.primary},
+            {QStringLiteral("2"), pal.secondary},
+            {QStringLiteral("3"), pal.onSurface},
+            {QStringLiteral("4"), pal.onSurfaceVariant},
+        }},
+    };
+    if (useImageLogo) {
+        logoObj.insert(QStringLiteral("width"), 28);
+        logoObj.insert(QStringLiteral("height"), 14);
+        logoObj.insert(QStringLiteral("preserveAspectRatio"), true);
+    }
+
+    const QJsonObject fastfetchRoot{
+        {QStringLiteral("$schema"), QStringLiteral("https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json")},
+        {QStringLiteral("logo"), logoObj},
+        {QStringLiteral("display"), QJsonObject{
+            {QStringLiteral("separator"), QStringLiteral("  ")},
+            {QStringLiteral("color"), QJsonObject{
+                {QStringLiteral("keys"), pal.primary},
+                {QStringLiteral("title"), pal.secondary},
+            }},
+        }},
+        {QStringLiteral("modules"), QJsonArray{
+            QStringLiteral("title"),
+            QStringLiteral("separator"),
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("custom")}, {QStringLiteral("key"), QStringLiteral("OS")}, {QStringLiteral("format"), QStringLiteral("YohakuOS 1.5 (Wayland)")}},
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("custom")}, {QStringLiteral("key"), QStringLiteral("DE")}, {QStringLiteral("format"), QStringLiteral("YohakuOS · Quickshell v0.3.2")}},
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("custom")}, {QStringLiteral("key"), QStringLiteral("WM")}, {QStringLiteral("format"), QStringLiteral("Yohaku-Mango (wlroots + SceneFX)")}},
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("custom")}, {QStringLiteral("key"), QStringLiteral("Theme")}, {QStringLiteral("format"), pal.label + QStringLiteral(" · TokenSync")}},
+            QStringLiteral("kernel"),
+            QStringLiteral("uptime"),
+            QStringLiteral("packages"),
+            QStringLiteral("shell"),
+            QStringLiteral("terminal"),
+            QStringLiteral("display"),
+            QStringLiteral("cpu"),
+            QStringLiteral("gpu"),
+            QStringLiteral("memory"),
+            QStringLiteral("disk"),
+            QStringLiteral("battery"),
+            QStringLiteral("colors"),
+        }},
+    };
+    ok &= writeTextAtomic(cfg + QStringLiteral("/fastfetch/config.jsonc"),
+                          QJsonDocument(fastfetchRoot).toJson(QJsonDocument::Indented));
     return ok;
+}
+
+bool TokenSync::writePortalConfig() const {
+    const QString portalConf = xdgConfigHome() + QStringLiteral("/xdg-desktop-portal-wlr/config");
+    QFile existing(portalConf);
+    if (existing.exists() && existing.open(QIODevice::ReadOnly)) {
+        const QString cur = QString::fromUtf8(existing.readAll());
+        existing.close();
+        if (!cur.contains(QStringLiteral("# Auto-generated by yohakud"))) {
+            return true;
+        }
+    }
+    const QByteArray data = QByteArrayLiteral(
+        "# Auto-generated by yohakud TokenSync — YohakuOS ScreenCast Picker\n"
+        "[screencast]\n"
+        "chooser_type=dmenu\n"
+        "chooser_cmd=yohaku-screencast-picker\n");
+    return writeTextAtomic(portalConf, data);
 }
 
 bool TokenSync::writeGreeterConfig(const QJsonObject& settings, const YohakuPalette& pal) const {
@@ -863,6 +972,7 @@ bool TokenSync::applyAll(bool reloadCompositor) const {
     ok &= writeGtkThemes(settings, pal);
     ok &= writeQtPaletteAndCt(settings, pal);
     ok &= writeTerminalThemes(settings, pal);
+    ok &= writePortalConfig();
     ok &= writeGreeterConfig(settings, pal);
 
     if (reloadCompositor) {

@@ -1,5 +1,6 @@
 #include "hub_backend.hpp"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDirIterator>
 #include <QRegularExpression>
@@ -23,6 +24,8 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QTimer>
+#include <QSaveFile>
+#include <cstdio>
 
 namespace yohaku {
 
@@ -587,7 +590,7 @@ void HubBackend::loadSystemInfo() {
     }
     m_systemInfo = QVariantMap{
         {QStringLiteral("os"), prettyOs},
-        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.0 (Wayland)")},
+        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.5 (Wayland)")},
         {QStringLiteral("compositor"), QStringLiteral("Yohaku-Mango (wlroots + scenefx)")},
         {QStringLiteral("shell"), QStringLiteral("Yohaku Shell (Quickshell v0.3.2)")},
         {QStringLiteral("kernel"), QSysInfo::kernelVersion()},
@@ -605,7 +608,7 @@ QVariantMap HubBackend::getSystemSummary() {
     out.insert(QStringLiteral("cpuCores"), QThread::idealThreadCount());
     out.insert(QStringLiteral("compositor"), QStringLiteral("MangoWC (Wayland + SceneFX)"));
     out.insert(QStringLiteral("shell"), QStringLiteral("Yohaku Shell (Quickshell v0.3.2)"));
-    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.4"));
+    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.5"));
 
     // OS Release name
     QFile osRel(QStringLiteral("/etc/os-release"));
@@ -1512,7 +1515,86 @@ void HubBackend::sessionAction(const QString& action) {
         QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
     } else if (action == QStringLiteral("poweroff")) {
         QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("poweroff")});
+    } else if (action == QStringLiteral("open-settings")) {
+        QProcess::startDetached(QStringLiteral("yohaku-hub"), {});
     }
+}
+
+void HubBackend::setPickerCandidates(const QStringList& candidates) {
+    QStringList list;
+    for (const QString& c : candidates) {
+        const QString t = c.trimmed();
+        if (!t.isEmpty() && !list.contains(t)) {
+            list.append(t);
+        }
+    }
+    if (list.isEmpty()) {
+        for (const QVariant& item : m_displays) {
+            const QString n = item.toMap().value(QStringLiteral("name")).toString().trimmed();
+            if (!n.isEmpty() && !list.contains(n)) {
+                list.append(n);
+            }
+        }
+    }
+    m_pickerCandidates = list;
+    emit pickerCandidatesChanged();
+}
+
+bool HubBackend::isWelcomed() const {
+    return QFileInfo::exists(m_store.configDir() + QStringLiteral("/welcomed"));
+}
+
+void HubBackend::markWelcomed() {
+    QDir().mkpath(m_store.configDir());
+    QSaveFile f(m_store.configDir() + QStringLiteral("/welcomed"));
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        f.write("welcomed=1.5.0\n");
+        f.commit();
+    }
+}
+
+void HubBackend::openWelcomeWizard() {
+    if (!QStandardPaths::findExecutable(QStringLiteral("yohaku-welcome")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("yohaku-welcome"), {});
+    } else {
+        QProcess::startDetached(QStringLiteral("yohaku-hub"), {QStringLiteral("--welcome")});
+    }
+}
+
+void HubBackend::launchTerminalFastfetch() {
+    if (!QStandardPaths::findExecutable(QStringLiteral("foot")).isEmpty()) {
+        const QString cmd = QStringLiteral("command -v yohaku >/dev/null 2>&1 && yohaku fetch; exec ${SHELL:-fish}");
+        QProcess::startDetached(QStringLiteral("foot"), {QStringLiteral("sh"), QStringLiteral("-c"), cmd});
+    } else {
+        QProcess::startDetached(QStringLiteral("x-terminal-emulator"), {});
+    }
+}
+
+void HubBackend::playSystemSound(const QString& eventName) {
+    if (QStandardPaths::findExecutable(QStringLiteral("yohaku")).isEmpty()) {
+        return;
+    }
+    QProcess::startDetached(QStringLiteral("yohaku"),
+                            {QStringLiteral("sound"), eventName.trimmed().isEmpty() ? QStringLiteral("test") : eventName.trimmed()});
+}
+
+void HubBackend::selectScreenCastOutput(const QString& outputName) {
+    const QString clean = outputName.trimmed();
+    if (clean.isEmpty() || m_pickerDone) {
+        return;
+    }
+    m_pickerDone = true;
+    std::fprintf(stdout, "%s\n", clean.toUtf8().constData());
+    std::fflush(stdout);
+    QCoreApplication::exit(0);
+}
+
+void HubBackend::cancelScreenCastPicker() {
+    if (m_pickerDone) {
+        return;
+    }
+    m_pickerDone = true;
+    QCoreApplication::exit(1);
 }
 
 } // namespace yohaku
