@@ -96,6 +96,7 @@ Recommends: yohaku-hub,
             swayidle,
             pulseaudio-utils,
             sound-theme-freedesktop,
+            gnome-sushi,
             wvkbd,
             sddm
 Description: YohakuOS Wayland session and systemd integration
@@ -117,7 +118,8 @@ Depends: ${misc:Depends},
          grim,
          slurp,
          wl-clipboard
-Recommends: libnotify-bin
+Recommends: gnome-sushi,
+            libnotify-bin
 Conflicts: vayu-desktop
 Replaces: vayu-desktop
 Provides: vayu-desktop

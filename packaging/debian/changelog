@@ -1,3 +1,33 @@
+yohaku-desktop (1.4.4-1) unstable; urgency=high
+
+  * Unified Yohaku Window Controls (`–`, `□`, `×`), Display Apply Fix, Desktop Icons & Spacebar Quick Look:
+    - MangoWC `0008-yohaku-ssd-controls-polish.patch` + `mango.conf` /
+      `token_sync.cpp` (`yohaku-config-v1.4.4`): switched Foot to SSD
+      (`preferred=server`, `allow_csd:0`) and enabled `always_show_group_bar=1`
+      so SSD apps (Foot, pavucontrol, nm-connection-editor, Qt/X11) share the
+      exact 18px circular amber/emerald/rose buttons (`7px` gap) with per-button
+      hover inside one unified continuous rounded border and shadow; fixed
+      top-edge resize hitbox inside terminal surfaces.
+    - Updated `generate-gtk-themes.py` & `TokenSync::generateGtkCss()`/`applyGSettings()`
+      so GTK3 & GTK4/libadwaita headerbar controls (`windowcontrols > button`,
+      `button.titlebutton`) also render matching Yohaku circular controls with
+      `:minimize,maximize,close` layout.
+    - Fixed Display Settings (`HubBackend` & `SoundDisplayPage.qml`) by preserving
+      exact millihertz `wlr-randr` refresh precision (`'f', 3` trimmed) with
+      `WxH` fallback, checking compositor exit status/stderr for error feedback
+      in a dismissible pill, adding an explicit `Apply` action, and persisting
+      configured outputs into `yohaku-theme.conf` `monitor_rule`s.
+    - Replaced hardcoded `Yohaku-Mineral` static desktop icons in
+      `DesktopLayer.qml` with theme-reactive vector folders, real image
+      thumbnails, and extension-badged file cards, plus updated `Yohaku-*` SVG
+      themes with `scalable/mimetypes/` and calmer mineral emerald folders.
+    - Wired Spacebar Quick Look preview in `DesktopLayer.qml`, `DesktopItems.qml`,
+      and `DesktopContextMenu.qml` via `sushi` / `org.gnome.NautilusPreviewer`
+      with `xdg-open` fallback, and added `gnome-sushi` to packaging deps +
+      floating CSD window rule in MangoWC.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 15:30:00 +0530
+
 yohaku-desktop (1.4.3-1) unstable; urgency=high
 
   * Screenshot Studio Edge-to-Edge Selection & Interactive Resize:

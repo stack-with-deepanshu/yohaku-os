@@ -321,10 +321,13 @@ ApplicationWindow {
 
                     Rectangle {
                         visible: win.toastMessage !== ""
-                        implicitWidth: toastLbl.implicitWidth + 20
+                        readonly property bool isErr: win.toastMessage.indexOf("Error:") === 0 || win.toastMessage.indexOf("failed") !== -1
+                        implicitWidth: toastLbl.implicitWidth + 24
                         implicitHeight: 28
                         radius: 14
-                        color: pal.primaryContainer || "#CFEFD4"
+                        color: isErr ? (pal.errorContainer || "#FEE2E2") : (pal.primaryContainer || "#CFEFD4")
+                        border.width: 1
+                        border.color: isErr ? (pal.error || "#F43F5E") : (pal.outlineVariant || "#3F493F")
                         Text {
                             id: toastLbl
                             anchors.centerIn: parent
@@ -332,7 +335,12 @@ ApplicationWindow {
                             font.family: "Sora"
                             font.pixelSize: 11
                             font.weight: Font.Medium
-                            color: pal.onPrimaryContainer || "#00210A"
+                            color: parent.isErr ? (pal.onErrorContainer || "#7F1D1D") : (pal.onPrimaryContainer || "#00210A")
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: win.toastMessage = ""
                         }
                     }
 

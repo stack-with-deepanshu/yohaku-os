@@ -58,7 +58,7 @@ private slots:
         QVERIFY(footYohaku.open(QIODevice::ReadOnly));
         const QString footText = QString::fromUtf8(footYohaku.readAll());
         QVERIFY(footText.contains(QStringLiteral("[csd]")));
-        QVERIFY(footText.contains(QStringLiteral("preferred=client")));
+        QVERIFY(footText.contains(QStringLiteral("preferred=server")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/fish/conf.d/yohaku.fish")));
 
         QFile gtkCss(home + QStringLiteral("/.config/gtk-4.0/gtk.css"));
@@ -66,13 +66,17 @@ private slots:
         const QString cssText = QString::fromUtf8(gtkCss.readAll());
         QVERIFY(cssText.contains(QStringLiteral("scale slider")));
         QVERIFY(cssText.contains(QStringLiteral("#C48BFF")));
+        QVERIFY(cssText.contains(QStringLiteral("windowcontrols > button.minimize")));
+        QVERIFY(cssText.contains(QStringLiteral("#F43F5E")));
 
         QFile mangoTheme(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
         QVERIFY(mangoTheme.open(QIODevice::ReadOnly));
         const QString mangoText = QString::fromUtf8(mangoTheme.readAll());
         QVERIFY(mangoText.contains(QStringLiteral("sloppy_focus=0")));
-        QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=0")));
+        QVERIFY(mangoText.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(mangoText.contains(QStringLiteral("floating_titlebar=1")));
+        QVERIFY(mangoText.contains(QStringLiteral("group_bar_button_size=18")));
+        QVERIFY(mangoText.contains(QStringLiteral("group_bar_decorate_border_width=0")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_border_resize=1")));
         QVERIFY(mangoText.contains(QStringLiteral("numlock_on=1")));
         QVERIFY(mangoText.contains(QStringLiteral("tap_and_drag=1")));
@@ -82,21 +86,22 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.1 screenshot, dismiss layer & hardware OSD binds
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.4 SSD foot & previewer rules
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
-        oldCfg.write("always_show_group_bar=1\nfloating_titlebar=0\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
+        oldCfg.write("always_show_group_bar=0\nfloating_titlebar=0\nwindow_rule=app_id:^(foot|footclient)$,allow_csd:1\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
         oldCfg.close();
         QVERIFY(sync.applyAll(false));
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.1")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.4")));
         QVERIFY(migratedCfg.contains(QStringLiteral("layer_name:yohaku-dismiss")));
-        QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));
-        QVERIFY(migratedCfg.contains(QStringLiteral("foot|footclient")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("NautilusPreviewer|sushi")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("app_id:^(foot|footclient)$,allow_csd:0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86AudioRaiseVolume,spawn,yohaku osd vol-up")));
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up")));
@@ -137,6 +142,18 @@ private slots:
             }
         });
         settings.insert(QStringLiteral("windowing"), win);
+        settings.insert(QStringLiteral("displays"), QJsonObject{
+            {QStringLiteral("eDP-1"), QJsonObject{
+                {QStringLiteral("width"), 1920},
+                {QStringLiteral("height"), 1080},
+                {QStringLiteral("refresh"), 59.977},
+                {QStringLiteral("scale"), 1.25},
+                {QStringLiteral("transform"), QStringLiteral("90")},
+                {QStringLiteral("posX"), 0},
+                {QStringLiteral("posY"), 0},
+                {QStringLiteral("adaptiveSync"), QStringLiteral("enabled")}
+            }}
+        });
         QVERIFY(store.saveSettings(settings));
 
         const yohaku::TokenSync sync(store, dir.path());
@@ -147,6 +164,7 @@ private slots:
         const QString themeText = QString::fromUtf8(mangoTheme.readAll());
         QVERIFY(themeText.contains(QStringLiteral("border_px=3")));
         QVERIFY(themeText.contains(QStringLiteral("bind=SUPER,b,spawn,firefox")));
+        QVERIFY(themeText.contains(QStringLiteral("monitor_rule=name:eDP-1,width:1920,height:1080,refresh:59.977,scale:1.25,x:0,y:0,rr:1,vrr:1")));
     }
 
     void testDBusMenuMnemonicAndHexConversion() {

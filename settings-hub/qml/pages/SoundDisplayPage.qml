@@ -216,18 +216,29 @@ ColumnLayout {
                     }
 
                     Flow {
-                        visible: (modelData.modeStrings || []).length > 0
+                        visible: (modelData.modeOptions || modelData.modeStrings || []).length > 0
                         Layout.fillWidth: true
                         spacing: 6
                         Repeater {
-                            model: (modelData.modeStrings || []).slice(0, 6)
+                            model: (modelData.modeOptions && modelData.modeOptions.length > 0
+                                        ? modelData.modeOptions
+                                        : (modelData.modeStrings || []).map(function(m) { return { label: m, value: m }; })).slice(0, 6)
                             delegate: HubChip {
-                                required property string modelData
-                                text: modelData
-                                active: (dispDel.selectedMode || dispDel.modelData.currentMode) === modelData
+                                required property var modelData
+                                text: modelData.label || modelData.value || ""
+                                active: (dispDel.selectedMode || dispDel.modelData.currentMode || "") === (modelData.value || "")
                                 onClicked: {
-                                    dispDel.selectedMode = modelData;
-                                    hub.applyDisplayLayout(dispDel.modelData.name, modelData, dispDel.modelData.scale || 1.0, dispDel.modelData.transform || "normal", dispDel.modelData.posX || 0, dispDel.modelData.posY || 0, "");
+                                    const val = modelData.value || "";
+                                    dispDel.selectedMode = val;
+                                    hub.applyDisplayLayout(
+                                        dispDel.modelData.name,
+                                        val,
+                                        dispDel.modelData.scale || 1.0,
+                                        dispDel.modelData.transform || "normal",
+                                        dispDel.modelData.posX || 0,
+                                        dispDel.modelData.posY || 0,
+                                        ""
+                                    );
                                 }
                             }
                         }
@@ -236,14 +247,15 @@ ColumnLayout {
                     Flow {
                         Layout.fillWidth: true
                         spacing: 6
-                        HubChip { text: "100%"; active: Math.abs((modelData.scale || 1.0) - 1.0) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, 1.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "125%"; active: Math.abs((modelData.scale || 1.0) - 1.25) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, 1.25, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "150%"; active: Math.abs((modelData.scale || 1.0) - 1.5) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, 1.5, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "200%"; active: Math.abs((modelData.scale || 1.0) - 2.0) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, 2.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "0°"; active: (modelData.transform || "normal") === "normal"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "normal", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "90°"; active: (modelData.transform || "") === "90"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "90", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "180°"; active: (modelData.transform || "") === "180"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "180", modelData.posX || 0, modelData.posY || 0, "") }
-                        HubChip { text: "270°"; active: (modelData.transform || "") === "270"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, "270", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "100%"; active: Math.abs((modelData.scale || 1.0) - 1.0) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", 1.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "125%"; active: Math.abs((modelData.scale || 1.0) - 1.25) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", 1.25, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "150%"; active: Math.abs((modelData.scale || 1.0) - 1.5) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", 1.5, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "175%"; active: Math.abs((modelData.scale || 1.0) - 1.75) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", 1.75, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "200%"; active: Math.abs((modelData.scale || 1.0) - 2.0) < 0.05; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", 2.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "0°"; active: (modelData.transform || "normal") === "normal"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, "normal", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "90°"; active: (modelData.transform || "") === "90"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, "90", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "180°"; active: (modelData.transform || "") === "180"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, "180", modelData.posX || 0, modelData.posY || 0, "") }
+                        HubChip { text: "270°"; active: (modelData.transform || "") === "270"; onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, "270", modelData.posX || 0, modelData.posY || 0, "") }
                     }
 
                     Flow {
@@ -252,20 +264,25 @@ ColumnLayout {
                         HubChip {
                             text: "Origin (0,0)"
                             active: (modelData.posX || 0) === 0 && (modelData.posY || 0) === 0
-                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, modelData.transform || "normal", 0, 0, "")
+                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, modelData.transform || "normal", 0, 0, "")
                         }
                         HubChip {
                             text: "Place Right"
-                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, modelData.transform || "normal", modelData.curWidth || 1920, 0, "")
+                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, modelData.transform || "normal", modelData.curWidth || 1920, 0, "")
                         }
                         HubChip {
                             text: "Place Above"
-                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, modelData.transform || "normal", 0, -(modelData.curHeight || 1080), "")
+                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, modelData.transform || "normal", 0, -(modelData.curHeight || 1080), "")
                         }
                         HubChip {
                             text: modelData.adaptiveSync ? "VRR: On" : "VRR: Off"
                             active: modelData.adaptiveSync === true
-                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode, modelData.scale || 1.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, modelData.adaptiveSync ? "disabled" : "enabled")
+                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, modelData.adaptiveSync ? "disabled" : "enabled")
+                        }
+                        HubChip {
+                            text: "Apply"
+                            active: true
+                            onClicked: hub.applyDisplayLayout(modelData.name, dispDel.selectedMode || modelData.currentMode || "", modelData.scale || 1.0, modelData.transform || "normal", modelData.posX || 0, modelData.posY || 0, "")
                         }
                     }
                 }

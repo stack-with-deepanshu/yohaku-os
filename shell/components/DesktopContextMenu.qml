@@ -61,7 +61,8 @@ PanelWindow {
         const tgt = ShellState.contextMenuTarget;
         if (k === "desktopEntry" && tgt) {
             const arr = [
-                { id: "open", icon: tgt.isDir ? "folder_open" : "open_in_new", label: tgt.isDir ? "Open Folder" : "Open File", danger: false }
+                { id: "open", icon: tgt.isDir ? "folder_open" : "open_in_new", label: tgt.isDir ? "Open Folder" : "Open File", danger: false },
+                { id: "preview_entry", icon: "visibility", label: "Quick Look (Space)", danger: false }
             ];
             if (tgt.isDir) {
                 arr.push({ id: "term_dir", icon: "terminal", label: "Open Terminal Here", danger: false });
@@ -144,6 +145,8 @@ PanelWindow {
 
         if (actId === "open" && tgt) {
             DesktopItems.openEntry(tgt.path);
+        } else if (actId === "preview_entry" && tgt) {
+            DesktopItems.previewEntry(tgt.path);
         } else if (actId === "term_dir" && tgt) {
             DesktopItems.openTerminalHere(tgt.path);
         } else if (actId === "copy_entry" && tgt) {

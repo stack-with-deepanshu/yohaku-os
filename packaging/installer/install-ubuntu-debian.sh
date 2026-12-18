@@ -62,7 +62,7 @@ apt-get install -y \
   brightnessctl swayidle pulseaudio-utils sound-theme-freedesktop \
   fonts-ubuntu papirus-icon-theme librsvg2-bin x11-apps \
   policykit-1-gnome
-apt-get install -y wvkbd matugen timeshift >/dev/null 2>&1 || true
+apt-get install -y gnome-sushi wvkbd matugen timeshift >/dev/null 2>&1 || true
 
 if [[ "${SKIP_SDDM}" -eq 0 ]]; then
   apt-get install -y sddm

@@ -101,8 +101,8 @@ public:
     Q_INVOKABLE void disconnectWifi(const QString& iface);
     Q_INVOKABLE void connectBluetoothDevice(const QString& mac);
     Q_INVOKABLE void disconnectBluetoothDevice(const QString& mac);
-    Q_INVOKABLE void applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform);
-    Q_INVOKABLE void applyDisplayLayout(const QString& name, const QString& mode, double scale, const QString& transform, int posX, int posY, const QString& adaptiveSync);
+    Q_INVOKABLE bool applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform);
+    Q_INVOKABLE bool applyDisplayLayout(const QString& name, const QString& mode, double scale, const QString& transform, int posX, int posY, const QString& adaptiveSync);
     Q_INVOKABLE QVariantMap getDefaultApps();
     Q_INVOKABLE void setDefaultBrowser(const QString& desktopId);
     Q_INVOKABLE QVariantMap getDefaultMimeApps();

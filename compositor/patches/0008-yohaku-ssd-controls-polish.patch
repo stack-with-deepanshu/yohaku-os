@@ -1,0 +1,518 @@
+diff --git a/include/mango/draw/text-node.h b/include/mango/draw/text-node.h
+index 85b4d11..74b3b38 100644
+--- a/include/mango/draw/text-node.h
++++ b/include/mango/draw/text-node.h
+@@ -124,6 +124,7 @@ typedef struct MangoBarDecoration {
+ 	struct mango_text_buffer *close_texture;
+ 	bool close_enabled;
+ 	bool close_hover;
++	int32_t close_hover_btn;
+ 	int32_t close_size;
+ 	int32_t close_margin;
+ 	float close_color[4];
+@@ -132,7 +133,10 @@ typedef struct MangoBarDecoration {
+ 	int32_t close_cached_size;
+ 	float close_cached_scale;
+ 	bool close_cached_hover;
++	int32_t close_cached_hover_btn;
+ 	bool close_cached_valid;
++	bool seamless_top;
++	int32_t bg_tuck;
+ } MangoBarDecoration;
+ 
+ void mango_text_global_finish(void);
+@@ -173,6 +177,10 @@ void mango_bar_decoration_set_close(MangoBarDecoration *node, bool enabled,
+ void mango_bar_decoration_set_close_color(MangoBarDecoration *node,
+ 										  const float circle[4]);
+ void mango_bar_decoration_set_close_hover(MangoBarDecoration *node, bool hover);
++void mango_bar_decoration_set_hover_button(MangoBarDecoration *node,
++										   int32_t button);
++void mango_bar_decoration_set_seamless_frame(MangoBarDecoration *node,
++											 bool seamless, int32_t border_px);
+ bool mango_bar_decoration_close_contains(MangoBarDecoration *node, double lx,
+ 										 double ly);
+ int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
+diff --git a/src/animation/client.c b/src/animation/client.c
+index 406532f..74d11d2 100644
+--- a/src/animation/client.c
++++ b/src/animation/client.c
+@@ -431,10 +431,38 @@ void buffer_set_effect(Client *c, BufferData data) {
+ 		return;
+ 	}
+ 
++	if (c->group_bar && client_wants_group_bar(c) && !c->isfullscreen &&
++		!c->is_tab_hidden && config.group_bar_height > 0 &&
++		!(c->mon && c->mon->isoverview && !c->drag_card_tree &&
++		  !c->ov_card_tree)) {
++		data.corner_location.top_left = 0;
++		data.corner_location.top_right = 0;
++	}
++
+ 	wlr_scene_node_for_each_buffer(&c->scene_surface->node,
+ 								   scene_buffer_apply_effect, &data);
+ }
+ 
++static int32_t client_ssd_bar_extension(Client *c, struct ivec2 offsets) {
++	if (!c || !c->group_bar || !client_wants_group_bar(c) || c->isfullscreen ||
++		c->is_tab_hidden || !client_surface(c)->mapped ||
++		config.group_bar_height <= 0)
++		return 0;
++	if (c->mon && c->mon->isoverview && !c->drag_card_tree && !c->ov_card_tree)
++		return 0;
++	if (offsets.x + offsets.width >= c->animation.current.width ||
++		offsets.height >= c->animation.current.height)
++		return 0;
++	int32_t raw_top = c->animation.current.y - (int32_t)config.group_bar_height;
++	int32_t clamped_top =
++		(!c->drag_card_tree && !client_is_ignore_output_clip(c) && c->mon)
++			? MANGO_MAX(raw_top, c->mon->m.y)
++			: raw_top;
++	int32_t cur_top = c->animation.current.y + offsets.y;
++	int32_t th = cur_top - clamped_top;
++	return th > 0 ? th : 0;
++}
++
+ void client_draw_shadow(Client *c, struct ivec2 offsets) {
+ 	if (c->iskilling || !client_surface(c)->mapped || c->no_shadow)
+ 		return;
+@@ -461,24 +489,26 @@ void client_draw_shadow(Client *c, struct ivec2 offsets) {
+ 
+ 	int32_t delta = config.shadows_size + bw - bwoffset;
+ 
++	int32_t bar_ext = client_ssd_bar_extension(c, offsets);
++
+ 	struct wlr_box client_box = {
+ 		.x = bwoffset,
+-		.y = bwoffset,
++		.y = bwoffset - bar_ext,
+ 		.width = width + 2 * bw - 2 * bwoffset,
+-		.height = height + 2 * bw - 2 * bwoffset,
++		.height = height + 2 * bw - 2 * bwoffset + bar_ext,
+ 	};
+ 
+ 	struct wlr_box shadow_box = {
+ 		.x = config.shadows_position_x + bwoffset,
+-		.y = config.shadows_position_y + bwoffset,
++		.y = config.shadows_position_y + bwoffset - bar_ext,
+ 		.width = width + 2 * delta,
+-		.height = height + 2 * delta,
++		.height = height + 2 * delta + bar_ext,
+ 	};
+ 
+ 	struct wlr_box intersection_box;
+ 	wlr_box_intersection(&intersection_box, &client_box, &shadow_box);
+-	intersection_box.x -= config.shadows_position_x + bwoffset;
+-	intersection_box.y -= config.shadows_position_y + bwoffset;
++	intersection_box.x -= shadow_box.x;
++	intersection_box.y -= shadow_box.y;
+ 
+ 	struct clipped_region clipped_region = {
+ 		.area = intersection_box,
+@@ -555,10 +585,11 @@ void client_draw_group_bar(Client *c, struct ivec2 offsets) {
+ 		cur = cur->group_next;
+ 	}
+ 
++	int32_t bw = (int32_t)c->bw;
+ 	int32_t tab_x = c->animation.current.x;
+-	int32_t tab_y = c->animation.current.y - config.group_bar_height;
++	int32_t tab_y = c->animation.current.y - (int32_t)config.group_bar_height;
+ 	int32_t tw = c->animation.current.width;
+-	int32_t th = config.group_bar_height;
++	int32_t th = (int32_t)config.group_bar_height;
+ 
+ 	int32_t top_over = offsets.y;		  // top
+ 	int32_t bottom_over = offsets.height; // bottom
+@@ -571,16 +602,19 @@ void client_draw_group_bar(Client *c, struct ivec2 offsets) {
+ 		tab_x = 0;
+ 		tab_y = -(int32_t)config.group_bar_height;
+ 		top_over = bottom_over = left_over = right_over = 0;
+-	}
+-
+-	if (top_over > 0) {
++	} else if (!client_is_ignore_output_clip(c) && c->mon &&
++			   tab_y < c->mon->m.y) {
++		int32_t mon_clip = c->mon->m.y - tab_y;
+ 		tab_y = c->mon->m.y;
+-		th = config.group_bar_height - top_over;
++		th -= mon_clip;
+ 	}
++
+ 	if (bottom_over > 0) {
+ 		th = th - GEZERO(bottom_over - c->animation.current.height);
+ 	}
+ 
++	int32_t left_in = GEZERO(bw - left_over);
++	int32_t right_in = GEZERO(bw - right_over);
+ 	if (right_over > 0)
+ 		tw = tw - right_over;
+ 	if (left_over > 0) {
+@@ -588,6 +622,10 @@ void client_draw_group_bar(Client *c, struct ivec2 offsets) {
+ 		tw = tw - left_over;
+ 	}
+ 
++	tab_x += left_in;
++	tw -= left_in + right_in;
++	tab_y += GEZERO(bw - top_over);
++
+ 	if (tw <= 0 || th <= 0) {
+ 		cur = client_group_head(c);
+ 		while (cur) {
+@@ -607,6 +645,7 @@ void client_draw_group_bar(Client *c, struct ivec2 offsets) {
+ 
+ 	for (int i = 0; i < count && cur; i++) {
+ 		int32_t w = bar_w + (i < rem ? 1 : 0);
++		mango_bar_decoration_set_seamless_frame(cur->group_bar, true, bw);
+ 		global_draw_group_bar(cur, x, tab_y, w, th);
+ 		x += w;
+ 		cur = cur->group_next;
+@@ -718,18 +757,20 @@ void client_draw_blur(Client *c, struct ivec2 clip_box) {
+ 
+ 	if (config.blur && !c->no_blur) {
+ 
++		int32_t bar_ext = client_ssd_bar_extension(c, compute_edge_offsets(c));
+ 		if (client_is_ignore_output_clip(c)) {
+ 			blur_x = c->bw;
+-			blur_y = c->bw;
++			blur_y = (int32_t)c->bw - bar_ext;
+ 			blur_width = c->animation.current.width - 2 * (int32_t)c->bw;
+-			blur_height = c->animation.current.height - 2 * (int32_t)c->bw;
++			blur_height =
++				c->animation.current.height - 2 * (int32_t)c->bw + bar_ext;
+ 		} else {
+ 			blur_x = clip_box.x + (int32_t)c->bw;
+-			blur_y = clip_box.y + (int32_t)c->bw;
++			blur_y = clip_box.y + (int32_t)c->bw - bar_ext;
+ 			blur_width = c->animation.current.width - 2 * (int32_t)c->bw -
+ 						 clip_box.width - clip_box.x;
+ 			blur_height = c->animation.current.height - 2 * (int32_t)c->bw -
+-						  clip_box.height - clip_box.y;
++						  clip_box.height - clip_box.y + bar_ext;
+ 		}
+ 
+ 		if (blur_width <= 0 || blur_height <= 0) {
+@@ -854,10 +895,11 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
+ 	int32_t inner_surface_x = GEZERO(bw - left);
+ 	int32_t inner_surface_y = GEZERO(bw - top);
+ 
++	int32_t bar_ext = client_ssd_bar_extension(c, offsets);
+ 	int32_t rect_x = left;
+-	int32_t rect_y = top;
++	int32_t rect_y = top - bar_ext;
+ 	int32_t rect_width = GEZERO(cur.width - left - right);
+-	int32_t rect_height = GEZERO(cur.height - top - bottom);
++	int32_t rect_height = GEZERO(cur.height - top - bottom + bar_ext);
+ 
+ 	if (left > c->bw)
+ 		inner_surface_width = inner_surface_width - left + bw;
+@@ -868,6 +910,8 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
+ 	if (bottom > 0)
+ 		inner_surface_height =
+ 			MANGO_MIN(cur.height, inner_surface_height + bottom);
++	if (bar_ext > 0)
++		inner_surface_height += bar_ext;
+ 
+ 	struct clipped_region clipped_region = {
+ 		.area = {inner_surface_x, inner_surface_y, inner_surface_width,
+diff --git a/src/draw/text-node.c b/src/draw/text-node.c
+index 811e9b2..896e23d 100644
+--- a/src/draw/text-node.c
++++ b/src/draw/text-node.c
+@@ -677,9 +677,9 @@ MangoBarDecoration *mango_bar_decoration_create(void *cdata, uint32_t type,
+ 
+ 	mangobar->cached_scale = -1.0f;
+ 
+-	mangobar->close_color[0] = 0.68f;
+-	mangobar->close_color[1] = 0.25f;
+-	mangobar->close_color[2] = 0.12f;
++	mangobar->close_color[0] = 0.957f;
++	mangobar->close_color[1] = 0.247f;
++	mangobar->close_color[2] = 0.369f;
+ 	mangobar->close_color[3] = 1.0f;
+ 	mangobar->close_hover_color[0] = 0.81f;
+ 	mangobar->close_hover_color[1] = 0.55f;
+@@ -733,7 +733,7 @@ static void yohaku_bar_button_metrics(const MangoBarDecoration *node,
+ 		size = node->target_height;
+ 	if (size > node->target_width)
+ 		size = node->target_width;
+-	int32_t gap = size >= 12 ? (size / 3) : 4;
++	int32_t gap = size >= 14 ? 7 : 4;
+ 	int32_t total_w = size * 3 + gap * 2;
+ 	if (total_w > node->target_width) {
+ 		total_w = size;
+@@ -784,10 +784,36 @@ static void bar_decoration_apply_geometry(MangoBarDecoration *node) {
+ 		return;
+ 	}
+ 
+-	rect_apply_border(node->border, node->border_color, node->corner_radius,
+-					  node->corner_radius, border, width, height);
+-	rect_apply(node->bg, node->focused ? node->focus_bg_color : node->bg_color,
+-			   node->corner_radius, border, border, inner_w, inner_h);
++	if (node->seamless_top && !node->is_tab) {
++		rect_apply_border(node->border, node->border_color, node->corner_radius,
++						  node->corner_radius, 0, width, height);
++		int32_t tuck = node->bg_tuck > 0 ? node->bg_tuck : 0;
++		int32_t bg_r = node->corner_radius > tuck ? node->corner_radius - tuck : 0;
++		rect_apply(node->bg, node->focused ? node->focus_bg_color : node->bg_color,
++				   bg_r, border - tuck, border - tuck,
++				   inner_w + 2 * tuck, inner_h + tuck);
++#if TEXT_NODE_CORNER_RADIUS
++		int32_t bw_w = inner_w + 2 * tuck;
++		int32_t bw_h = inner_h + tuck;
++		int32_t max_r = (bw_w < bw_h ? bw_w : bw_h) / 2;
++		if (bg_r > max_r)
++			bg_r = max_r;
++		if (bg_r < 0)
++			bg_r = 0;
++		wlr_scene_rect_set_corner_radii(
++			node->bg, (struct fx_corner_radii){
++						  .top_left = (uint32_t)bg_r,
++						  .top_right = (uint32_t)bg_r,
++						  .bottom_left = 0,
++						  .bottom_right = 0,
++					  });
++#endif
++	} else {
++		rect_apply_border(node->border, node->border_color, node->corner_radius,
++						  node->corner_radius, border, width, height);
++		rect_apply(node->bg, node->focused ? node->focus_bg_color : node->bg_color,
++				   node->corner_radius, border, border, inner_w, inner_h);
++	}
+ 
+ 	node->logical_width = width;
+ 	node->logical_height = height;
+@@ -867,18 +893,31 @@ static void draw_circle_icon_glyph(cairo_t *cr, double ox, int32_t pixel_h,
+ 	double radius = pixel_h / 2.0;
+ 	double cx = ox + radius;
+ 	double cy = radius;
+-	double r = hover ? (circle[0] + (1.0 - circle[0]) * 0.25) : circle[0];
+-	double g = hover ? (circle[1] + (1.0 - circle[1]) * 0.25) : circle[1];
+-	double b = hover ? (circle[2] + (1.0 - circle[2]) * 0.25) : circle[2];
++	double r = hover ? (circle[0] + (1.0 - circle[0]) * 0.22) : circle[0];
++	double g = hover ? (circle[1] + (1.0 - circle[1]) * 0.22) : circle[1];
++	double b = hover ? (circle[2] + (1.0 - circle[2]) * 0.22) : circle[2];
+ 
+ 	cairo_set_source_rgba(cr, r, g, b, circle[3]);
+ 	cairo_arc(cr, cx, cy, radius, 0, 2 * 3.14159265358979323846);
+ 	cairo_fill(cr);
+ 
+-	double inset = pixel_h * 0.30;
+-	double line_width = pixel_h * 0.12;
+-	if (line_width < 1.0)
+-		line_width = 1.0;
++	if (hover) {
++		double ring_lw = pixel_h / 18.0;
++		if (ring_lw < 1.0)
++			ring_lw = 1.0;
++		cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.42);
++		cairo_set_line_width(cr, ring_lw);
++		cairo_arc(cr, cx, cy, radius - ring_lw * 0.5, 0,
++				  2 * 3.14159265358979323846);
++		cairo_stroke(cr);
++	}
++
++	double inset = pixel_h * 0.33;
++	double line_width = pixel_h * 0.105;
++	if (line_width < 1.35 * (pixel_h / 18.0))
++		line_width = 1.35 * (pixel_h / 18.0);
++	if (line_width < 1.1)
++		line_width = 1.1;
+ 	cairo_set_line_width(cr, line_width);
+ 	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+ 	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+@@ -889,21 +928,31 @@ static void draw_circle_icon_glyph(cairo_t *cr, double ox, int32_t pixel_h,
+ 		cairo_line_to(cr, ox + pixel_h - inset, cy);
+ 		cairo_stroke(cr);
+ 	} else if (kind == 2) {
++		double sx = ox + inset;
++		double sy = inset;
+ 		double sq = pixel_h - 2.0 * inset;
+-		cairo_rectangle(cr, ox + inset, inset, sq, sq);
++		double rr = sq * 0.24;
++		double pi2 = 3.14159265358979323846 / 2.0;
++		cairo_new_sub_path(cr);
++		cairo_arc(cr, sx + sq - rr, sy + rr, rr, -pi2, 0.0);
++		cairo_arc(cr, sx + sq - rr, sy + sq - rr, rr, 0.0, pi2);
++		cairo_arc(cr, sx + rr, sy + sq - rr, rr, pi2, 2.0 * pi2);
++		cairo_arc(cr, sx + rr, sy + rr, rr, 2.0 * pi2, 3.0 * pi2);
++		cairo_close_path(cr);
+ 		cairo_stroke(cr);
+ 	} else {
+-		cairo_move_to(cr, ox + inset, inset);
+-		cairo_line_to(cr, ox + pixel_h - inset, pixel_h - inset);
+-		cairo_move_to(cr, ox + pixel_h - inset, inset);
+-		cairo_line_to(cr, ox + inset, pixel_h - inset);
++		double x_inset = pixel_h * 0.34;
++		cairo_move_to(cr, ox + x_inset, x_inset);
++		cairo_line_to(cr, ox + pixel_h - x_inset, pixel_h - x_inset);
++		cairo_move_to(cr, ox + pixel_h - x_inset, x_inset);
++		cairo_line_to(cr, ox + x_inset, pixel_h - x_inset);
+ 		cairo_stroke(cr);
+ 	}
+ }
+ 
+ static void close_button_render(MangoBarDecoration *node, int32_t size,
+ 								int32_t total_w, int32_t gap, float scale,
+-								bool hover) {
++								int32_t hover_btn) {
+ 	int32_t pixel_h = (int32_t)(size * scale + 0.5f);
+ 	if (pixel_h < 1)
+ 		pixel_h = 1;
+@@ -927,19 +976,20 @@ static void close_button_render(MangoBarDecoration *node, int32_t size,
+ 
+ 	if (!node->is_tab && total_w > size) {
+ 		int32_t step = (int32_t)((size + gap) * scale + 0.5f);
+-		const float min_col[4] = {0.85f, 0.47f, 0.02f, 1.0f};
+-		const float max_col[4] = {0.08f, 0.50f, 0.24f, 1.0f};
++		const float min_col[4] = {0.961f, 0.620f, 0.043f, 1.0f};
++		const float max_col[4] = {0.063f, 0.725f, 0.506f, 1.0f};
++		const float close_col[4] = {0.957f, 0.247f, 0.369f, 1.0f};
+ 		draw_circle_icon_glyph(cr, 0.0, pixel_h, min_col, node->close_x_color,
+-							   1, hover);
++							   1, hover_btn == 1);
+ 		draw_circle_icon_glyph(cr, (double)step, pixel_h, max_col,
+-							   node->close_x_color, 2, hover);
+-		draw_circle_icon_glyph(cr, (double)(2 * step), pixel_h,
+-							   hover ? node->close_hover_color : node->close_color,
+-							   node->close_x_color, 3, false);
++							   node->close_x_color, 2, hover_btn == 2);
++		draw_circle_icon_glyph(cr, (double)(2 * step), pixel_h, close_col,
++							   node->close_x_color, 3, hover_btn == 3);
+ 	} else {
+-		draw_circle_icon_glyph(cr, 0.0, pixel_h,
+-							   hover ? node->close_hover_color : node->close_color,
+-							   node->close_x_color, 3, false);
++		draw_circle_icon_glyph(
++			cr, 0.0, pixel_h,
++			hover_btn == 3 ? node->close_hover_color : node->close_color,
++			node->close_x_color, 3, hover_btn == 3);
+ 	}
+ 
+ 	cairo_surface_flush(surface);
+@@ -950,7 +1000,8 @@ static void close_button_render(MangoBarDecoration *node, int32_t size,
+ 
+ 	node->close_cached_size = size;
+ 	node->close_cached_scale = scale;
+-	node->close_cached_hover = hover;
++	node->close_cached_hover = hover_btn != 0;
++	node->close_cached_hover_btn = hover_btn;
+ 	node->close_cached_valid = true;
+ }
+ 
+@@ -975,8 +1026,9 @@ static void close_button_sync(MangoBarDecoration *node) {
+ 
+ 	if (!node->close_cached_valid || node->close_cached_size != size ||
+ 		node->close_cached_scale != scale ||
+-		node->close_cached_hover != node->close_hover) {
+-		close_button_render(node, size, total_w, gap, scale, node->close_hover);
++		node->close_cached_hover_btn != node->close_hover_btn) {
++		close_button_render(node, size, total_w, gap, scale,
++							node->close_hover_btn);
+ 	}
+ 
+ 	wlr_scene_buffer_set_dest_size(node->close_buffer, total_w, size);
+@@ -1141,14 +1193,36 @@ void mango_bar_decoration_set_close_color(MangoBarDecoration *node,
+ 	close_button_sync(node);
+ }
+ 
+-void mango_bar_decoration_set_close_hover(MangoBarDecoration *node,
+-										  bool hover) {
+-	if (!node || node->close_hover == hover)
++void mango_bar_decoration_set_hover_button(MangoBarDecoration *node,
++										   int32_t button) {
++	if (!node)
++		return;
++	bool hover = button != 0;
++	if (node->close_hover_btn == button && node->close_hover == hover)
+ 		return;
++	node->close_hover_btn = button;
+ 	node->close_hover = hover;
+ 	close_button_sync(node);
+ }
+ 
++void mango_bar_decoration_set_close_hover(MangoBarDecoration *node,
++										  bool hover) {
++	mango_bar_decoration_set_hover_button(node, hover ? 3 : 0);
++}
++
++void mango_bar_decoration_set_seamless_frame(MangoBarDecoration *node,
++											 bool seamless,
++											 int32_t border_px) {
++	if (!node)
++		return;
++	int32_t tuck = (seamless && border_px > 1) ? (border_px - 1) : 0;
++	if (node->seamless_top == seamless && node->bg_tuck == tuck)
++		return;
++	node->seamless_top = seamless;
++	node->bg_tuck = tuck;
++	bar_decoration_apply_geometry(node);
++}
++
+ int32_t mango_bar_decoration_button_at(const MangoBarDecoration *node,
+ 									   double lx, double ly) {
+ 	if (!node || !node->close_enabled || node->close_size <= 0 ||
+diff --git a/src/input/pointer.c b/src/input/pointer.c
+index 9abb965..d701838 100644
+--- a/src/input/pointer.c
++++ b/src/input/pointer.c
+@@ -980,20 +980,27 @@ static uint32_t client_resize_edge_at(Client *c, struct wlr_surface *surface,
+ 		return 0;
+ 
+ 	const struct wlr_box *g = &c->geom;
+-	if (x < g->x || x >= g->x + g->width || y < g->y || y >= g->y + g->height)
++	int32_t top_y = g->y;
++	int32_t full_h = g->height;
++	if (client_wants_group_bar(c) && !c->isfullscreen && !c->is_tab_hidden &&
++		config.group_bar_height > 0) {
++		top_y -= (int32_t)config.group_bar_height;
++		full_h += (int32_t)config.group_bar_height;
++	}
++	if (x < g->x || x >= g->x + g->width || y < top_y || y >= top_y + full_h)
+ 		return 0;
+ 
+ 	t = MANGO_MIN(t, g->width / 2);
+-	t = MANGO_MIN(t, g->height / 2);
++	t = MANGO_MIN(t, full_h / 2);
+ 
+ 	uint32_t edge = 0;
+ 	if (x < g->x + t)
+ 		edge |= WLR_EDGE_LEFT;
+ 	if (x >= g->x + g->width - t)
+ 		edge |= WLR_EDGE_RIGHT;
+-	if (y < g->y + t)
++	if (y < top_y + t)
+ 		edge |= WLR_EDGE_TOP;
+-	if (y >= g->y + g->height - t)
++	if (y >= top_y + full_h - t)
+ 		edge |= WLR_EDGE_BOTTOM;
+ 
+ 	if (edge && !c->isfloating) {
+@@ -1377,20 +1384,23 @@ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,
+ 	/* While a grab owns the pointer the bar under it is not really hovered. */
+ 	if (server.cursor_mode != CurMove && server.cursor_mode != CurResize) {
+ 		MangoBarDecoration *hover = NULL;
++		int32_t hover_btn = 0;
+ 		if (bar) {
+ 			int bx = 0, by = 0;
+ 			wlr_scene_node_coords(&bar->scene->node, &bx, &by);
+ 			double lx = server.cursor->x - bx;
+ 			double ly = server.cursor->y - by;
+-			if (mango_bar_decoration_close_contains(bar, lx, ly))
++			hover_btn = mango_bar_decoration_button_at(bar, lx, ly);
++			if (hover_btn != 0)
+ 				hover = bar;
+ 		}
+-		if (server.group_bar_hover != hover) {
+-			if (server.group_bar_hover)
+-				mango_bar_decoration_set_close_hover(server.group_bar_hover,
+-													 false);
++		if (server.group_bar_hover != hover ||
++			(hover && hover->close_hover_btn != hover_btn)) {
++			if (server.group_bar_hover && server.group_bar_hover != hover)
++				mango_bar_decoration_set_hover_button(server.group_bar_hover,
++													   0);
+ 			if (hover)
+-				mango_bar_decoration_set_close_hover(hover, true);
++				mango_bar_decoration_set_hover_button(hover, hover_btn);
+ 			server.group_bar_hover = hover;
+ 		}
+ 	}

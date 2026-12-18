@@ -412,6 +412,27 @@ void HubBackend::setBrightnessPercent(int pct) {
 
 void HubBackend::refreshDisplays() {
     const QString raw = runCmd(QStringLiteral("wlr-randr"), {QStringLiteral("--json")});
+    auto formatWlrMode = [](int w, int h, double r) -> QString {
+        if (r <= 0.1) {
+            return QStringLiteral("%1x%2").arg(w).arg(h);
+        }
+        QString hz = QString::number(r, 'f', 3);
+        while (hz.contains(QLatin1Char('.')) && hz.endsWith(QLatin1Char('0'))) {
+            hz.chop(1);
+        }
+        if (hz.endsWith(QLatin1Char('.'))) {
+            hz.chop(1);
+        }
+        return QStringLiteral("%1x%2@%3Hz").arg(w).arg(h).arg(hz);
+    };
+    auto formatModeLabel = [](int w, int h, double r) -> QString {
+        if (r <= 0.1) {
+            return QStringLiteral("%1x%2").arg(w).arg(h);
+        }
+        const int decimals = (qAbs(r - qRound(r)) < 0.05) ? 0 : 2;
+        return QStringLiteral("%1x%2 @ %3 Hz").arg(w).arg(h).arg(QString::number(r, 'f', decimals));
+    };
+
     const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
     if (doc.isArray()) {
         QVariantList normalized;
@@ -420,27 +441,38 @@ void HubBackend::refreshDisplays() {
             QVariantMap m = dispObj.toVariantMap();
             const QJsonArray modesArr = dispObj.value(QStringLiteral("modes")).toArray();
             QStringList modeStrings;
+            QVariantList modeOptions;
+            QSet<QString> seenModes;
             QString curMode;
             QString resLabel = QStringLiteral("Auto");
             int curW = 1920;
             int curH = 1080;
+            double curR = 60.0;
             for (const QJsonValue& mv : modesArr) {
                 const QJsonObject mo = mv.toObject();
                 const int w = mo.value(QStringLiteral("width")).toInt();
                 const int h = mo.value(QStringLiteral("height")).toInt();
                 const double r = mo.value(QStringLiteral("refresh")).toDouble();
                 if (w <= 0 || h <= 0) continue;
-                const QString mStr = r > 0.1
-                    ? QStringLiteral("%1x%2@%3Hz").arg(w).arg(h).arg(QString::number(r, 'f', 0))
-                    : QStringLiteral("%1x%2").arg(w).arg(h);
-                if (!modeStrings.contains(mStr)) {
+                const QString mStr = formatWlrMode(w, h, r);
+                const QString mLabel = formatModeLabel(w, h, r);
+                if (!seenModes.contains(mStr)) {
+                    seenModes.insert(mStr);
                     modeStrings.append(mStr);
+                    modeOptions.append(QVariantMap{
+                        {QStringLiteral("label"), mLabel},
+                        {QStringLiteral("value"), mStr},
+                        {QStringLiteral("width"), w},
+                        {QStringLiteral("height"), h},
+                        {QStringLiteral("refresh"), r},
+                    });
                 }
                 if (mo.value(QStringLiteral("current")).toBool()) {
                     curMode = mStr;
                     curW = w;
                     curH = h;
-                    resLabel = QStringLiteral("%1x%2 @ %3 Hz").arg(w).arg(h).arg(QString::number(r, 'f', 0));
+                    curR = r;
+                    resLabel = mLabel;
                 }
             }
             const QJsonObject posObj = dispObj.value(QStringLiteral("position")).toObject();
@@ -448,8 +480,10 @@ void HubBackend::refreshDisplays() {
             m.insert(QStringLiteral("posY"), posObj.value(QStringLiteral("y")).toInt(0));
             m.insert(QStringLiteral("curWidth"), curW);
             m.insert(QStringLiteral("curHeight"), curH);
+            m.insert(QStringLiteral("curRefresh"), curR);
             m.insert(QStringLiteral("adaptiveSync"), dispObj.value(QStringLiteral("adaptive_sync")).toBool(false));
             m.insert(QStringLiteral("modeStrings"), modeStrings);
+            m.insert(QStringLiteral("modeOptions"), modeOptions);
             m.insert(QStringLiteral("currentMode"), curMode);
             m.insert(QStringLiteral("resolution"), resLabel);
             normalized.append(m);
@@ -463,12 +497,17 @@ void HubBackend::refreshDisplays() {
                 {QStringLiteral("resolution"), QStringLiteral("Auto")},
                 {QStringLiteral("currentMode"), QString()},
                 {QStringLiteral("modeStrings"), QStringList{QStringLiteral("1920x1080@60Hz"), QStringLiteral("1600x900@60Hz")}},
+                {QStringLiteral("modeOptions"), QVariantList{
+                    QVariantMap{{QStringLiteral("label"), QStringLiteral("1920x1080 @ 60 Hz")}, {QStringLiteral("value"), QStringLiteral("1920x1080@60Hz")}, {QStringLiteral("width"), 1920}, {QStringLiteral("height"), 1080}, {QStringLiteral("refresh"), 60.0}},
+                    QVariantMap{{QStringLiteral("label"), QStringLiteral("1600x900 @ 60 Hz")}, {QStringLiteral("value"), QStringLiteral("1600x900@60Hz")}, {QStringLiteral("width"), 1600}, {QStringLiteral("height"), 900}, {QStringLiteral("refresh"), 60.0}},
+                }},
                 {QStringLiteral("scale"), 1.0},
                 {QStringLiteral("transform"), QStringLiteral("normal")},
                 {QStringLiteral("posX"), 0},
                 {QStringLiteral("posY"), 0},
                 {QStringLiteral("curWidth"), 1920},
                 {QStringLiteral("curHeight"), 1080},
+                {QStringLiteral("curRefresh"), 60.0},
                 {QStringLiteral("adaptiveSync"), false},
                 {QStringLiteral("enabled"), true},
             }
@@ -478,15 +517,7 @@ void HubBackend::refreshDisplays() {
 }
 
 bool HubBackend::applyDisplay(const QString& output, double scale, const QString& transform) {
-    if (QStandardPaths::findExecutable(QStringLiteral("wlr-randr")).isEmpty()) {
-        return false;
-    }
-    const bool ok = QProcess::execute(QStringLiteral("wlr-randr"),
-                                      {QStringLiteral("--output"), output,
-                                       QStringLiteral("--scale"), QString::number(scale, 'f', 2),
-                                       QStringLiteral("--transform"), transform}) == 0;
-    refreshDisplays();
-    return ok;
+    return applyDisplayLayout(output, QString(), scale, transform, INT_MIN, INT_MIN, QString());
 }
 
 void HubBackend::setNightLight(bool enabled, int kelvin) {
@@ -856,32 +887,121 @@ void HubBackend::disconnectBluetoothDevice(const QString& mac) {
     emit statusBanner(QStringLiteral("Disconnected Bluetooth device ") + mac);
 }
 
-void HubBackend::applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform) {
-    applyDisplayLayout(name, mode, scale, transform, INT_MIN, INT_MIN, QString());
+bool HubBackend::applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform) {
+    return applyDisplayLayout(name, mode, scale, transform, INT_MIN, INT_MIN, QString());
 }
 
-void HubBackend::applyDisplayLayout(const QString& name, const QString& mode, double scale, const QString& transform, int posX, int posY, const QString& adaptiveSync) {
-    if (name.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("wlr-randr")).isEmpty()) {
-        return;
+bool HubBackend::applyDisplayLayout(const QString& name, const QString& mode, double scale, const QString& transform, int posX, int posY, const QString& adaptiveSync) {
+    const QString outName = name.trimmed();
+    if (outName.isEmpty()) {
+        emit statusBanner(QStringLiteral("Error: no display selected"));
+        return false;
     }
-    QStringList args{
-        QStringLiteral("--output"), name,
-        QStringLiteral("--scale"), QString::number(qBound(0.5, scale, 3.0), 'f', 2),
-        QStringLiteral("--transform"), transform.isEmpty() ? QStringLiteral("normal") : transform
+    if (QStandardPaths::findExecutable(QStringLiteral("wlr-randr")).isEmpty()) {
+        emit statusBanner(QStringLiteral("Error: wlr-randr is not installed"));
+        return false;
+    }
+
+    const double clampedScale = qBound(0.5, scale, 3.0);
+    const QString normTransform = transform.trimmed().isEmpty() ? QStringLiteral("normal") : transform.trimmed();
+    const QString trimmedMode = mode.trimmed();
+
+    auto buildArgs = [&](const QString& modeArg) {
+        QStringList args{
+            QStringLiteral("--output"), outName,
+            QStringLiteral("--scale"), QString::number(clampedScale, 'f', 2),
+            QStringLiteral("--transform"), normTransform
+        };
+        if (!modeArg.isEmpty()) {
+            args << QStringLiteral("--mode") << modeArg;
+        }
+        if (posX > -100000 && posY > -100000) {
+            args << QStringLiteral("--pos") << QStringLiteral("%1,%2").arg(posX).arg(posY);
+        }
+        const QString vrr = adaptiveSync.trimmed().toLower();
+        if (vrr == QStringLiteral("enabled") || vrr == QStringLiteral("disabled")) {
+            args << QStringLiteral("--adaptive-sync") << vrr;
+        }
+        return args;
     };
-    if (!mode.trimmed().isEmpty()) {
-        args << QStringLiteral("--mode") << mode.trimmed();
+
+    auto execWlr = [](const QStringList& args, QString& errOut) -> bool {
+        QProcess proc;
+        proc.start(QStringLiteral("wlr-randr"), args);
+        if (!proc.waitForFinished(4000)) {
+            proc.kill();
+            errOut = QStringLiteral("timed out");
+            return false;
+        }
+        errOut = QString::fromUtf8(proc.readAllStandardError()).trimmed();
+        if (errOut.isEmpty()) {
+            errOut = QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
+        }
+        return proc.exitStatus() == QProcess::NormalExit && proc.exitCode() == 0;
+    };
+
+    QString errMsg;
+    bool ok = execWlr(buildArgs(trimmedMode), errMsg);
+    if (!ok && trimmedMode.contains(QLatin1Char('@'))) {
+        // Fallback: retry with WxH only if exact @Hz string wasn't matched by wlr-randr
+        const QString baseRes = trimmedMode.section(QLatin1Char('@'), 0, 0);
+        if (!baseRes.isEmpty()) {
+            ok = execWlr(buildArgs(baseRes), errMsg);
+        }
     }
-    if (posX > -100000 && posY > -100000) {
-        args << QStringLiteral("--pos") << QStringLiteral("%1,%2").arg(posX).arg(posY);
-    }
-    const QString vrr = adaptiveSync.trimmed().toLower();
-    if (vrr == QStringLiteral("enabled") || vrr == QStringLiteral("disabled")) {
-        args << QStringLiteral("--adaptive-sync") << vrr;
-    }
-    runCmd(QStringLiteral("wlr-randr"), args, 4000);
+
     refreshDisplays();
-    emit statusBanner(QStringLiteral("Updated display ") + name);
+
+    if (!ok) {
+        const QString shortErr = errMsg.section(QLatin1Char('\n'), 0, 0).trimmed();
+        emit statusBanner(QStringLiteral("Error: Display update failed%1")
+                              .arg(shortErr.isEmpty() ? QString() : (QStringLiteral(" — ") + shortErr)));
+        return false;
+    }
+
+    QVariantMap applied;
+    for (const QVariant& item : m_displays) {
+        const QVariantMap d = item.toMap();
+        if (d.value(QStringLiteral("name")).toString() == outName) {
+            applied = d;
+            break;
+        }
+    }
+
+    QJsonObject s = m_store.loadSettings();
+    QJsonObject displaysObj = s.value(QStringLiteral("displays")).toObject();
+    QJsonObject dObj = displaysObj.value(outName).toObject();
+    if (!applied.isEmpty()) {
+        const QString appliedTr = applied.value(QStringLiteral("transform"), normTransform).toString().trimmed();
+        dObj.insert(QStringLiteral("width"), applied.value(QStringLiteral("curWidth"), 1920).toInt());
+        dObj.insert(QStringLiteral("height"), applied.value(QStringLiteral("curHeight"), 1080).toInt());
+        dObj.insert(QStringLiteral("refresh"), applied.value(QStringLiteral("curRefresh"), 60.0).toDouble());
+        dObj.insert(QStringLiteral("scale"), applied.value(QStringLiteral("scale"), clampedScale).toDouble());
+        dObj.insert(QStringLiteral("transform"), appliedTr.isEmpty() ? normTransform : appliedTr);
+        dObj.insert(QStringLiteral("posX"), applied.value(QStringLiteral("posX"), 0).toInt());
+        dObj.insert(QStringLiteral("posY"), applied.value(QStringLiteral("posY"), 0).toInt());
+        dObj.insert(QStringLiteral("adaptiveSync"), applied.value(QStringLiteral("adaptiveSync"), false).toBool() ? QStringLiteral("enabled") : QStringLiteral("disabled"));
+    } else {
+        dObj.insert(QStringLiteral("scale"), clampedScale);
+        dObj.insert(QStringLiteral("transform"), normTransform);
+        if (posX > -100000 && posY > -100000) {
+            dObj.insert(QStringLiteral("posX"), posX);
+            dObj.insert(QStringLiteral("posY"), posY);
+        }
+        const QString vrr = adaptiveSync.trimmed().toLower();
+        if (vrr == QStringLiteral("enabled") || vrr == QStringLiteral("disabled")) {
+            dObj.insert(QStringLiteral("adaptiveSync"), vrr);
+        }
+    }
+    displaysObj.insert(outName, dObj);
+    s.insert(QStringLiteral("displays"), displaysObj);
+    if (m_store.saveSettings(s)) {
+        m_sync.applyAll(false);
+        reloadState();
+    }
+
+    emit statusBanner(QStringLiteral("✓ Applied display settings for ") + outName);
+    return true;
 }
 
 namespace {

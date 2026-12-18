@@ -32,13 +32,14 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
     }
     QString text = QString::fromUtf8(f.readAll());
     f.close();
-    if (text.contains(QStringLiteral("yohaku-config-v1.4.1"))) {
+    if (text.contains(QStringLiteral("yohaku-config-v1.4.4"))) {
         return;
     }
 
     // Normalize legacy always_show_group_bar / floating_titlebar defaults:
-    // keep always_show_group_bar=0 (never double CSD windows) and floating_titlebar=1 (non-CSD fallback)
-    text.replace(QRegularExpression(QStringLiteral("(?m)^always_show_group_bar=1$")), QStringLiteral("always_show_group_bar=0"));
+    // Yohaku SSD only applies when allow_csd==0 (patch 0004), so always_show_group_bar=1 gives
+    // consistent Yohaku frames to SSD apps (including foot) without doubling CSD apps.
+    text.replace(QRegularExpression(QStringLiteral("(?m)^always_show_group_bar=0$")), QStringLiteral("always_show_group_bar=1"));
     text.replace(QRegularExpression(QStringLiteral("(?m)^floating_titlebar=0$")), QStringLiteral("floating_titlebar=1"));
 
     // Strip stale rules/shortcuts we are replacing cleanly (prevents conflict_check nag banners)
@@ -55,7 +56,9 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
             t.contains(QStringLiteral("layer_name:yohaku-screenshot")) ||
             t.contains(QStringLiteral("layer_name:yohaku-dismiss")) ||
             (t.startsWith(QStringLiteral("window_rule=")) &&
-             (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")))) ||
+             (t.contains(QStringLiteral("allow_csd:1")) || t.contains(QStringLiteral("allow_csd:0")) ||
+              t.contains(QStringLiteral("yohaku-hub")) || t.contains(QStringLiteral("org\\.yohaku\\.Hub")) ||
+              t.contains(QStringLiteral("NautilusPreviewer")) || t.contains(QStringLiteral("footclient")))) ||
             (t.startsWith(QStringLiteral("source_optional=")) && t.contains(QStringLiteral("yohaku-theme.conf"))) ||
             t.startsWith(QStringLiteral("# YohakuOS 1.3")) ||
             t.startsWith(QStringLiteral("# yohaku-config-v1.3")) ||
@@ -67,9 +70,11 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 
     QString out = kept.join(QLatin1Char('\n')).trimmed();
     out += QStringLiteral(
-        "\n\n# yohaku-config-v1.4.1 — Integrated CSD Rules, Hardware OSD Keys, Dismiss Layer & Theme Hook\n"
+        "\n\n# yohaku-config-v1.4.4 — Unified Yohaku SSD/CSD Rules, Previewer, Hardware OSD & Theme Hook\n"
         "window_rule=app_id:^(yohaku-hub|org\\.yohaku\\.Hub)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
-        "window_rule=app_id:^(foot|footclient|firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(org\\.gnome\\.NautilusPreviewer|sushi)$,is_floating:1,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(foot|footclient)$,allow_csd:0,ignore_maximize:0,ignore_minimize:0\n"
+        "window_rule=app_id:^(firefox.*|Navigator|org\\.mozilla\\..*|org\\.gnome\\..*|vivaldi.*|google-chrome.*|chromium.*|brave.*|code.*|Code|org\\.kde\\..*|electron.*|discord|Spotify|spotify|com\\.mitchellh\\.ghostty)$,allow_csd:1,ignore_maximize:0,ignore_minimize:0\n"
         "bind=NONE,Print,spawn,yohaku screenshot\n"
         "bind=SUPER+SHIFT,s,spawn,yohaku screenshot\n"
         "bind=SUPER+SHIFT,3,spawn,yohaku screenshot full\n"
@@ -174,6 +179,59 @@ button.suggested-action {
   background-color: %1;
   color: %2;
   border-color: %1;
+}
+
+/* YohakuOS Unified Headerbar Window Controls (GTK3 & GTK4/libadwaita) */
+headerbar windowcontrols > button,
+headerbar button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  margin: 0 3px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  color: #FFFFFF;
+  -gtk-icon-size: 11px;
+  transition: all 120ms ease-out;
+}
+
+headerbar windowcontrols > button > image,
+headerbar button.titlebutton > image {
+  color: #FFFFFF;
+  -gtk-icon-size: 11px;
+  margin: 0;
+  padding: 0;
+}
+
+headerbar windowcontrols > button.minimize,
+headerbar button.titlebutton.minimize {
+  background-color: #F59E0B;
+}
+headerbar windowcontrols > button.minimize:hover,
+headerbar button.titlebutton.minimize:hover {
+  background-color: #FBBF24;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
+}
+
+headerbar windowcontrols > button.maximize,
+headerbar button.titlebutton.maximize {
+  background-color: #10B981;
+}
+headerbar windowcontrols > button.maximize:hover,
+headerbar button.titlebutton.maximize:hover {
+  background-color: #34D399;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
+}
+
+headerbar windowcontrols > button.close,
+headerbar button.titlebutton.close {
+  background-color: #F43F5E;
+}
+headerbar windowcontrols > button.close:hover,
+headerbar button.titlebutton.close:hover {
+  background-color: #FB7185;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 /* Custom YohakuOS Pill Sliders (GtkScale) */
@@ -305,23 +363,23 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         "enable_floating_snap=%26\n"
         "snap_distance=%27\n"
         "sloppy_focus=%28\n"
-        "floating_titlebar=%35\n"
-        "always_show_group_bar=0\n"
+        "floating_titlebar=1\n"
+        "always_show_group_bar=%34\n"
         "enable_border_resize=1\n"
         "border_resize_size=12\n"
-        "group_bar_height=30\n"
+        "group_bar_height=34\n"
         "group_bar_close_button_enable=1\n"
-        "group_bar_button_size=14\n"
-        "group_bar_button_margin=8\n"
-        "group_bar_button_color=%29\n"
-        "group_bar_decorate_font_desc=%30 10\n"
-        "group_bar_decorate_fg_color=%31\n"
-        "group_bar_decorate_bg_color=%32\n"
-        "group_bar_decorate_focus_fg_color=%33\n"
-        "group_bar_decorate_focus_bg_color=%34\n"
+        "group_bar_button_size=18\n"
+        "group_bar_button_margin=12\n"
+        "group_bar_button_color=0xF43F5Eff\n"
+        "group_bar_decorate_font_desc=%29 10\n"
+        "group_bar_decorate_fg_color=%30\n"
+        "group_bar_decorate_bg_color=%31\n"
+        "group_bar_decorate_focus_fg_color=%32\n"
+        "group_bar_decorate_focus_bg_color=%33\n"
         "group_bar_decorate_border_color=%2\n"
-        "group_bar_decorate_border_width=1\n"
-        "group_bar_decorate_corner_radius=12\n"
+        "group_bar_decorate_border_width=0\n"
+        "group_bar_decorate_corner_radius=%11\n"
         "group_bar_decorate_padding_x=10\n"
         "group_bar_decorate_padding_y=4\n")
         .arg(toHexRgbaMango(pal.background),
@@ -354,8 +412,7 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         .arg(win.value(QStringLiteral("floatingSnap")).toBool(true) ? 1 : 0)
         .arg(win.value(QStringLiteral("snapDistance")).toInt(32))
         .arg(win.value(QStringLiteral("sloppyFocus")).toBool(false) ? 1 : 0)
-        .arg(toHexRgbaMango(pal.error),
-             app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")),
+        .arg(app.value(QStringLiteral("fontUi")).toString(QStringLiteral("Sora")),
              toHexRgbaMango(pal.onSurfaceVariant),
              toHexRgbaMango(pal.surfaceLow),
              toHexRgbaMango(pal.onSurface),
@@ -437,6 +494,55 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         }
     }
 
+    const QJsonObject displays = settings.value(QStringLiteral("displays")).toObject();
+    if (!displays.isEmpty()) {
+        auto transformToRr = [](const QString& tr) -> int {
+            const QString t = tr.trimmed().toLower();
+            if (t == QStringLiteral("90")) return 1;
+            if (t == QStringLiteral("180")) return 2;
+            if (t == QStringLiteral("270")) return 3;
+            if (t == QStringLiteral("flipped")) return 4;
+            if (t == QStringLiteral("flipped-90")) return 5;
+            if (t == QStringLiteral("flipped-180")) return 6;
+            if (t == QStringLiteral("flipped-270")) return 7;
+            return 0;
+        };
+        QStringList rules;
+        for (auto it = displays.constBegin(); it != displays.constEnd(); ++it) {
+            const QString outName = it.key().trimmed();
+            if (outName.isEmpty() || outName.contains(QLatin1Char(',')) || outName.contains(QLatin1Char('\n'))) {
+                continue;
+            }
+            const QJsonObject d = it.value().toObject();
+            QStringList parts{QStringLiteral("name:%1").arg(outName)};
+            const int w = d.value(QStringLiteral("width")).toInt(0);
+            const int h = d.value(QStringLiteral("height")).toInt(0);
+            const double refresh = d.value(QStringLiteral("refresh")).toDouble(0.0);
+            if (w > 0 && h > 0 && refresh > 0.0) {
+                parts << QStringLiteral("width:%1").arg(w)
+                      << QStringLiteral("height:%1").arg(h)
+                      << QStringLiteral("refresh:%1").arg(QString::number(refresh, 'f', 3));
+            }
+            if (d.contains(QStringLiteral("scale"))) {
+                const double sc = qBound(0.25, d.value(QStringLiteral("scale")).toDouble(1.0), 4.0);
+                parts << QStringLiteral("scale:%1").arg(QString::number(sc, 'f', 2));
+            }
+            if (d.contains(QStringLiteral("posX")) && d.contains(QStringLiteral("posY"))) {
+                parts << QStringLiteral("x:%1").arg(d.value(QStringLiteral("posX")).toInt(0))
+                      << QStringLiteral("y:%1").arg(d.value(QStringLiteral("posY")).toInt(0));
+            }
+            parts << QStringLiteral("rr:%1").arg(transformToRr(d.value(QStringLiteral("transform")).toString(QStringLiteral("normal"))));
+            if (d.contains(QStringLiteral("adaptiveSync"))) {
+                const bool vrr = d.value(QStringLiteral("adaptiveSync")).toString().trimmed().toLower() == QStringLiteral("enabled");
+                parts << QStringLiteral("vrr:%1").arg(vrr ? 1 : 0);
+            }
+            rules << (QStringLiteral("monitor_rule=") + parts.join(QLatin1Char(',')));
+        }
+        if (!rules.isEmpty()) {
+            content += QStringLiteral("\n# Persisted Display Layout Rules\n") + rules.join(QLatin1Char('\n')) + QLatin1Char('\n');
+        }
+    }
+
     return writeTextAtomic(xdgConfigHome() + QStringLiteral("/mango/yohaku-theme.conf"), content.toUtf8());
 }
 
@@ -480,6 +586,7 @@ bool TokenSync::writeGtkThemes(const QJsonObject& settings, const YohakuPalette&
         "gtk-cursor-theme-name=%5\n"
         "gtk-cursor-theme-size=%6\n"
         "gtk-application-prefer-dark-theme=%7\n"
+        "gtk-decoration-layout=:minimize,maximize,close\n"
         "gtk-shell-shows-menubar=1\n")
         .arg(pal.isDark ? QStringLiteral("Adwaita-dark") : QStringLiteral("Adwaita"),
              iconTheme,
@@ -558,7 +665,7 @@ bool TokenSync::writeTerminalThemes(const QJsonObject& settings, const YohakuPal
         "pad=14x14\n"
         "\n"
         "[csd]\n"
-        "preferred=client\n"
+        "preferred=server\n"
         "size=28\n"
         "font=%9\n"
         "color=%10\n"
@@ -719,6 +826,9 @@ void TokenSync::applyGSettings(const QJsonObject& settings, const YohakuPalette&
     runGs(QStringLiteral("cursor-theme"), cursorTheme);
     runGs(QStringLiteral("font-name"), uiFont);
     runGs(QStringLiteral("monospace-font-name"), monoFont);
+    QProcess::startDetached(QStringLiteral("gsettings"),
+                            {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.wm.preferences"),
+                             QStringLiteral("button-layout"), QStringLiteral(":minimize,maximize,close")});
 }
 
 void TokenSync::triggerMangoReload() const {

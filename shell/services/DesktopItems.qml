@@ -68,6 +68,16 @@ Singleton {
         Quickshell.execDetached(["xdg-open", path]);
     }
 
+    function previewEntry(path: string): void {
+        if (!path) return;
+        Quickshell.execDetached([
+            "sh", "-c",
+            "if command -v sushi >/dev/null 2>&1; then exec sushi \"$1\"; " +
+            "else exec xdg-open \"$1\"; fi",
+            "sh", path
+        ]);
+    }
+
     function openDesktopInFiles(): void {
         Quickshell.execDetached(["xdg-open", desktopDir]);
     }

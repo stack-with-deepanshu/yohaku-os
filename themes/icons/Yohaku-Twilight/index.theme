@@ -2,7 +2,7 @@
 Name=Yohaku-Twilight
 Comment=YohakuOS Twilight Dusk Scalable Icon Theme
 Inherits=Yohaku-Moss,Papirus,Adwaita,hicolor
-Directories=scalable/apps,scalable/places,256x256/apps
+Directories=scalable/mimetypes,scalable/apps,scalable/places,256x256/apps
 
 [scalable/apps]
 Size=48
@@ -24,3 +24,10 @@ Context=Applications
 Type=Threshold
 MinSize=64
 MaxSize=512
+
+[scalable/mimetypes]
+Size=48
+Context=MimeTypes
+Type=Scalable
+MinSize=16
+MaxSize=256
