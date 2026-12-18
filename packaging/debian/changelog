@@ -1,3 +1,16 @@
+yohaku-desktop (1.4.3-1) unstable; urgency=high
+
+  * Screenshot Studio Edge-to-Edge Selection & Interactive Resize:
+    - Removed top/left/outer window margins and set
+      `WlrLayershell.exclusionMode: ExclusionMode.Ignore` on
+      `ScreenshotOverlay.qml` so users can drag and select anywhere across the
+      entire screen (including over TopBar, LeftRail, Dock, and outer borders).
+    - Added 4-pane cutout dimming around the active selection, interior drag-to-
+      move, and 8 corner/edge resize handles so any selected screenshot region
+      can be freely moved and resized after initial selection.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 14:40:00 +0530
+
 yohaku-desktop (1.4.2-1) unstable; urgency=high
 
   * Compositor & Settings Crash Fixes:

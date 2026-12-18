@@ -19,6 +19,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "yohaku-screenshot"
+    WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     anchors {
@@ -27,34 +28,34 @@ PanelWindow {
         left: true
         right: true
     }
-    margins {
-        top: 36
-        bottom: 8
-        left: Theme.leftRailWidth
-        right: 8
-    }
 
     color: "transparent"
 
     property bool hasSelection: false
-    property bool dragging: false
-    property real startX: 0
-    property real startY: 0
-    property real curX: 0
-    property real curY: 0
+    property bool draggingNew: false
+    property real dragStartX: 0
+    property real dragStartY: 0
+    property real boxX: 0
+    property real boxY: 0
+    property real boxW: 0
+    property real boxH: 0
     property string pendingMode: "full"
     property string pendingRegion: ""
     property int countdownLeft: 0
 
-    readonly property int selX: Math.round(Math.min(startX, curX))
-    readonly property int selY: Math.round(Math.min(startY, curY))
-    readonly property int selW: Math.round(Math.abs(curX - startX))
-    readonly property int selH: Math.round(Math.abs(curY - startY))
+    readonly property int selX: Math.round(boxX)
+    readonly property int selY: Math.round(boxY)
+    readonly property int selW: Math.round(boxW)
+    readonly property int selH: Math.round(boxH)
 
     onVisibleChanged: {
         if (visible) {
             hasSelection = false;
-            dragging = false;
+            draggingNew = false;
+            boxX = 0;
+            boxY = 0;
+            boxW = 0;
+            boxH = 0;
             countdownLeft = 0;
             rootFocus.forceActiveFocus();
         }
@@ -62,8 +63,8 @@ PanelWindow {
 
     function beginCapture(mode: string): void {
         if (mode === "region" && hasSelection && selW >= 12 && selH >= 12) {
-            const ox = Math.round((shotWin.modelData.x || 0) + Theme.leftRailWidth + selX);
-            const oy = Math.round((shotWin.modelData.y || 0) + 36 + selY);
+            const ox = Math.round((shotWin.modelData.x || 0) + selX);
+            const oy = Math.round((shotWin.modelData.y || 0) + selY);
             pendingRegion = `${ox},${oy} ${selW}x${selH}`;
         } else {
             pendingRegion = "";
@@ -159,19 +160,51 @@ PanelWindow {
             }
         }
 
-        // Curved dimmer with spotlight cut-out effect around dragged selection
-        Rectangle {
+        // Full-screen 4-pane cutout dimmer + drag anywhere edge-to-edge to create a new region
+        Item {
             id: backdrop
             anchors.fill: parent
-            topLeftRadius: 18
-            topRightRadius: 18
-            bottomRightRadius: 18
-            bottomLeftRadius: 28
-            color: shotWin.hasSelection
-                   ? Qt.rgba(0.03, 0.02, 0.07, 0.16)
-                   : Qt.rgba(0.03, 0.02, 0.07, 0.34)
-            border.width: 1
-            border.color: Theme.colorWithAlpha(Theme.outlineVariant, 0.45)
+
+            readonly property color dimColor: Qt.rgba(0.03, 0.02, 0.07, shotWin.hasSelection ? 0.44 : 0.34)
+            readonly property bool showCutout: shotWin.hasSelection && shotWin.selW >= 4 && shotWin.selH >= 4
+
+            Rectangle {
+                anchors.fill: parent
+                visible: !backdrop.showCutout
+                color: backdrop.dimColor
+            }
+
+            Rectangle {
+                visible: backdrop.showCutout
+                x: 0; y: 0
+                width: backdrop.width
+                height: Math.max(0, shotWin.selY)
+                color: backdrop.dimColor
+            }
+            Rectangle {
+                visible: backdrop.showCutout
+                x: 0
+                y: shotWin.selY + shotWin.selH
+                width: backdrop.width
+                height: Math.max(0, backdrop.height - (shotWin.selY + shotWin.selH))
+                color: backdrop.dimColor
+            }
+            Rectangle {
+                visible: backdrop.showCutout
+                x: 0
+                y: shotWin.selY
+                width: Math.max(0, shotWin.selX)
+                height: Math.max(0, shotWin.selH)
+                color: backdrop.dimColor
+            }
+            Rectangle {
+                visible: backdrop.showCutout
+                x: shotWin.selX + shotWin.selW
+                y: shotWin.selY
+                width: Math.max(0, backdrop.width - (shotWin.selX + shotWin.selW))
+                height: Math.max(0, shotWin.selH)
+                color: backdrop.dimColor
+            }
 
             MouseArea {
                 anchors.fill: parent
@@ -179,43 +212,171 @@ PanelWindow {
                 cursorShape: Qt.CrossCursor
                 onPressed: (mouse) => {
                     if (shotWin.countdownLeft > 0) return;
-                    shotWin.dragging = true;
+                    shotWin.draggingNew = true;
                     shotWin.hasSelection = true;
-                    shotWin.startX = mouse.x;
-                    shotWin.startY = mouse.y;
-                    shotWin.curX = mouse.x;
-                    shotWin.curY = mouse.y;
+                    shotWin.dragStartX = Math.max(0, Math.min(backdrop.width, mouse.x));
+                    shotWin.dragStartY = Math.max(0, Math.min(backdrop.height, mouse.y));
+                    shotWin.boxX = shotWin.dragStartX;
+                    shotWin.boxY = shotWin.dragStartY;
+                    shotWin.boxW = 0;
+                    shotWin.boxH = 0;
                 }
                 onPositionChanged: (mouse) => {
-                    if (!shotWin.dragging) return;
-                    shotWin.curX = Math.max(0, Math.min(backdrop.width, mouse.x));
-                    shotWin.curY = Math.max(0, Math.min(backdrop.height, mouse.y));
+                    if (!shotWin.draggingNew) return;
+                    const cx = Math.max(0, Math.min(backdrop.width, mouse.x));
+                    const cy = Math.max(0, Math.min(backdrop.height, mouse.y));
+                    shotWin.boxX = Math.min(shotWin.dragStartX, cx);
+                    shotWin.boxY = Math.min(shotWin.dragStartY, cy);
+                    shotWin.boxW = Math.abs(cx - shotWin.dragStartX);
+                    shotWin.boxH = Math.abs(cy - shotWin.dragStartY);
                 }
                 onReleased: {
-                    shotWin.dragging = false;
+                    shotWin.draggingNew = false;
                     if (shotWin.selW < 12 || shotWin.selH < 12) {
                         shotWin.hasSelection = false;
+                        shotWin.boxW = 0;
+                        shotWin.boxH = 0;
                     }
                 }
             }
         }
 
-        // Live Selection Marquee Box + W x H Dimension Pill
+        // Interactive Selection Box (Move inside + 8 Resize Handles + Smart W x H Pill)
         Rectangle {
+            id: selBox
             visible: shotWin.hasSelection && shotWin.selW >= 4 && shotWin.selH >= 4
             x: shotWin.selX
             y: shotWin.selY
             width: shotWin.selW
             height: shotWin.selH
-            radius: 10
-            color: Theme.colorWithAlpha(Theme.primary, 0.10)
+            radius: 2
+            color: "transparent"
             border.width: 2
             border.color: Theme.primary
 
+            // Drag interior to reposition selected area without changing size
+            MouseArea {
+                id: moveMa
+                anchors.fill: parent
+                anchors.margins: 6
+                enabled: shotWin.countdownLeft === 0
+                preventStealing: true
+                cursorShape: Qt.SizeAllCursor
+
+                property real origX: 0
+                property real origY: 0
+                property real pressRootX: 0
+                property real pressRootY: 0
+
+                onPressed: (mouse) => {
+                    const pt = moveMa.mapToItem(rootFocus, mouse.x, mouse.y);
+                    origX = shotWin.boxX;
+                    origY = shotWin.boxY;
+                    pressRootX = pt.x;
+                    pressRootY = pt.y;
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed) return;
+                    const pt = moveMa.mapToItem(rootFocus, mouse.x, mouse.y);
+                    const maxX = Math.max(0, rootFocus.width - shotWin.boxW);
+                    const maxY = Math.max(0, rootFocus.height - shotWin.boxH);
+                    shotWin.boxX = Math.max(0, Math.min(maxX, origX + (pt.x - pressRootX)));
+                    shotWin.boxY = Math.max(0, Math.min(maxY, origY + (pt.y - pressRootY)));
+                }
+            }
+
+            // 8 Resize Handles (TL, T, TR, R, BR, B, BL, L)
+            Repeater {
+                model: [
+                    { fx: 0.0, fy: 0.0, lm: true,  rm: false, tm: true,  bm: false, cur: Qt.SizeFDiagCursor, corner: true },
+                    { fx: 0.5, fy: 0.0, lm: false, rm: false, tm: true,  bm: false, cur: Qt.SizeVerCursor,   corner: false },
+                    { fx: 1.0, fy: 0.0, lm: false, rm: true,  tm: true,  bm: false, cur: Qt.SizeBDiagCursor, corner: true },
+                    { fx: 1.0, fy: 0.5, lm: false, rm: true,  tm: false, bm: false, cur: Qt.SizeHorCursor,   corner: false },
+                    { fx: 1.0, fy: 1.0, lm: false, rm: true,  tm: false, bm: true,  cur: Qt.SizeFDiagCursor, corner: true },
+                    { fx: 0.5, fy: 1.0, lm: false, rm: false, tm: false, bm: true,  cur: Qt.SizeVerCursor,   corner: false },
+                    { fx: 0.0, fy: 1.0, lm: true,  rm: false, tm: false, bm: true,  cur: Qt.SizeBDiagCursor, corner: true },
+                    { fx: 0.0, fy: 0.5, lm: true,  rm: false, tm: false, bm: false, cur: Qt.SizeHorCursor,   corner: false }
+                ]
+
+                delegate: Item {
+                    id: handleItem
+                    required property var modelData
+
+                    width: 24
+                    height: 24
+                    x: Math.round(selBox.width * modelData.fx - width / 2)
+                    y: Math.round(selBox.height * modelData.fy - height / 2)
+                    visible: modelData.corner || (selBox.width >= 44 && selBox.height >= 44)
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: handleItem.modelData.corner ? 12 : 10
+                        height: handleItem.modelData.corner ? 12 : 10
+                        radius: handleItem.modelData.corner ? 6 : 5
+                        color: handleMa.containsMouse || handleMa.pressed ? Theme.primary : "#FFFFFF"
+                        border.width: 2
+                        border.color: handleMa.containsMouse || handleMa.pressed ? "#FFFFFF" : Theme.primary
+                    }
+
+                    MouseArea {
+                        id: handleMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: shotWin.countdownLeft === 0
+                        preventStealing: true
+                        cursorShape: handleItem.modelData.cur
+
+                        property real origX: 0
+                        property real origY: 0
+                        property real origW: 0
+                        property real origH: 0
+                        property real pressRootX: 0
+                        property real pressRootY: 0
+
+                        onPressed: (mouse) => {
+                            const pt = handleMa.mapToItem(rootFocus, mouse.x, mouse.y);
+                            origX = shotWin.boxX;
+                            origY = shotWin.boxY;
+                            origW = shotWin.boxW;
+                            origH = shotWin.boxH;
+                            pressRootX = pt.x;
+                            pressRootY = pt.y;
+                        }
+
+                        onPositionChanged: (mouse) => {
+                            if (!pressed) return;
+                            const pt = handleMa.mapToItem(rootFocus, mouse.x, mouse.y);
+                            const dx = pt.x - pressRootX;
+                            const dy = pt.y - pressRootY;
+                            const minSz = 12;
+
+                            if (handleItem.modelData.lm) {
+                                const rightEdge = origX + origW;
+                                const nextX = Math.max(0, Math.min(rightEdge - minSz, origX + dx));
+                                shotWin.boxX = nextX;
+                                shotWin.boxW = rightEdge - nextX;
+                            } else if (handleItem.modelData.rm) {
+                                shotWin.boxW = Math.max(minSz, Math.min(rootFocus.width - origX, origW + dx));
+                            }
+
+                            if (handleItem.modelData.tm) {
+                                const bottomEdge = origY + origH;
+                                const nextY = Math.max(0, Math.min(bottomEdge - minSz, origY + dy));
+                                shotWin.boxY = nextY;
+                                shotWin.boxH = bottomEdge - nextY;
+                            } else if (handleItem.modelData.bm) {
+                                shotWin.boxH = Math.max(minSz, Math.min(rootFocus.height - origY, origH + dy));
+                            }
+                        }
+                    }
+                }
+            }
+
             Rectangle {
-                anchors.top: parent.bottom
-                anchors.topMargin: 8
                 anchors.horizontalCenter: parent.horizontalCenter
+                y: (shotWin.boxY + shotWin.boxH + 38 < rootFocus.height - 96)
+                   ? (parent.height + 10)
+                   : (shotWin.boxY >= 78 ? -34 : 10)
                 width: dimTxt.implicitWidth + 18
                 height: 24
                 radius: Theme.radiusPill
@@ -234,6 +395,7 @@ PanelWindow {
 
         // Countdown Pill when 3s Delayed Capture runs
         Rectangle {
+            z: 20
             visible: shotWin.countdownLeft > 0
             anchors.centerIn: parent
             width: 118
@@ -264,10 +426,13 @@ PanelWindow {
             }
         }
 
-        // Top Instruction Cue
+        // Top Instruction Cue (passive so dragging underneath at the top edge stays unobstructed)
         Rectangle {
+            z: 15
+            opacity: (shotWin.draggingNew || moveMa.pressed) ? 0.35 : 1.0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
             anchors.top: parent.top
-            anchors.topMargin: 16
+            anchors.topMargin: 48
             anchors.horizontalCenter: parent.horizontalCenter
             width: hintRow.implicitWidth + 24
             height: 32
@@ -283,8 +448,8 @@ PanelWindow {
                 YohakuGlyph { icon: "photo_camera"; size: 15; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     text: shotWin.hasSelection
-                          ? "Region selected — click 'Capture Area' or press Enter"
-                          : "Drag anywhere to select an area, or choose a capture mode below (Esc to cancel)"
+                          ? "Drag box to move or handles to resize — click 'Capture Area' or press Enter"
+                          : "Drag anywhere (even edge-to-edge) to select an area (Esc to cancel)"
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                     color: Theme.fgOnSurface
@@ -295,8 +460,9 @@ PanelWindow {
 
         // Bottom macOS-Style Floating Screenshot Control Bar
         Rectangle {
+            z: 20
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: (Theme.dockPosition === "bottom" && !Theme.dockAutoHide) ? 74 : 24
+            anchors.bottomMargin: (Theme.dockPosition === "bottom" && !Theme.dockAutoHide) ? 82 : 30
             anchors.horizontalCenter: parent.horizontalCenter
             width: barRow.implicitWidth + 24
             height: 48
