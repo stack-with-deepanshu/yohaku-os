@@ -18,6 +18,7 @@
     <file>pages/PrivacySecurityPage.qml</file>
     <file>pages/PowerVaultPage.qml</file>
     <file>pages/GeneralAboutPage.qml</file>
+    <file>pages/AccessibilityPage.qml</file>
   </qresource>
   <qresource prefix="/brand">
     <file alias="icon-scenic.png">../../themes/brand/icons/yohaku-icon-scenic.png</file>

@@ -17,7 +17,7 @@ int parseRequestedSection(const QStringList& args) {
             bool ok = false;
             const int num = val.toInt(&ok);
             if (ok) {
-                return qBound(0, num, 11);
+                return qBound(0, num, 12);
             }
             if (val == QStringLiteral("control")) return 0;
             if (val == QStringLiteral("appearance") || val == QStringLiteral("wallpaper") || val == QStringLiteral("theme") || val == QStringLiteral("cursor")) return 1;
@@ -26,11 +26,12 @@ int parseRequestedSection(const QStringList& args) {
             if (val == QStringLiteral("windowing") || val == QStringLiteral("mango") || val == QStringLiteral("workspaces") || val == QStringLiteral("spaces")) return 4;
             if (val == QStringLiteral("input") || val == QStringLiteral("keyboard") || val == QStringLiteral("trackpad") || val == QStringLiteral("mouse") || val == QStringLiteral("shortcuts")) return 5;
             if (val == QStringLiteral("notifications") || val == QStringLiteral("focus") || val == QStringLiteral("dnd") || val == QStringLiteral("menubar")) return 6;
-            if (val == QStringLiteral("network") || val == QStringLiteral("wifi") || val == QStringLiteral("bluetooth")) return 7;
+            if (val == QStringLiteral("network") || val == QStringLiteral("wifi") || val == QStringLiteral("bluetooth") || val == QStringLiteral("vpn") || val == QStringLiteral("wired")) return 7;
             if (val == QStringLiteral("sound") || val == QStringLiteral("audio") || val == QStringLiteral("display") || val == QStringLiteral("displays") || val == QStringLiteral("mic")) return 8;
             if (val == QStringLiteral("privacy") || val == QStringLiteral("security") || val == QStringLiteral("lock")) return 9;
             if (val == QStringLiteral("power") || val == QStringLiteral("battery") || val == QStringLiteral("vault")) return 10;
-            if (val == QStringLiteral("general") || val == QStringLiteral("about") || val == QStringLiteral("datetime") || val == QStringLiteral("updates") || val == QStringLiteral("apps")) return 11;
+            if (val == QStringLiteral("general") || val == QStringLiteral("about") || val == QStringLiteral("datetime") || val == QStringLiteral("updates") || val == QStringLiteral("apps") || val == QStringLiteral("startup")) return 11;
+            if (val == QStringLiteral("accessibility") || val == QStringLiteral("a11y") || val == QStringLiteral("osk") || val == QStringLiteral("contrast")) return 12;
         }
     }
     return -1;

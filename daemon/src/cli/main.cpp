@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTextStream>
 
@@ -52,7 +53,7 @@ QString resolveYohakuShellDir() {
 }
 
 void printHelp(QTextStream& out) {
-    out << "YohakuOS CLI (yohaku 1.0)\n\n"
+    out << "YohakuOS CLI (yohaku 1.4)\n\n"
         << "Usage:\n"
         << "  yohaku status [--system]        Show YohakuOS DE, compositor, theme & snapshot status\n"
         << "  yohaku theme <twilight|sakura|mineral|moss|toggle|wallpaper <path>>\n"
@@ -67,6 +68,9 @@ void printHelp(QTextStream& out) {
         << "  yohaku overview                 Toggle Mutter-style Workspace Overview\n"
         << "  yohaku screenshot [ui|full|region|delay|folder]\n"
         << "                                Open Screenshot Studio or capture immediately\n"
+        << "  yohaku osd <vol-up|vol-down|vol-mute|mic-mute|bright-up|bright-down>\n"
+        << "                                Adjust audio/backlight and display live Shell OSD\n"
+        << "  yohaku osk [toggle|on|off]    Toggle Wayland On-Screen Keyboard\n"
         << "  yohaku lock                     Lock Wayland session\n"
         << "  yohaku snapshot [list|create <desc>]\n"
         << "                                Manage Time Vault snapshots\n"
@@ -81,7 +85,7 @@ int cmdStatus(QTextStream& out) {
     const QString wsMode = settings.value(QStringLiteral("windowing")).toObject()
                                .value(QStringLiteral("workspaceMode")).toString(QStringLiteral("hybrid"));
 
-    out << "OS           YohakuOS 1.0 (Wayland)\n";
+    out << "OS           YohakuOS 1.4 (Wayland)\n";
     out << "Shell        Yohaku Shell (Quickshell v0.3.2)\n";
     out << "Compositor   Yohaku-Mango (wlroots + scenefx)\n";
     out << "Windowing    " << (wsMode == QStringLiteral("float") ? "Free Float" : "Hybrid (Tile + Float)") << "\n";
@@ -107,6 +111,10 @@ int cmdDoctor(QTextStream& out) {
         QStringLiteral("wl-copy"),
         QStringLiteral("timeshift"),
         QStringLiteral("matugen"),
+        QStringLiteral("swayidle"),
+        QStringLiteral("wpctl"),
+        QStringLiteral("brightnessctl"),
+        QStringLiteral("wvkbd-mobintl"),
     };
     out << "YohakuOS Environment Doctor:\n";
     int missing = 0;
@@ -119,6 +127,122 @@ int cmdDoctor(QTextStream& out) {
         }
     }
     return missing == 0 ? 0 : 1;
+}
+
+QString runSyncStdout(const QString& bin, const QStringList& args, int timeoutMs = 2000) {
+    if (QStandardPaths::findExecutable(bin).isEmpty()) {
+        return {};
+    }
+    QProcess proc;
+    proc.start(bin, args);
+    if (!proc.waitForFinished(timeoutMs)) {
+        proc.kill();
+        return {};
+    }
+    return QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
+}
+
+void maybePlaySystemSound(const QJsonObject& settings, const QString& themeSoundName) {
+    const QJsonObject sh = settings.value(QStringLiteral("shell")).toObject();
+    if (!sh.value(QStringLiteral("soundFeedback")).toBool(true) || sh.value(QStringLiteral("dndEnabled")).toBool(false)) {
+        return;
+    }
+    const QString soundPath = QStringLiteral("/usr/share/sounds/freedesktop/stereo/%1.oga").arg(themeSoundName);
+    if (!QFileInfo::exists(soundPath)) {
+        return;
+    }
+    const QString player = !QStandardPaths::findExecutable(QStringLiteral("pw-play")).isEmpty()
+        ? QStringLiteral("pw-play")
+        : QStandardPaths::findExecutable(QStringLiteral("paplay"));
+    if (!player.isEmpty()) {
+        QProcess::startDetached(player, {soundPath});
+    }
+}
+
+int handleOsdCommand(const QString& action, QTextStream& err) {
+    const yohaku::SettingsStore store;
+    const QJsonObject settings = store.loadSettings();
+
+    QString icon;
+    QString label;
+    double value = 0.5;
+    QString soundName;
+
+    if (action == QStringLiteral("vol-up") || action == QStringLiteral("vol-down") ||
+        action == QStringLiteral("vol-mute") || action == QStringLiteral("mic-mute")) {
+        const bool isMic = (action == QStringLiteral("mic-mute"));
+        const QString target = isMic ? QStringLiteral("@DEFAULT_AUDIO_SOURCE@") : QStringLiteral("@DEFAULT_AUDIO_SINK@");
+        if (action == QStringLiteral("vol-up")) {
+            runSyncStdout(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), QStringLiteral("-l"), QStringLiteral("1.0"), target, QStringLiteral("5%+")});
+        } else if (action == QStringLiteral("vol-down")) {
+            runSyncStdout(QStringLiteral("wpctl"), {QStringLiteral("set-volume"), target, QStringLiteral("5%-")});
+        } else {
+            runSyncStdout(QStringLiteral("wpctl"), {QStringLiteral("set-mute"), target, QStringLiteral("toggle")});
+        }
+        const QString info = runSyncStdout(QStringLiteral("wpctl"), {QStringLiteral("get-volume"), target});
+        static const QRegularExpression re(QStringLiteral("Volume:\\s*([0-9.]+)"));
+        const QRegularExpressionMatch m = re.match(info);
+        if (m.hasMatch()) {
+            value = qBound(0.0, m.captured(1).toDouble(), 1.0);
+        }
+        const bool muted = info.contains(QStringLiteral("[MUTED]"));
+        if (isMic) {
+            icon = muted ? QStringLiteral("mic_off") : QStringLiteral("mic");
+            label = muted ? QStringLiteral("Mic Muted") : QStringLiteral("Microphone");
+        } else {
+            icon = muted ? QStringLiteral("volume_off") : QStringLiteral("volume_up");
+            label = muted ? QStringLiteral("Muted") : QStringLiteral("Volume");
+        }
+        if (muted) {
+            value = 0.0;
+        }
+        soundName = QStringLiteral("audio-volume-change");
+    } else if (action == QStringLiteral("bright-up") || action == QStringLiteral("bright-down")) {
+        const QString delta = (action == QStringLiteral("bright-up")) ? QStringLiteral("+5%") : QStringLiteral("5%-");
+        runSyncStdout(QStringLiteral("brightnessctl"), {QStringLiteral("set"), delta});
+        const double cur = runSyncStdout(QStringLiteral("brightnessctl"), {QStringLiteral("get")}).toDouble();
+        const double maxVal = runSyncStdout(QStringLiteral("brightnessctl"), {QStringLiteral("max")}).toDouble();
+        value = (maxVal > 0.0) ? qBound(0.0, cur / maxVal, 1.0) : 0.8;
+        icon = QStringLiteral("brightness_6");
+        label = QStringLiteral("Brightness");
+    } else {
+        err << "Unknown OSD action: " << action << "\n";
+        return 1;
+    }
+
+    QProcess::startDetached(resolveQuickshellBin(),
+                            {QStringLiteral("ipc"), QStringLiteral("--any-display"),
+                             QStringLiteral("-p"), resolveYohakuShellDir(),
+                             QStringLiteral("call"), QStringLiteral("yohaku"),
+                             QStringLiteral("showOsd"), icon, label, QString::number(value, 'f', 2)});
+    if (!soundName.isEmpty()) {
+        maybePlaySystemSound(settings, soundName);
+    }
+    return 0;
+}
+
+int handleOskCommand(const QString& mode, QTextStream& err) {
+    QString oskBin = QStandardPaths::findExecutable(QStringLiteral("wvkbd-mobintl"));
+    if (oskBin.isEmpty()) {
+        oskBin = QStandardPaths::findExecutable(QStringLiteral("squeekboard"));
+    }
+    if (oskBin.isEmpty()) {
+        err << "No Wayland On-Screen Keyboard found (install wvkbd or squeekboard)\n";
+        return 1;
+    }
+    const QString binName = QFileInfo(oskBin).fileName();
+    const bool running = QProcess::execute(QStringLiteral("pgrep"), {QStringLiteral("-x"), binName}) == 0;
+    if (mode == QStringLiteral("off") || (mode == QStringLiteral("toggle") && running)) {
+        QProcess::execute(QStringLiteral("pkill"), {QStringLiteral("-x"), binName});
+        return 0;
+    }
+    if (mode == QStringLiteral("on") || (mode == QStringLiteral("toggle") && !running)) {
+        if (binName == QStringLiteral("wvkbd-mobintl")) {
+            return QProcess::startDetached(oskBin, {QStringLiteral("-L"), QStringLiteral("240")}) ? 0 : 1;
+        }
+        return QProcess::startDetached(oskBin, {}) ? 0 : 1;
+    }
+    return 0;
 }
 
 } // namespace
@@ -250,6 +374,16 @@ int main(int argc, char* argv[]) {
                    : 1;
     }
 
+    if (cmd == QStringLiteral("osd")) {
+        const QString act = args.size() >= 3 ? args.at(2).trimmed().toLower() : QString();
+        return handleOsdCommand(act, err);
+    }
+
+    if (cmd == QStringLiteral("osk")) {
+        const QString mode = args.size() >= 3 ? args.at(2).trimmed().toLower() : QStringLiteral("toggle");
+        return handleOskCommand(mode, err);
+    }
+
     if (cmd == QStringLiteral("overview")) {
         return QProcess::startDetached(QStringLiteral("mmsg"),
                                        {QStringLiteral("dispatch"), QStringLiteral("toggleworkspaceoverview,all")})
@@ -269,7 +403,8 @@ int main(int argc, char* argv[]) {
                        : 1;
         }
         const yohaku::SettingsStore store;
-        const QJsonObject sh = store.loadSettings().value(QStringLiteral("shell")).toObject();
+        const QJsonObject fullSettings = store.loadSettings();
+        const QJsonObject sh = fullSettings.value(QStringLiteral("shell")).toObject();
         QString dir = sh.value(QStringLiteral("screenshotDir")).toString(QStringLiteral("~/Pictures/Screenshots"));
         if (dir == QStringLiteral("~")) {
             dir = QDir::homePath();
@@ -303,13 +438,15 @@ int main(int argc, char* argv[]) {
             "if command -v notify-send >/dev/null 2>&1; then notify-send -i camera-photo 'YohakuOS Screenshot' \"Saved $(basename \"$OUT\")\" || true; fi\n"
             "QS_BIN=\"$(command -v qs || command -v quickshell || true)\"\n"
             "if [ -n \"$QS_BIN\" ]; then \"$QS_BIN\" ipc --any-display -p \"$SHELLDIR\" call yohaku showOsd photo_camera 'Screenshot Saved' 1.0 >/dev/null 2>&1 || true; fi\n");
-        return QProcess::execute(QStringLiteral("bash"),
+        const int rc = QProcess::execute(QStringLiteral("bash"),
                                  {QStringLiteral("-c"), script, QStringLiteral("bash"), dir, mode,
                                   copyClip ? QStringLiteral("1") : QStringLiteral("0"),
                                   includeCursor ? QStringLiteral("1") : QStringLiteral("0"),
-                                  resolveYohakuShellDir()}) == 0
-                   ? 0
-                   : 1;
+                                  resolveYohakuShellDir()});
+        if (rc == 0 && mode != QStringLiteral("folder")) {
+            maybePlaySystemSound(fullSettings, QStringLiteral("camera-shutter"));
+        }
+        return rc == 0 ? 0 : 1;
     }
 
     if (cmd == QStringLiteral("snapshot")) {

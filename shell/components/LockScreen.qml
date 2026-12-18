@@ -173,6 +173,36 @@ WlSessionLock {
                         font.pixelSize: 11
                         color: lockRoot.statusMsg.includes("Incorrect") ? Theme.error : Theme.primary
                     }
+
+                    Rectangle {
+                        visible: ShellState.unreadNotificationCount > 0
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        radius: Theme.radiusPill
+                        color: Theme.surfaceLow
+                        border.width: 1
+                        border.color: Theme.outlineVariant
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 8
+                            YohakuGlyph { icon: "notifications"; size: 15; color: Theme.primary }
+                            Text {
+                                Layout.fillWidth: true
+                                text: Theme.notifOnLockScreen
+                                      ? (ShellState.unreadNotificationCount === 1 && ShellState.latestNotificationSummary !== ""
+                                         ? ShellState.latestNotificationSummary
+                                         : `${ShellState.unreadNotificationCount} notifications waiting`)
+                                      : `${ShellState.unreadNotificationCount} hidden notifications`
+                                font.family: Theme.fontUi
+                                font.pixelSize: 11
+                                color: Theme.fgOnSurfaceVariant
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
                 }
             }
         }

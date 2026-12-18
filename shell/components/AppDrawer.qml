@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "../services"
+import "../services/SmartSearch.js" as SmartSearch
 import "widgets"
 
 // macOS Launchpad-inspired frosted glass App Launcher.
@@ -36,13 +38,181 @@ PanelWindow {
 
     property string searchQuery: ""
     property string activeCategory: "All"
+    property var fileMatches: []
+
+    function triggerFileSearch(): void {
+        const q = searchQuery.trim();
+        if (q.length === 0 || q.startsWith("=") || q.startsWith(">") || q.startsWith("!") || q.startsWith("?") || q.startsWith("@")) {
+            fileMatches = [];
+            return;
+        }
+        if (q.startsWith("/") || q.startsWith("~") || q.length >= 3) {
+            if (fileSearchProc.running) {
+                fileSearchProc.running = false;
+            }
+            fileSearchProc.running = true;
+        } else {
+            fileMatches = [];
+        }
+    }
+
+    function executeSmartAction(item): void {
+        if (!item) return;
+        if (item.kind === "calc") {
+            Quickshell.execDetached(["sh", "-c", "command -v wl-copy >/dev/null 2>&1 && printf '%s' \"$1\" | wl-copy || true", "sh", item.value]);
+            ShellState.showOsd("calculate", "Copied " + item.value, 1.0, false);
+            ShellState.drawerOpen = false;
+        } else if (item.kind === "window" && item.toplevel) {
+            item.toplevel.activate();
+            ShellState.drawerOpen = false;
+        } else if (item.kind === "term") {
+            Quickshell.execDetached(["foot", "-e", "bash", "-lc", item.command + "; echo ''; read -n 1 -s -r -p 'Press any key to close...'"]);
+            ShellState.drawerOpen = false;
+        } else if (item.kind === "exec") {
+            Quickshell.execDetached(["bash", "-lc", item.command]);
+            ShellState.drawerOpen = false;
+        } else if (item.kind === "web") {
+            Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(item.query)]);
+            ShellState.drawerOpen = false;
+        } else if (item.kind === "file") {
+            Quickshell.execDetached(["xdg-open", item.path]);
+            ShellState.drawerOpen = false;
+        }
+    }
+
+    Timer {
+        id: fileDebounce
+        interval: 160
+        repeat: false
+        onTriggered: drawer.triggerFileSearch()
+    }
+
+    Process {
+        id: fileSearchProc
+        command: [
+            "bash", "-c",
+            "Q=\"$1\"; HOME_DIR=\"${HOME}\"; " +
+            "case \"$Q\" in '~') Q=\"$HOME_DIR\";; '~/'*) Q=\"$HOME_DIR/${Q#~/}\";; esac; " +
+            "if [[ \"$Q\" == /* ]]; then " +
+            "  DIR=$(dirname \"$Q\"); BASE=$(basename \"$Q\"); [ -d \"$Q\" ] && { DIR=\"$Q\"; BASE=\"\"; }; " +
+            "  [ -d \"$DIR\" ] && find \"$DIR\" -maxdepth 2 -iname \"*${BASE}*\" 2>/dev/null | head -n 6 | while IFS= read -r P; do [ -d \"$P\" ] && T=DIR || T=FILE; printf '%s\\t%s\\n' \"$T\" \"$P\"; done; " +
+            "else " +
+            "  find \"$HOME_DIR\" -maxdepth 3 \\( -name '.*' -o -name node_modules -o -name target -o -name build \\) -prune -o -iname \"*${Q}*\" -print 2>/dev/null | head -n 6 | while IFS= read -r P; do [ -d \"$P\" ] && T=DIR || T=FILE; printf '%s\\t%s\\n' \"$T\" \"$P\"; done; " +
+            "fi",
+            "bash", drawer.searchQuery.trim()
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                const out = [];
+                for (let i = 0; i < lines.length; ++i) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+                    const tab = line.indexOf("\t");
+                    if (tab < 0) continue;
+                    const isDir = line.slice(0, tab) === "DIR";
+                    const p = line.slice(tab + 1);
+                    const slash = p.lastIndexOf("/");
+                    const name = slash >= 0 ? p.slice(slash + 1) : p;
+                    out.push({ isDir: isDir, path: p, name: name });
+                }
+                drawer.fileMatches = out;
+            }
+        }
+    }
 
     onVisibleChanged: {
         if (visible) {
             searchQuery = "";
+            fileMatches = [];
             searchInput.text = "";
             searchInput.forceActiveFocus();
         }
+    }
+
+    readonly property var smartActions: {
+        const out = [];
+        const raw = searchQuery.trim();
+        if (raw.length === 0) return out;
+
+        const mathVal = SmartSearch.evaluateMath(raw);
+        if (mathVal !== null) {
+            out.push({
+                kind: "calc",
+                icon: "calculate",
+                title: "= " + mathVal,
+                subtitle: "Calculator · Press Enter or click to copy",
+                value: mathVal
+            });
+        }
+
+        if (raw.startsWith(">") || raw.startsWith("!")) {
+            const cmd = raw.slice(1).trim();
+            if (cmd.length > 0) {
+                out.push({
+                    kind: "term",
+                    icon: "terminal",
+                    title: "Run in Foot Terminal: " + cmd,
+                    subtitle: "Interactive shell command",
+                    command: cmd
+                });
+                out.push({
+                    kind: "exec",
+                    icon: "bolt",
+                    title: "Run Detached: " + cmd,
+                    subtitle: "Execute command in background",
+                    command: cmd
+                });
+            }
+            return out;
+        }
+
+        if (raw.startsWith("?")) {
+            const wq = raw.slice(1).trim();
+            if (wq.length > 0) {
+                out.push({
+                    kind: "web",
+                    icon: "travel_explore",
+                    title: "Web Search: " + wq,
+                    subtitle: "Open in default browser",
+                    query: wq
+                });
+            }
+            return out;
+        }
+
+        const winFilter = raw.startsWith("@") ? raw.slice(1).trim().toLowerCase() : raw.toLowerCase();
+        if (raw.startsWith("@") || raw.length >= 2) {
+            const wins = ToplevelManager.toplevels.values;
+            let added = 0;
+            for (let i = 0; i < wins.length && added < 4; ++i) {
+                const w = wins[i];
+                const aid = (w.appId || "").trim();
+                const ttl = (w.title || "").trim();
+                if (winFilter.length === 0 || (aid + " " + ttl).toLowerCase().includes(winFilter)) {
+                    out.push({
+                        kind: "window",
+                        icon: "tab",
+                        title: ttl || aid || "Window",
+                        subtitle: "Switch to open window · " + (aid || "app"),
+                        toplevel: w
+                    });
+                    ++added;
+                }
+            }
+        }
+
+        for (let j = 0; j < fileMatches.length; ++j) {
+            const fm = fileMatches[j];
+            out.push({
+                kind: "file",
+                icon: fm.isDir ? "folder" : "description",
+                title: fm.name,
+                subtitle: fm.path,
+                path: fm.path
+            });
+        }
+        return out;
     }
 
     readonly property var filteredApps: {
@@ -142,18 +312,27 @@ PanelWindow {
                                 font.pixelSize: 14
                                 color: Theme.fgOnSurface
                                 clip: true
-                                onTextChanged: drawer.searchQuery = text
+                                onTextChanged: {
+                                    drawer.searchQuery = text;
+                                    fileDebounce.restart();
+                                }
                                 Keys.onEscapePressed: ShellState.drawerOpen = false
                                 Keys.onReturnPressed: {
-                                    if (drawer.filteredApps.length > 0) {
+                                    const q = drawer.searchQuery.trim();
+                                    const explicitSmart = q.startsWith("=") || q.startsWith(">") || q.startsWith("!") || q.startsWith("?") || q.startsWith("@") || q.startsWith("/") || q.startsWith("~");
+                                    if (drawer.smartActions.length > 0 && (explicitSmart || drawer.filteredApps.length === 0)) {
+                                        drawer.executeSmartAction(drawer.smartActions[0]);
+                                    } else if (drawer.filteredApps.length > 0) {
                                         drawer.filteredApps[0].execute();
                                         ShellState.drawerOpen = false;
+                                    } else if (drawer.smartActions.length > 0) {
+                                        drawer.executeSmartAction(drawer.smartActions[0]);
                                     }
                                 }
 
                                 Text {
                                     visible: searchInput.text.length === 0
-                                    text: "Search Launchpad..."
+                                    text: "Search apps, =math, @windows, >cmd, ?web, /files..."
                                     font: searchInput.font
                                     color: Theme.fgOnSurfaceVariant
                                 }
@@ -192,6 +371,71 @@ PanelWindow {
                                              ? Theme.primary
                                              : Theme.colorWithAlpha(Theme.surfaceLowest, 0.58)
                             onClicked: drawer.activeCategory = modelData
+                        }
+                    }
+                }
+            }
+
+            // Smart Command, Calculator, Window Switcher & File Matches
+            ColumnLayout {
+                visible: drawer.smartActions.length > 0
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: drawer.smartActions
+                    delegate: Rectangle {
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        radius: Theme.radiusMd
+                        color: smartMa.containsMouse || index === 0
+                               ? Theme.colorWithAlpha(Theme.surfaceLowest, Theme.isDark ? 0.42 : 0.72)
+                               : Theme.colorWithAlpha(Theme.surfaceLowest, Theme.isDark ? 0.28 : 0.50)
+                        border.width: 1
+                        border.color: index === 0 ? Theme.primary : Theme.colorWithAlpha(Theme.outlineVariant, 0.55)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 12
+
+                            YohakuGlyph {
+                                icon: modelData.icon || "bolt"
+                                size: 20
+                                color: Theme.primary
+                            }
+
+                            Column {
+                                Layout.fillWidth: true
+                                Text {
+                                    width: parent.width
+                                    text: modelData.title || ""
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                    color: Theme.fgOnSurface
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: modelData.subtitle || ""
+                                    font.family: Theme.fontMono
+                                    font.pixelSize: 10
+                                    color: Theme.fgOnSurfaceVariant
+                                    elide: Text.ElideMiddle
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: smartMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: drawer.executeSmartAction(modelData)
                         }
                     }
                 }

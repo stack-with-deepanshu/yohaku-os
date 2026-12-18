@@ -25,14 +25,32 @@ Scope {
         actionsSupported: true
         onNotification: (notif) => {
             notif.tracked = true;
+            ShellState.unreadNotificationCount = server.trackedNotifications.values.length;
+            ShellState.latestNotificationSummary = notif.appName ? `${notif.appName}: ${notif.summary}` : notif.summary;
             if (!Theme.dndEnabled) {
-                notifScope.toastActive = true;
-                if (Theme.notifTimeoutSec > 0) {
-                    toastTimer.interval = Theme.notifTimeoutSec * 1000;
-                    toastTimer.restart();
-                } else {
-                    toastTimer.stop();
+                if (!ShellState.locked) {
+                    notifScope.toastActive = true;
+                    if (Theme.notifTimeoutSec > 0) {
+                        toastTimer.interval = Theme.notifTimeoutSec * 1000;
+                        toastTimer.restart();
+                    } else {
+                        toastTimer.stop();
+                    }
                 }
+                if (Theme.soundFeedback) {
+                    Quickshell.execDetached(["sh", "-c",
+                        "[ -f /usr/share/sounds/freedesktop/stereo/message-new-instant.oga ] && (command -v pw-play >/dev/null && pw-play /usr/share/sounds/freedesktop/stereo/message-new-instant.oga || (command -v paplay >/dev/null && paplay /usr/share/sounds/freedesktop/stereo/message-new-instant.oga)) || true"]);
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: server.trackedNotifications
+        function onValuesChanged() {
+            ShellState.unreadNotificationCount = server.trackedNotifications.values.length;
+            if (ShellState.unreadNotificationCount === 0) {
+                ShellState.latestNotificationSummary = "";
             }
         }
     }
@@ -40,7 +58,7 @@ Scope {
     // Live Popup Toasts + Notification History Drawer
     PanelWindow {
         screen: notifScope.screen
-        visible: ShellState.notificationsOpen || (!Theme.dndEnabled && notifScope.toastActive && server.trackedNotifications.values.length > 0)
+        visible: !ShellState.locked && (ShellState.notificationsOpen || (!Theme.dndEnabled && notifScope.toastActive && server.trackedNotifications.values.length > 0))
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "yohaku-notifications"

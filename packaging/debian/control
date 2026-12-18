@@ -23,6 +23,7 @@ Replaces: vayu-daemon
 Provides: vayu-daemon
 Recommends: wlr-randr,
             wlsunset,
+            swayidle,
             timeshift,
             matugen
 Description: YohakuOS system, theme sync, and Global Menu daemon
@@ -92,6 +93,10 @@ Recommends: yohaku-hub,
             slurp,
             wl-clipboard,
             brightnessctl,
+            swayidle,
+            pulseaudio-utils,
+            sound-theme-freedesktop,
+            wvkbd,
             sddm
 Description: YohakuOS Wayland session and systemd integration
  Installs the Wayland display manager session entry, yohaku-session launcher,

@@ -90,7 +90,7 @@ void HubBackend::reloadState() {
 }
 
 void HubBackend::setRequestedSection(int section) {
-    const int clamped = qBound(0, section, 7);
+    const int clamped = qBound(0, section, 12);
     if (m_requestedSection != clamped) {
         m_requestedSection = clamped;
         emit requestedSectionChanged();
@@ -416,11 +416,14 @@ void HubBackend::refreshDisplays() {
     if (doc.isArray()) {
         QVariantList normalized;
         for (const QJsonValue& val : doc.array()) {
-            QVariantMap m = val.toObject().toVariantMap();
-            const QJsonArray modesArr = val.toObject().value(QStringLiteral("modes")).toArray();
+            const QJsonObject dispObj = val.toObject();
+            QVariantMap m = dispObj.toVariantMap();
+            const QJsonArray modesArr = dispObj.value(QStringLiteral("modes")).toArray();
             QStringList modeStrings;
             QString curMode;
             QString resLabel = QStringLiteral("Auto");
+            int curW = 1920;
+            int curH = 1080;
             for (const QJsonValue& mv : modesArr) {
                 const QJsonObject mo = mv.toObject();
                 const int w = mo.value(QStringLiteral("width")).toInt();
@@ -435,9 +438,17 @@ void HubBackend::refreshDisplays() {
                 }
                 if (mo.value(QStringLiteral("current")).toBool()) {
                     curMode = mStr;
+                    curW = w;
+                    curH = h;
                     resLabel = QStringLiteral("%1x%2 @ %3 Hz").arg(w).arg(h).arg(QString::number(r, 'f', 0));
                 }
             }
+            const QJsonObject posObj = dispObj.value(QStringLiteral("position")).toObject();
+            m.insert(QStringLiteral("posX"), posObj.value(QStringLiteral("x")).toInt(0));
+            m.insert(QStringLiteral("posY"), posObj.value(QStringLiteral("y")).toInt(0));
+            m.insert(QStringLiteral("curWidth"), curW);
+            m.insert(QStringLiteral("curHeight"), curH);
+            m.insert(QStringLiteral("adaptiveSync"), dispObj.value(QStringLiteral("adaptive_sync")).toBool(false));
             m.insert(QStringLiteral("modeStrings"), modeStrings);
             m.insert(QStringLiteral("currentMode"), curMode);
             m.insert(QStringLiteral("resolution"), resLabel);
@@ -454,6 +465,11 @@ void HubBackend::refreshDisplays() {
                 {QStringLiteral("modeStrings"), QStringList{QStringLiteral("1920x1080@60Hz"), QStringLiteral("1600x900@60Hz")}},
                 {QStringLiteral("scale"), 1.0},
                 {QStringLiteral("transform"), QStringLiteral("normal")},
+                {QStringLiteral("posX"), 0},
+                {QStringLiteral("posY"), 0},
+                {QStringLiteral("curWidth"), 1920},
+                {QStringLiteral("curHeight"), 1080},
+                {QStringLiteral("adaptiveSync"), false},
                 {QStringLiteral("enabled"), true},
             }
         };
@@ -558,7 +574,7 @@ QVariantMap HubBackend::getSystemSummary() {
     out.insert(QStringLiteral("cpuCores"), QThread::idealThreadCount());
     out.insert(QStringLiteral("compositor"), QStringLiteral("MangoWC (Wayland + SceneFX)"));
     out.insert(QStringLiteral("shell"), QStringLiteral("Yohaku Shell (Quickshell v0.3.2)"));
-    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.3"));
+    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.4"));
 
     // OS Release name
     QFile osRel(QStringLiteral("/etc/os-release"));
@@ -841,6 +857,10 @@ void HubBackend::disconnectBluetoothDevice(const QString& mac) {
 }
 
 void HubBackend::applyDisplayFull(const QString& name, const QString& mode, double scale, const QString& transform) {
+    applyDisplayLayout(name, mode, scale, transform, INT_MIN, INT_MIN, QString());
+}
+
+void HubBackend::applyDisplayLayout(const QString& name, const QString& mode, double scale, const QString& transform, int posX, int posY, const QString& adaptiveSync) {
     if (name.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("wlr-randr")).isEmpty()) {
         return;
     }
@@ -852,25 +872,30 @@ void HubBackend::applyDisplayFull(const QString& name, const QString& mode, doub
     if (!mode.trimmed().isEmpty()) {
         args << QStringLiteral("--mode") << mode.trimmed();
     }
+    if (posX > -100000 && posY > -100000) {
+        args << QStringLiteral("--pos") << QStringLiteral("%1,%2").arg(posX).arg(posY);
+    }
+    const QString vrr = adaptiveSync.trimmed().toLower();
+    if (vrr == QStringLiteral("enabled") || vrr == QStringLiteral("disabled")) {
+        args << QStringLiteral("--adaptive-sync") << vrr;
+    }
     runCmd(QStringLiteral("wlr-randr"), args, 4000);
     refreshDisplays();
     emit statusBanner(QStringLiteral("Updated display ") + name);
 }
 
-QVariantMap HubBackend::getDefaultApps() {
-    QString curBrowser = QStringLiteral("firefox.desktop");
-    if (!QStandardPaths::findExecutable(QStringLiteral("xdg-settings")).isEmpty()) {
-        const QString out = runCmd(QStringLiteral("xdg-settings"), {QStringLiteral("get"), QStringLiteral("default-web-browser")}, 1500).trimmed();
-        if (!out.isEmpty()) curBrowser = out;
-    }
+namespace {
 
-    QVariantList browsers;
+QVariantList scanDesktopEntries(const QString& matchToken) {
+    QVariantList items;
     QSet<QString> seen;
     const QStringList dirs{
         QStringLiteral("/usr/share/applications"),
+        QStringLiteral("/var/lib/snapd/desktop/applications"),
         QDir::homePath() + QStringLiteral("/.local/share/applications")
     };
     for (const QString& d : dirs) {
+        if (!QFileInfo::exists(d)) continue;
         QDirIterator it(d, {QStringLiteral("*.desktop")}, QDir::Files);
         while (it.hasNext()) {
             const QString file = it.next();
@@ -879,8 +904,10 @@ QVariantMap HubBackend::getDefaultApps() {
             QFile f(file);
             if (!f.open(QIODevice::ReadOnly)) continue;
             const QString raw = QString::fromUtf8(f.readAll());
-            if (!raw.contains(QStringLiteral("WebBrowser"))) continue;
-            QString name = id;
+            if (!raw.contains(QStringLiteral("Type=Application"))) continue;
+            if (raw.contains(QStringLiteral("NoDisplay=true")) || raw.contains(QStringLiteral("Hidden=true"))) continue;
+            if (!matchToken.isEmpty() && !raw.contains(matchToken)) continue;
+            QString name = QFileInfo(file).completeBaseName();
             for (const QString& line : raw.split(QLatin1Char('\n'))) {
                 if (line.startsWith(QStringLiteral("Name="))) {
                     name = line.mid(5).trimmed();
@@ -888,12 +915,31 @@ QVariantMap HubBackend::getDefaultApps() {
                 }
             }
             seen.insert(id);
-            browsers.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("name"), name}});
+            items.append(QVariantMap{
+                {QStringLiteral("id"), id},
+                {QStringLiteral("base"), QFileInfo(file).completeBaseName()},
+                {QStringLiteral("name"), name}
+            });
         }
+    }
+    std::sort(items.begin(), items.end(), [](const QVariant& a, const QVariant& b) {
+        return a.toMap().value(QStringLiteral("name")).toString().compare(
+                   b.toMap().value(QStringLiteral("name")).toString(), Qt::CaseInsensitive) < 0;
+    });
+    return items;
+}
+
+} // namespace
+
+QVariantMap HubBackend::getDefaultApps() {
+    QString curBrowser = QStringLiteral("firefox.desktop");
+    if (!QStandardPaths::findExecutable(QStringLiteral("xdg-settings")).isEmpty()) {
+        const QString out = runCmd(QStringLiteral("xdg-settings"), {QStringLiteral("get"), QStringLiteral("default-web-browser")}, 1500).trimmed();
+        if (!out.isEmpty()) curBrowser = out;
     }
     return QVariantMap{
         {QStringLiteral("currentBrowser"), curBrowser},
-        {QStringLiteral("browsers"), browsers}
+        {QStringLiteral("browsers"), scanDesktopEntries(QStringLiteral("WebBrowser"))}
     };
 }
 
@@ -903,40 +949,400 @@ void HubBackend::setDefaultBrowser(const QString& desktopId) {
     emit statusBanner(QStringLiteral("Default browser set to ") + desktopId);
 }
 
-QVariantList HubBackend::listInstalledApps() {
-    QVariantList apps;
-    QSet<QString> seen;
-    const QStringList dirs{
-        QStringLiteral("/usr/share/applications"),
-        QDir::homePath() + QStringLiteral("/.local/share/applications")
+QVariantMap HubBackend::getDefaultMimeApps() {
+    auto queryMime = [this](const QString& mime, const QString& fallback) {
+        if (QStandardPaths::findExecutable(QStringLiteral("xdg-mime")).isEmpty()) return fallback;
+        const QString out = runCmd(QStringLiteral("xdg-mime"), {QStringLiteral("query"), QStringLiteral("default"), mime}, 1200).trimmed();
+        return out.isEmpty() ? fallback : out;
     };
+    return QVariantMap{
+        {QStringLiteral("currentFiles"), queryMime(QStringLiteral("inode/directory"), QStringLiteral("org.gnome.Nautilus.desktop"))},
+        {QStringLiteral("currentEditor"), queryMime(QStringLiteral("text/plain"), QStringLiteral("org.gnome.TextEditor.desktop"))},
+        {QStringLiteral("currentPdf"), queryMime(QStringLiteral("application/pdf"), QStringLiteral("org.gnome.Evince.desktop"))},
+        {QStringLiteral("currentImage"), queryMime(QStringLiteral("image/png"), QStringLiteral("org.gnome.Loupe.desktop"))},
+        {QStringLiteral("fileManagers"), scanDesktopEntries(QStringLiteral("inode/directory"))},
+        {QStringLiteral("textEditors"), scanDesktopEntries(QStringLiteral("text/plain"))},
+        {QStringLiteral("pdfViewers"), scanDesktopEntries(QStringLiteral("application/pdf"))},
+        {QStringLiteral("imageViewers"), scanDesktopEntries(QStringLiteral("image/png"))},
+    };
+}
+
+void HubBackend::setDefaultMimeApp(const QString& mimeType, const QString& desktopId) {
+    if (mimeType.trimmed().isEmpty() || desktopId.trimmed().isEmpty()) return;
+    if (QStandardPaths::findExecutable(QStringLiteral("xdg-mime")).isEmpty()) return;
+    runCmd(QStringLiteral("xdg-mime"), {QStringLiteral("default"), desktopId, mimeType}, 3000);
+    emit statusBanner(QStringLiteral("Default for ") + mimeType + QStringLiteral(" updated"));
+}
+
+QVariantList HubBackend::listInstalledApps() {
+    QVariantList out;
+    for (const QVariant& item : scanDesktopEntries(QString())) {
+        const QVariantMap m = item.toMap();
+        out.append(QVariantMap{
+            {QStringLiteral("id"), m.value(QStringLiteral("base"))},
+            {QStringLiteral("name"), m.value(QStringLiteral("name"))}
+        });
+    }
+    return out;
+}
+
+QStringList HubBackend::listInstalledFonts() {
+    QStringList prioritized{QStringLiteral("Sora"), QStringLiteral("Ubuntu Sans"), QStringLiteral("Red Hat Mono")};
+    QSet<QString> seen(prioritized.begin(), prioritized.end());
+    QStringList extras;
+    if (!QStandardPaths::findExecutable(QStringLiteral("fc-list")).isEmpty()) {
+        const QString raw = runCmd(QStringLiteral("fc-list"), {QStringLiteral(":"), QStringLiteral("family")}, 2500);
+        for (const QString& line : raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QString fam = line.section(QLatin1Char(','), 0, 0).trimmed();
+            if (fam.isEmpty() || seen.contains(fam)) continue;
+            if (fam.contains(QStringLiteral("Symbol"), Qt::CaseInsensitive) ||
+                fam.contains(QStringLiteral("Emoji"), Qt::CaseInsensitive)) {
+                continue;
+            }
+            seen.insert(fam);
+            extras.append(fam);
+        }
+    }
+    extras.sort(Qt::CaseInsensitive);
+    prioritized.append(extras.mid(0, 24));
+    return prioritized;
+}
+
+QStringList HubBackend::listInstalledIconThemes() {
+    QStringList prioritized{
+        QStringLiteral("Yohaku-Twilight"), QStringLiteral("Yohaku-Sakura"),
+        QStringLiteral("Yohaku-Mineral"), QStringLiteral("Yohaku-Moss"),
+        QStringLiteral("Papirus")
+    };
+    QSet<QString> seen(prioritized.begin(), prioritized.end());
+    QStringList extras;
+    const QStringList iconRoots{
+        QStringLiteral("/usr/share/icons"),
+        QDir::homePath() + QStringLiteral("/.local/share/icons")
+    };
+    for (const QString& rootPath : iconRoots) {
+        QDir rootDir(rootPath);
+        if (!rootDir.exists()) continue;
+        for (const QString& dirName : rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (seen.contains(dirName) || dirName == QStringLiteral("hicolor") || dirName == QStringLiteral("default")) continue;
+            const QString idxPath = rootDir.filePath(dirName + QStringLiteral("/index.theme"));
+            if (!QFileInfo::exists(idxPath)) continue;
+            QFile f(idxPath);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString content = QString::fromUtf8(f.read(2048));
+            if (content.contains(QStringLiteral("Directories="))) {
+                seen.insert(dirName);
+                extras.append(dirName);
+            }
+        }
+    }
+    extras.sort(Qt::CaseInsensitive);
+    prioritized.append(extras);
+    return prioritized;
+}
+
+QVariantList HubBackend::getAudioStreams() {
+    QVariantList streams;
+    if (QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty()) {
+        return streams;
+    }
+    const QString rawJson = runCmd(QStringLiteral("pactl"), {QStringLiteral("-f"), QStringLiteral("json"), QStringLiteral("list"), QStringLiteral("sink-inputs")}, 2000);
+    const QJsonDocument doc = QJsonDocument::fromJson(rawJson.toUtf8());
+    if (!doc.isArray()) {
+        return streams;
+    }
+    static const QRegularExpression pctRe(QStringLiteral("(\\d+)%"));
+    for (const QJsonValue& v : doc.array()) {
+        const QJsonObject obj = v.toObject();
+        const int idx = obj.value(QStringLiteral("index")).toInt(-1);
+        if (idx < 0) continue;
+        const QJsonObject props = obj.value(QStringLiteral("properties")).toObject();
+        QString appName = props.value(QStringLiteral("application.name")).toString();
+        if (appName.isEmpty()) appName = props.value(QStringLiteral("media.name")).toString();
+        if (appName.isEmpty()) appName = QStringLiteral("Audio Stream #") + QString::number(idx);
+        const QString mediaName = props.value(QStringLiteral("media.name")).toString();
+
+        int volPct = 100;
+        const QJsonObject volObj = obj.value(QStringLiteral("volume")).toObject();
+        for (auto it = volObj.constBegin(); it != volObj.constEnd(); ++it) {
+            const QString vp = it.value().toObject().value(QStringLiteral("value_percent")).toString();
+            const QRegularExpressionMatch m = pctRe.match(vp);
+            if (m.hasMatch()) {
+                volPct = qBound(0, m.captured(1).toInt(), 150);
+                break;
+            }
+        }
+        streams.append(QVariantMap{
+            {QStringLiteral("index"), idx},
+            {QStringLiteral("appName"), appName},
+            {QStringLiteral("mediaName"), mediaName},
+            {QStringLiteral("volume"), volPct},
+            {QStringLiteral("muted"), obj.value(QStringLiteral("mute")).toBool(false)}
+        });
+    }
+    return streams;
+}
+
+void HubBackend::setAudioStreamVolume(int index, int pct) {
+    if (index < 0 || QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty()) return;
+    const int clamped = qBound(0, pct, 150);
+    QProcess::startDetached(QStringLiteral("pactl"),
+                            {QStringLiteral("set-sink-input-volume"), QString::number(index), QString::number(clamped) + QLatin1Char('%')});
+}
+
+void HubBackend::setAudioStreamMute(int index, bool muted) {
+    if (index < 0 || QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty()) return;
+    QProcess::startDetached(QStringLiteral("pactl"),
+                            {QStringLiteral("set-sink-input-mute"), QString::number(index), muted ? QStringLiteral("1") : QStringLiteral("0")});
+}
+
+QVariantList HubBackend::getNetworkConnections() {
+    QVariantList conns;
+    if (QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty()) {
+        return conns;
+    }
+    const QString raw = runCmd(QStringLiteral("nmcli"),
+                               {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("NAME,UUID,TYPE,DEVICE,STATE"),
+                                QStringLiteral("con"), QStringLiteral("show")},
+                               2500);
+    for (const QString& line : raw.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        const QStringList cols = line.split(QLatin1Char(':'));
+        if (cols.size() < 5) continue;
+        const QString type = cols[2];
+        if (!type.contains(QStringLiteral("ethernet")) && type != QStringLiteral("vpn") && type != QStringLiteral("wireguard")) {
+            continue;
+        }
+        const QString dev = cols[3];
+        QString ipAddr;
+        if (!dev.isEmpty() && dev != QStringLiteral("--")) {
+            const QString ipOut = runCmd(QStringLiteral("nmcli"),
+                                         {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("IP4.ADDRESS"),
+                                          QStringLiteral("dev"), QStringLiteral("show"), dev},
+                                         1000).trimmed();
+            if (!ipOut.isEmpty()) {
+                ipAddr = ipOut.section(QLatin1Char(':'), 1).trimmed();
+            }
+        }
+        conns.append(QVariantMap{
+            {QStringLiteral("name"), cols[0]},
+            {QStringLiteral("uuid"), cols[1]},
+            {QStringLiteral("type"), type},
+            {QStringLiteral("device"), dev},
+            {QStringLiteral("active"), cols[4] == QStringLiteral("activated")},
+            {QStringLiteral("ip"), ipAddr}
+        });
+    }
+    return conns;
+}
+
+void HubBackend::setConnectionActive(const QString& uuid, bool active) {
+    if (uuid.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty()) return;
+    runCmd(QStringLiteral("nmcli"), {QStringLiteral("con"), active ? QStringLiteral("up") : QStringLiteral("down"), QStringLiteral("uuid"), uuid}, 6000);
+    emit statusBanner(active ? QStringLiteral("Connection activated") : QStringLiteral("Connection deactivated"));
+}
+
+void HubBackend::openNetworkEditor() {
+    if (!QStandardPaths::findExecutable(QStringLiteral("nm-connection-editor")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("nm-connection-editor"), {});
+    } else {
+        emit statusBanner(QStringLiteral("Install network-manager-gnome for advanced GUI editor"));
+    }
+}
+
+bool HubBackend::addCustomShortcut(const QString& mods, const QString& key, const QString& action, const QString& label) {
+    const QString cleanMods = mods.trimmed().toUpper();
+    const QString cleanKey = key.trimmed();
+    const QString cleanAct = action.trimmed();
+    if (cleanKey.isEmpty() || cleanAct.isEmpty()) {
+        emit statusBanner(QStringLiteral("Key and command cannot be empty"));
+        return false;
+    }
+    QJsonObject s = m_store.loadSettings();
+    QJsonObject win = s.value(QStringLiteral("windowing")).toObject();
+    QJsonArray arr = win.value(QStringLiteral("customShortcuts")).toArray();
+    arr.append(QJsonObject{
+        {QStringLiteral("mods"), cleanMods.isEmpty() ? QStringLiteral("SUPER") : cleanMods},
+        {QStringLiteral("key"), cleanKey},
+        {QStringLiteral("action"), cleanAct},
+        {QStringLiteral("label"), label.trimmed().isEmpty() ? cleanAct : label.trimmed()}
+    });
+    win.insert(QStringLiteral("customShortcuts"), arr);
+    s.insert(QStringLiteral("windowing"), win);
+    if (!m_store.saveSettings(s)) {
+        return false;
+    }
+    reloadState();
+    syncDaemonOrLocal();
+    emit statusBanner(QStringLiteral("Added shortcut ") + (cleanMods.isEmpty() ? QStringLiteral("SUPER") : cleanMods) + QStringLiteral("+") + cleanKey);
+    return true;
+}
+
+bool HubBackend::removeCustomShortcut(int index) {
+    QJsonObject s = m_store.loadSettings();
+    QJsonObject win = s.value(QStringLiteral("windowing")).toObject();
+    QJsonArray arr = win.value(QStringLiteral("customShortcuts")).toArray();
+    if (index < 0 || index >= arr.size()) {
+        return false;
+    }
+    arr.removeAt(index);
+    win.insert(QStringLiteral("customShortcuts"), arr);
+    s.insert(QStringLiteral("windowing"), win);
+    if (!m_store.saveSettings(s)) {
+        return false;
+    }
+    reloadState();
+    syncDaemonOrLocal();
+    emit statusBanner(QStringLiteral("Removed custom shortcut"));
+    return true;
+}
+
+QVariantList HubBackend::getStartupApps() {
+    QVariantList list;
+    QMap<QString, QVariantMap> entries;
+    const QString userDir = QDir::homePath() + QStringLiteral("/.config/autostart");
+    const QStringList dirs{QStringLiteral("/etc/xdg/autostart"), userDir};
     for (const QString& d : dirs) {
+        if (!QFileInfo::exists(d)) continue;
         QDirIterator it(d, {QStringLiteral("*.desktop")}, QDir::Files);
         while (it.hasNext()) {
             const QString file = it.next();
-            const QString base = QFileInfo(file).completeBaseName();
-            if (seen.contains(base)) continue;
+            const QString fname = QFileInfo(file).fileName();
             QFile f(file);
             if (!f.open(QIODevice::ReadOnly)) continue;
             const QString raw = QString::fromUtf8(f.readAll());
-            if (raw.contains(QStringLiteral("NoDisplay=true")) || raw.contains(QStringLiteral("Hidden=true"))) continue;
-            if (!raw.contains(QStringLiteral("Type=Application"))) continue;
-            QString name = base;
+            QString name = QFileInfo(file).completeBaseName();
+            QString execStr;
+            bool hidden = false;
             for (const QString& line : raw.split(QLatin1Char('\n'))) {
-                if (line.startsWith(QStringLiteral("Name="))) {
-                    name = line.mid(5).trimmed();
-                    break;
-                }
+                if (line.startsWith(QStringLiteral("Name="))) name = line.mid(5).trimmed();
+                else if (line.startsWith(QStringLiteral("Exec="))) execStr = line.mid(5).trimmed();
+                else if (line.trimmed() == QStringLiteral("Hidden=true")) hidden = true;
             }
-            seen.insert(base);
-            apps.append(QVariantMap{{QStringLiteral("id"), base}, {QStringLiteral("name"), name}});
+            entries.insert(fname, QVariantMap{
+                {QStringLiteral("fileName"), fname},
+                {QStringLiteral("name"), name},
+                {QStringLiteral("exec"), execStr},
+                {QStringLiteral("enabled"), !hidden},
+                {QStringLiteral("sourcePath"), file}
+            });
         }
     }
-    std::sort(apps.begin(), apps.end(), [](const QVariant& a, const QVariant& b) {
-        return a.toMap().value(QStringLiteral("name")).toString().compare(
-                   b.toMap().value(QStringLiteral("name")).toString(), Qt::CaseInsensitive) < 0;
-    });
-    return apps;
+    for (const QVariantMap& m : std::as_const(entries)) {
+        list.append(m);
+    }
+    return list;
+}
+
+void HubBackend::setStartupAppEnabled(const QString& fileName, bool enabled) {
+    if (fileName.trimmed().isEmpty()) return;
+    const QString userDir = QDir::homePath() + QStringLiteral("/.config/autostart");
+    QDir().mkpath(userDir);
+    const QString userPath = userDir + QLatin1Char('/') + fileName;
+    const QString sysPath = QStringLiteral("/etc/xdg/autostart/") + fileName;
+
+    QString content;
+    const QString readPath = QFileInfo::exists(userPath) ? userPath : sysPath;
+    QFile rf(readPath);
+    if (rf.open(QIODevice::ReadOnly)) {
+        content = QString::fromUtf8(rf.readAll());
+        rf.close();
+    }
+    if (content.isEmpty()) return;
+
+    content.replace(QRegularExpression(QStringLiteral("(?m)^Hidden=(true|false)\\s*$")),
+                    enabled ? QStringLiteral("Hidden=false") : QStringLiteral("Hidden=true"));
+    if (!content.contains(QRegularExpression(QStringLiteral("(?m)^Hidden=")))) {
+        if (!content.endsWith(QLatin1Char('\n'))) content += QLatin1Char('\n');
+        content += enabled ? QStringLiteral("Hidden=false\n") : QStringLiteral("Hidden=true\n");
+    }
+    QFile wf(userPath);
+    if (wf.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        wf.write(content.toUtf8());
+        emit statusBanner(fileName + (enabled ? QStringLiteral(" enabled at login") : QStringLiteral(" disabled at login")));
+    }
+}
+
+QStringList HubBackend::listCommonTimezones() {
+    QStringList out{
+        QStringLiteral("Asia/Kolkata"), QStringLiteral("UTC"),
+        QStringLiteral("America/New_York"), QStringLiteral("America/Los_Angeles"),
+        QStringLiteral("Europe/London"), QStringLiteral("Europe/Berlin"),
+        QStringLiteral("Asia/Tokyo"), QStringLiteral("Asia/Singapore"),
+        QStringLiteral("Australia/Sydney")
+    };
+    const QString cur = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+    if (!cur.isEmpty() && !out.contains(cur)) {
+        out.prepend(cur);
+    }
+    return out;
+}
+
+void HubBackend::setTimezone(const QString& tz) {
+    if (tz.trimmed().isEmpty() || QStandardPaths::findExecutable(QStringLiteral("timedatectl")).isEmpty()) return;
+    runCmd(QStringLiteral("timedatectl"), {QStringLiteral("set-timezone"), tz.trimmed()}, 4000);
+    emit statusBanner(QStringLiteral("Timezone set to ") + tz.trimmed());
+}
+
+QVariantMap HubBackend::checkSystemUpdates() {
+    QVariantList pkgs;
+    if (!QStandardPaths::findExecutable(QStringLiteral("apt")).isEmpty()) {
+        const QString out = runCmd(QStringLiteral("apt"), {QStringLiteral("list"), QStringLiteral("--upgradable")}, 6000);
+        for (const QString& line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            if (line.startsWith(QStringLiteral("Listing"))) continue;
+            const QString pkg = line.section(QLatin1Char('/'), 0, 0).trimmed();
+            if (!pkg.isEmpty()) pkgs.append(pkg);
+        }
+    }
+    return QVariantMap{
+        {QStringLiteral("count"), pkgs.size()},
+        {QStringLiteral("packages"), pkgs.mid(0, 12)}
+    };
+}
+
+void HubBackend::launchSystemUpgrade() {
+    const QString cmd = QStringLiteral("sudo apt update && sudo apt upgrade; echo ''; read -n 1 -s -r -p 'Press any key to close...'");
+    if (!QStandardPaths::findExecutable(QStringLiteral("foot")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("foot"), {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-lc"), cmd});
+    } else {
+        QProcess::startDetached(QStringLiteral("x-terminal-emulator"), {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-lc"), cmd});
+    }
+}
+
+QVariantMap HubBackend::getAccessibilityTools() {
+    const bool hasOsk = !QStandardPaths::findExecutable(QStringLiteral("wvkbd-mobintl")).isEmpty() ||
+                        !QStandardPaths::findExecutable(QStringLiteral("squeekboard")).isEmpty();
+    const bool hasOrca = !QStandardPaths::findExecutable(QStringLiteral("orca")).isEmpty();
+    bool screenReaderOn = false;
+    if (!QStandardPaths::findExecutable(QStringLiteral("gsettings")).isEmpty()) {
+        const QString val = runCmd(QStringLiteral("gsettings"),
+                                   {QStringLiteral("get"), QStringLiteral("org.gnome.desktop.a11y.applications"), QStringLiteral("screen-reader-enabled")},
+                                   1000).trimmed();
+        screenReaderOn = (val == QStringLiteral("true"));
+    }
+    return QVariantMap{
+        {QStringLiteral("hasOsk"), hasOsk},
+        {QStringLiteral("hasOrca"), hasOrca},
+        {QStringLiteral("screenReaderEnabled"), screenReaderOn}
+    };
+}
+
+void HubBackend::toggleScreenKeyboard() {
+    QProcess::startDetached(QStringLiteral("yohaku"), {QStringLiteral("osk"), QStringLiteral("toggle")});
+}
+
+void HubBackend::setScreenReaderEnabled(bool enabled) {
+    if (!QStandardPaths::findExecutable(QStringLiteral("gsettings")).isEmpty()) {
+        runCmd(QStringLiteral("gsettings"),
+               {QStringLiteral("set"), QStringLiteral("org.gnome.desktop.a11y.applications"),
+                QStringLiteral("screen-reader-enabled"), enabled ? QStringLiteral("true") : QStringLiteral("false")},
+               1500);
+    }
+    if (enabled && !QStandardPaths::findExecutable(QStringLiteral("orca")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("orca"), {});
+    } else if (!enabled) {
+        QProcess::startDetached(QStringLiteral("pkill"), {QStringLiteral("-x"), QStringLiteral("orca")});
+    }
+    emit statusBanner(enabled ? QStringLiteral("Screen reader enabled") : QStringLiteral("Screen reader disabled"));
 }
 
 void HubBackend::launchScreenshot(const QString& mode) {

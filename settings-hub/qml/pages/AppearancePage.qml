@@ -8,6 +8,13 @@ ColumnLayout {
     readonly property var app: (hub.settings && hub.settings.appearance) ? hub.settings.appearance : ({})
     readonly property string curThemeId: pal.id || app.themeMode || "twilight"
     readonly property string curWallpaper: app.wallpaperPath || "/usr/share/backgrounds/yohaku/yohaku-fuji-dusk.png"
+    property var installedFonts: ["Sora", "Ubuntu Sans"]
+    property var installedIcons: ["Yohaku-Twilight", "Yohaku-Sakura", "Yohaku-Mineral", "Yohaku-Moss", "Papirus"]
+
+    Component.onCompleted: {
+        installedFonts = hub.listInstalledFonts();
+        installedIcons = hub.listInstalledIconThemes();
+    }
 
     Item { Layout.preferredHeight: 4 }
 
@@ -219,22 +226,34 @@ ColumnLayout {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: "UI & Headline Fonts"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubChip { text: "Sora + Ubuntu Sans"; active: (app.fontUi || "Sora") === "Sora"; onClicked: hub.setSetting("appearance.fontUi", "Sora") }
-            HubChip { text: "Ubuntu Sans Only"; active: (app.fontUi || "Sora") === "Ubuntu Sans"; onClicked: hub.setSetting("appearance.fontUi", "Ubuntu Sans") }
-        }
-
-        RowLayout {
+        Text { text: "UI & Headline Font"; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
             Layout.fillWidth: true
             spacing: 6
-            Text { Layout.fillWidth: true; text: "Icon Pack"; font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B" }
-            HubChip { text: "Twilight"; active: (app.iconTheme || "") === "Yohaku-Twilight"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Twilight") }
-            HubChip { text: "Sakura"; active: (app.iconTheme || "") === "Yohaku-Sakura"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Sakura") }
-            HubChip { text: "Mineral"; active: (app.iconTheme || "") === "Yohaku-Mineral"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Mineral") }
-            HubChip { text: "Moss"; active: (app.iconTheme || "") === "Yohaku-Moss"; onClicked: hub.setSetting("appearance.iconTheme", "Yohaku-Moss") }
-            HubChip { text: "Papirus"; active: (app.iconTheme || "") === "Papirus"; onClicked: hub.setSetting("appearance.iconTheme", "Papirus") }
+            Repeater {
+                model: installedFonts
+                delegate: HubChip {
+                    required property string modelData
+                    text: modelData
+                    active: (app.fontUi || "Sora") === modelData
+                    onClicked: hub.setSetting("appearance.fontUi", modelData)
+                }
+            }
+        }
+
+        Text { text: "Icon Pack"; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: installedIcons
+                delegate: HubChip {
+                    required property string modelData
+                    text: modelData
+                    active: (app.iconTheme || "") === modelData
+                    onClicked: hub.setSetting("appearance.iconTheme", modelData)
+                }
+            }
         }
     }
 

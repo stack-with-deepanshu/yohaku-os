@@ -80,9 +80,20 @@ bool YohakuDaemon::start() {
     m_watcher->addPath(m_store.settingsPath());
 
     syncAll();
-    ensureNightLightState(m_store.loadSettings());
+    const QJsonObject initialSettings = m_store.loadSettings();
+    ensureNightLightState(initialSettings);
+    ensureIdleWatcherState(initialSettings);
     writeActiveMenuFile(QStringLiteral("{\"appName\":\"YohakuOS\",\"items\":[]}"));
     startMangoWatcher();
+
+    QDBusConnection::systemBus().connect(
+        QStringLiteral("org.freedesktop.login1"),
+        QStringLiteral("/org/freedesktop/login1"),
+        QStringLiteral("org.freedesktop.login1.Manager"),
+        QStringLiteral("PrepareForSleep"),
+        this,
+        SLOT(onPrepareForSleep(bool)));
+
     return true;
 }
 
@@ -392,8 +403,53 @@ bool YohakuDaemon::syncAll() {
     const bool ok = m_sync.applyAll(true);
     const QJsonObject s = m_store.loadSettings();
     ensureNightLightState(s);
+    ensureIdleWatcherState(s);
     emit settingsChanged(QString::fromUtf8(QJsonDocument(s).toJson(QJsonDocument::Compact)));
     return ok;
+}
+
+void YohakuDaemon::onPrepareForSleep(bool active) {
+    if (!active) {
+        return;
+    }
+    const QJsonObject pwr = m_store.loadSettings().value(QStringLiteral("power")).toObject();
+    if (pwr.value(QStringLiteral("lockOnSuspend")).toBool(true)) {
+        QProcess::execute(QStringLiteral("yohaku"), {QStringLiteral("lock")});
+    }
+}
+
+void YohakuDaemon::ensureIdleWatcherState(const QJsonObject& settings) {
+    const QStringList args = TokenSync::buildSwayidleArgs(settings);
+    if (args == m_lastSwayidleArgs && m_swayidleProc && m_swayidleProc->state() != QProcess::NotRunning) {
+        return;
+    }
+
+    if (m_swayidleProc) {
+        m_swayidleProc->disconnect(this);
+        m_swayidleProc->terminate();
+        m_swayidleProc->waitForFinished(500);
+        m_swayidleProc->deleteLater();
+        m_swayidleProc = nullptr;
+    }
+
+    m_lastSwayidleArgs = args;
+    if (args.isEmpty()) {
+        return;
+    }
+
+    const QString swayidle = QStandardPaths::findExecutable(QStringLiteral("swayidle"));
+    if (swayidle.isEmpty()) {
+        return;
+    }
+
+    m_swayidleProc = new QProcess(this);
+    connect(m_swayidleProc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this](int, QProcess::ExitStatus) {
+                QTimer::singleShot(2000, this, [this]() {
+                    ensureIdleWatcherState(m_store.loadSettings());
+                });
+            });
+    m_swayidleProc->start(swayidle, args);
 }
 
 void YohakuDaemon::ensureNightLightState(const QJsonObject& settings) {
@@ -445,7 +501,7 @@ QString YohakuDaemon::getSystemInfoJson() const {
 
     const QJsonObject info{
         {QStringLiteral("os"), prettyOs},
-        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.0 (Wayland)")},
+        {QStringLiteral("desktop"), QStringLiteral("YohakuOS 1.4 (Wayland)")},
         {QStringLiteral("kernel"), QSysInfo::kernelVersion()},
         {QStringLiteral("arch"), QSysInfo::currentCpuArchitecture()},
         {QStringLiteral("hostname"), QSysInfo::machineHostName()},

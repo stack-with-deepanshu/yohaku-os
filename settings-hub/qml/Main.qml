@@ -53,7 +53,8 @@ ApplicationWindow {
         { idx: 8, title: "Sound & Displays", icon: "volume_up", badge: "#E11D48", keys: "sound volume mute audio output sink pipewire mic microphone input display scale monitor resolution refresh night light" },
         { idx: 9, title: "Privacy & Lock Screen", icon: "lock", badge: "#7C3AED", keys: "privacy lock screen password auto lock timeout sleep clipboard history clear username" },
         { idx: 10, title: "Battery & Time Vault", icon: "battery_5_bar", badge: "#16A34A", keys: "power battery health cycle ac suspend sleep snapshot timeshift vault shutdown reboot" },
-        { idx: 11, title: "General & About", icon: "info", badge: "#475569", keys: "general about hostname rename date time ntp timezone default browser apps system doctor reload" }
+        { idx: 11, title: "General & About", icon: "info", badge: "#475569", keys: "general about hostname rename date time ntp timezone default browser apps startup updates system doctor reload" },
+        { idx: 12, title: "Accessibility", icon: "accessibility_new", badge: "#0EA5E9", keys: "accessibility a11y high contrast reduced motion text size cursor keyboard osk screen reader orca" }
     ]
 
     readonly property var filteredNav: {
@@ -432,6 +433,7 @@ ApplicationWindow {
                     PrivacySecurityPage {}
                     PowerVaultPage {}
                     GeneralAboutPage {}
+                    AccessibilityPage {}
                 }
             }
         }

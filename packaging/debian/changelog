@@ -1,3 +1,25 @@
+yohaku-desktop (1.4.0-1) unstable; urgency=medium
+
+  * COSMIC-parity Desktop Plumbing, Smart Launchpad & Expanded Unified Settings:
+    - Wired runtime auto-lock (`power.screenLockTimeoutSec`), idle suspend
+      (`power.autoSuspendSec`), and sleep-lock (`power.lockOnSuspend`) into
+      `yohakud` via managed `swayidle` + `systemd-logind` `PrepareForSleep` D-Bus.
+    - Enforced `shell.notifOnLockScreen` privacy badges on `LockScreen.qml` and
+      suppressed floating toast popups while locked; added optional desktop
+      sound feedback (`shell.soundFeedback`).
+    - Added `yohaku osd <action>` + `XF86Audio*` / `XF86MonBrightness*` MangoWC
+      bindings (`yohaku-config-v1.4.0`), plus `yohaku osk` toggle helper.
+    - Upgraded `AppDrawer.qml` into a Smart Launchpad with safe math evaluator
+      (`=`), open-window switcher (`@`), terminal/background runner (`>`/`!`),
+      web search (`?`), and debounced local file search (`/`/`~`).
+    - Expanded `yohaku-hub` to 13 sections including a new `AccessibilityPage`
+      (High Contrast, text/cursor scaling, Reduced Motion, OSK, Orca), plus
+      per-app PipeWire volume mixer, display positioning/VRR controls, Wired &
+      VPN connections, editable custom MangoWC shortcuts, dynamic font/icon
+      discovery, full MIME defaults, startup apps, timezones, and APT updates.
+
+ -- YohakuOS Team <dev@yohaku.os>  Fri, 18 Dec 2026 13:15:00 +0530
+
 yohaku-desktop (1.3.3-1) unstable; urgency=high
 
   * Integrated Foot Terminal CSD titlebar, Free-Float move restore & always-on Global Menu:

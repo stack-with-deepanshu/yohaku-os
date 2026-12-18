@@ -2,6 +2,7 @@
 
 #include "settings_store.hpp"
 #include <QString>
+#include <QStringList>
 
 namespace yohaku {
 
@@ -23,6 +24,7 @@ public:
 
     static QString toHexRgbaMango(const QString& cssHex, const QString& alpha = QStringLiteral("ff"));
     static QString generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal);
+    static QStringList buildSwayidleArgs(const QJsonObject& settings);
 
 private:
     const SettingsStore& m_store;

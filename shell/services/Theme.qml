@@ -77,8 +77,8 @@ Singleton {
 
     readonly property color fgOnSurface: tokColor(palette.onSurface, isDark ? "#F3EEF9" : "#1E163B")
     readonly property color fgOnSurfaceVariant: tokColor(palette.onSurfaceVariant, isDark ? "#C9BBE3" : "#4D3E6B")
-    readonly property color outline: tokColor(palette.outline, isDark ? "#8D7CAE" : "#796899")
-    readonly property color outlineVariant: tokColor(palette.outlineVariant, isDark ? "#3F3168" : "#CCBAE8")
+    readonly property color outline: highContrast ? fgOnSurface : tokColor(palette.outline, isDark ? "#8D7CAE" : "#796899")
+    readonly property color outlineVariant: highContrast ? fgOnSurfaceVariant : tokColor(palette.outlineVariant, isDark ? "#3F3168" : "#CCBAE8")
     readonly property color inverseSurface: tokColor(palette.inverseSurface, isDark ? "#F3EEF9" : "#221845")
     readonly property color fgOnInverseSurface: tokColor(palette.inverseOnSurface, isDark ? "#1A1433" : "#F5EFFB")
 
@@ -96,6 +96,7 @@ Singleton {
     readonly property int radiusPill: 9999
 
     readonly property bool animationsEnabled: appearance.animationsEnabled !== false
+    readonly property bool highContrast: appearance.highContrast === true
     readonly property real animScale: animationsEnabled ? Math.max(0.25, Math.min(2.5, Number(appearance.animationScale || 1.0))) : 0.0
     readonly property int animFast: Math.round(120 * animScale)
     readonly property int animDock: Math.round(180 * animScale)
@@ -121,6 +122,8 @@ Singleton {
     readonly property bool dndEnabled: shellCfg.dndEnabled === true
     readonly property int notifTimeoutSec: shellCfg.notifTimeoutSec !== undefined ? shellCfg.notifTimeoutSec : 6
     readonly property bool notifOnLockScreen: shellCfg.notifOnLockScreen !== false
+    readonly property bool soundFeedback: shellCfg.soundFeedback !== false
+    readonly property bool oskEnabled: shellCfg.oskEnabled === true
     readonly property string screenshotDir: shellCfg.screenshotDir || "~/Pictures/Screenshots"
     readonly property bool screenshotCopyClipboard: shellCfg.screenshotCopyClipboard !== false
     readonly property bool screenshotIncludeCursor: shellCfg.screenshotIncludeCursor === true

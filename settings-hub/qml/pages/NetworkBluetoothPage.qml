@@ -7,6 +7,10 @@ ColumnLayout {
     readonly property var pal: hub.palette
     property string selectedSsid: ""
     property string wifiPwd: ""
+    property var netConnections: []
+
+    Component.onCompleted: netConnections = hub.getNetworkConnections()
+    onVisibleChanged: if (visible) netConnections = hub.getNetworkConnections()
 
     Item { Layout.preferredHeight: 6 }
 
@@ -83,6 +87,59 @@ ColumnLayout {
                     hub.connectWifi(selectedSsid, wifiPwd);
                     selectedSsid = "";
                     wifiPwd = "";
+                }
+            }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Wired Ethernet & VPN Profiles"
+        subtitle: "Manage Ethernet interfaces, WireGuard / OpenVPN tunnels and DNS routes"
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: netConnections.length > 0 ? `${netConnections.length} wired/VPN profile(s)` : "No Ethernet or VPN profiles configured"
+                font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F"
+            }
+            HubChip { text: "Refresh"; onClicked: netConnections = hub.getNetworkConnections() }
+            HubChip { text: "Advanced Editor..."; active: true; onClicked: hub.openNetworkEditor() }
+        }
+
+        Repeater {
+            model: netConnections
+            delegate: Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.preferredHeight: 46
+                radius: 10
+                color: modelData.active ? (pal.surfaceVariant || "#DAE6D7") : (pal.surfaceLow || "#F1F4F2")
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12; anchors.rightMargin: 12
+                    spacing: 8
+                    Column {
+                        Layout.fillWidth: true
+                        Text {
+                            text: `${modelData.name} (${modelData.type})`
+                            font.family: "Sora"; font.pixelSize: 13; color: pal.onSurface || "#181C1B"
+                        }
+                        Text {
+                            text: modelData.ip ? `${modelData.device} · ${modelData.ip}` : (modelData.device || "Disconnected")
+                            font.family: "Red Hat Mono"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F"
+                        }
+                    }
+                    HubChip {
+                        text: modelData.active ? "Disconnect" : "Connect"
+                        active: !modelData.active
+                        onClicked: {
+                            hub.setConnectionActive(modelData.uuid, !modelData.active);
+                            netConnections = hub.getNetworkConnections();
+                        }
+                    }
                 }
             }
         }

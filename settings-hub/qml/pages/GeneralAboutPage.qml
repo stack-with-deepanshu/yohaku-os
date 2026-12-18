@@ -9,12 +9,19 @@ ColumnLayout {
     property var sysSummary: ({})
     property var dtInfo: ({})
     property var defApps: ({ currentBrowser: "firefox.desktop", browsers: [] })
+    property var mimeApps: ({ currentFiles: "", currentEditor: "", currentPdf: "", currentImage: "", fileManagers: [], textEditors: [], pdfViewers: [], imageViewers: [] })
+    property var startupApps: []
+    property var timezones: []
+    property var updatesInfo: ({ count: 0, packages: [] })
     property string doctorOutput: ""
 
     function refreshAll() {
         sysSummary = hub.getSystemSummary();
         dtInfo = hub.getDateTimeInfo();
         defApps = hub.getDefaultApps();
+        mimeApps = hub.getDefaultMimeApps();
+        startupApps = hub.getStartupApps();
+        timezones = hub.listCommonTimezones();
         hostField.text = sysSummary.hostName || "";
     }
 
@@ -172,13 +179,32 @@ ColumnLayout {
                 }
             }
         }
+
+        Text { text: "System Timezone"; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: root.timezones
+                delegate: HubChip {
+                    required property string modelData
+                    text: modelData
+                    active: (dtInfo.timezone || "") === modelData
+                    onClicked: {
+                        hub.setTimezone(modelData);
+                        dtInfo = hub.getDateTimeInfo();
+                    }
+                }
+            }
+        }
     }
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28
-        title: "Default Web Browser"
-        subtitle: `Current default: ${defApps.currentBrowser || "firefox.desktop"}`
+        title: "Default Applications"
+        subtitle: "Choose default Web Browser, File Manager, Text Editor, PDF and Image viewer"
 
+        Text { text: `Web Browser (${defApps.currentBrowser || "firefox.desktop"})`; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
         Flow {
             Layout.fillWidth: true
             spacing: 8
@@ -191,6 +217,105 @@ ColumnLayout {
                     onClicked: {
                         hub.setDefaultBrowser(modelData.id);
                         defApps = hub.getDefaultApps();
+                    }
+                }
+            }
+        }
+
+        Text { visible: (mimeApps.fileManagers || []).length > 0; text: `File Manager (${mimeApps.currentFiles || ""})`; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            visible: (mimeApps.fileManagers || []).length > 0
+            Layout.fillWidth: true; spacing: 8
+            Repeater {
+                model: mimeApps.fileManagers || []
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.name || modelData.id
+                    active: modelData.id === mimeApps.currentFiles
+                    onClicked: { hub.setDefaultMimeApp("inode/directory", modelData.id); mimeApps = hub.getDefaultMimeApps(); }
+                }
+            }
+        }
+
+        Text { visible: (mimeApps.textEditors || []).length > 0; text: `Text Editor (${mimeApps.currentEditor || ""})`; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            visible: (mimeApps.textEditors || []).length > 0
+            Layout.fillWidth: true; spacing: 8
+            Repeater {
+                model: (mimeApps.textEditors || []).slice(0, 8)
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.name || modelData.id
+                    active: modelData.id === mimeApps.currentEditor
+                    onClicked: { hub.setDefaultMimeApp("text/plain", modelData.id); mimeApps = hub.getDefaultMimeApps(); }
+                }
+            }
+        }
+
+        Text { visible: (mimeApps.pdfViewers || []).length > 0; text: `PDF Viewer (${mimeApps.currentPdf || ""})`; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            visible: (mimeApps.pdfViewers || []).length > 0
+            Layout.fillWidth: true; spacing: 8
+            Repeater {
+                model: (mimeApps.pdfViewers || []).slice(0, 8)
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.name || modelData.id
+                    active: modelData.id === mimeApps.currentPdf
+                    onClicked: { hub.setDefaultMimeApp("application/pdf", modelData.id); mimeApps = hub.getDefaultMimeApps(); }
+                }
+            }
+        }
+
+        Text { visible: (mimeApps.imageViewers || []).length > 0; text: `Image Viewer (${mimeApps.currentImage || ""})`; font.family: "Sora"; font.pixelSize: 12; font.weight: Font.Medium; color: pal.onSurface || "#181C1B" }
+        Flow {
+            visible: (mimeApps.imageViewers || []).length > 0
+            Layout.fillWidth: true; spacing: 8
+            Repeater {
+                model: (mimeApps.imageViewers || []).slice(0, 8)
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.name || modelData.id
+                    active: modelData.id === mimeApps.currentImage
+                    onClicked: { hub.setDefaultMimeApp("image/png", modelData.id); mimeApps = hub.getDefaultMimeApps(); }
+                }
+            }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Startup Applications & OS Updates"
+        subtitle: "Manage login autostart entries (~/.config/autostart) and check APT system updates"
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: updatesInfo.count > 0 ? `${updatesInfo.count} package updates available` : "Check Ubuntu/Debian repositories for pending updates"
+                font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B"
+            }
+            HubChip { text: "Check Updates"; onClicked: updatesInfo = hub.checkSystemUpdates() }
+            HubChip { text: "Upgrade in Terminal"; active: updatesInfo.count > 0; onClicked: hub.launchSystemUpgrade() }
+        }
+
+        Repeater {
+            model: root.startupApps
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 8
+                Column {
+                    Layout.fillWidth: true
+                    Text { text: modelData.name || modelData.fileName; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
+                    Text { text: modelData.exec || modelData.fileName; font.family: "Red Hat Mono"; font.pixelSize: 10; color: pal.onSurfaceVariant || "#3F493F"; elide: Text.ElideRight; width: parent.width }
+                }
+                HubSwitch {
+                    checked: modelData.enabled === true
+                    onToggled: (v) => {
+                        hub.setStartupAppEnabled(modelData.fileName, v);
+                        startupApps = hub.getStartupApps();
                     }
                 }
             }

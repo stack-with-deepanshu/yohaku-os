@@ -102,6 +102,12 @@ ColumnLayout {
             Text { Layout.fillWidth: true; text: "Cutefish App Global Menu Bar"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
             HubSwitch { checked: shellCfg.topBarGlobalMenu !== false; onToggled: (v) => hub.setSetting("shell.topBarGlobalMenu", v) }
         }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text { Layout.fillWidth: true; text: "System Sound Feedback (Alerts, Volume, Capture)"; font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B" }
+            HubSwitch { checked: shellCfg.soundFeedback !== false; onToggled: (v) => hub.setSetting("shell.soundFeedback", v) }
+        }
     }
 
     Item { Layout.fillWidth: true; Layout.preferredHeight: 24 }

@@ -59,8 +59,10 @@ apt-get install -y \
   pipewire wireplumber network-manager bluez \
   xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr \
   appmenu-gtk3-module foot fish grim slurp wl-clipboard wlr-randr \
-  brightnessctl fonts-ubuntu papirus-icon-theme librsvg2-bin x11-apps \
+  brightnessctl swayidle pulseaudio-utils sound-theme-freedesktop \
+  fonts-ubuntu papirus-icon-theme librsvg2-bin x11-apps \
   policykit-1-gnome
+apt-get install -y wvkbd matugen timeshift >/dev/null 2>&1 || true
 
 if [[ "${SKIP_SDDM}" -eq 0 ]]; then
   apt-get install -y sddm

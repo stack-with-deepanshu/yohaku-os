@@ -82,7 +82,7 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
 
-        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.3.3 screenshot binds + CSD rules
+        // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.4.0 screenshot + hardware OSD binds
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(oldCfg.open(QIODevice::WriteOnly));
         oldCfg.write("always_show_group_bar=1\nfloating_titlebar=0\nbind=SUPER+SHIFT,s,spawn,yohaku screenshot\nsource_optional=~/.config/mango/yohaku-theme.conf\n");
@@ -91,13 +91,61 @@ private slots:
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.3.3")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.4.0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("always_show_group_bar=0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("floating_titlebar=1")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-hub")));
         QVERIFY(migratedCfg.contains(QStringLiteral("foot|footclient")));
         QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86AudioRaiseVolume,spawn,yohaku osd vol-up")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up")));
         QCOMPARE(migratedCfg.count(QStringLiteral("bind=SUPER+SHIFT,s,spawn,yohaku screenshot")), 1);
+    }
+
+    void testIdleArgsAndCustomShortcutsAndHighContrast() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString cfg = dir.path() + QStringLiteral("/.config/yohaku");
+        yohaku::SettingsStore store(cfg, dir.path() + QStringLiteral("/data"));
+
+        QJsonObject settings = yohaku::SettingsStore::defaultSettingsFallback();
+        const QStringList defArgs = yohaku::TokenSync::buildSwayidleArgs(settings);
+        QCOMPARE(defArgs, (QStringList{QStringLiteral("-w"),
+                                       QStringLiteral("timeout"), QStringLiteral("300"), QStringLiteral("yohaku lock"),
+                                       QStringLiteral("before-sleep"), QStringLiteral("yohaku lock")}));
+
+        QJsonObject pwr = settings.value(QStringLiteral("power")).toObject();
+        pwr.insert(QStringLiteral("screenLockTimeoutSec"), 0);
+        pwr.insert(QStringLiteral("autoSuspendSec"), 0);
+        pwr.insert(QStringLiteral("lockOnSuspend"), false);
+        settings.insert(QStringLiteral("power"), pwr);
+        QVERIFY(yohaku::TokenSync::buildSwayidleArgs(settings).isEmpty());
+
+        QJsonObject app = settings.value(QStringLiteral("appearance")).toObject();
+        app.insert(QStringLiteral("highContrast"), true);
+        settings.insert(QStringLiteral("appearance"), app);
+
+        QJsonObject win = settings.value(QStringLiteral("windowing")).toObject();
+        win.insert(QStringLiteral("borderWidth"), 1);
+        win.insert(QStringLiteral("customShortcuts"), QJsonArray{
+            QJsonObject{
+                {QStringLiteral("mods"), QStringLiteral("SUPER")},
+                {QStringLiteral("key"), QStringLiteral("b")},
+                {QStringLiteral("action"), QStringLiteral("firefox")},
+                {QStringLiteral("label"), QStringLiteral("Browser")}
+            }
+        });
+        settings.insert(QStringLiteral("windowing"), win);
+        QVERIFY(store.saveSettings(settings));
+
+        const yohaku::TokenSync sync(store, dir.path());
+        QVERIFY(sync.applyAll(false));
+
+        QFile mangoTheme(dir.path() + QStringLiteral("/.config/mango/yohaku-theme.conf"));
+        QVERIFY(mangoTheme.open(QIODevice::ReadOnly));
+        const QString themeText = QString::fromUtf8(mangoTheme.readAll());
+        QVERIFY(themeText.contains(QStringLiteral("border_px=3")));
+        QVERIFY(themeText.contains(QStringLiteral("bind=SUPER,b,spawn,firefox")));
     }
 
     void testDBusMenuMnemonicAndHexConversion() {

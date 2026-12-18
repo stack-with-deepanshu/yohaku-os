@@ -59,10 +59,12 @@ private slots:
     void onSettingsFileChanged(const QString& path);
     void refreshActiveMenu();
     void onLayoutUpdatedDbus(quint32 revision, qint32 parentId);
+    void onPrepareForSleep(bool active);
 
 private:
     void startMangoWatcher();
     void ensureNightLightState(const QJsonObject& settings);
+    void ensureIdleWatcherState(const QJsonObject& settings);
     void writeActiveMenuFile(const QString& json);
 
     SettingsStore m_store;
@@ -71,6 +73,8 @@ private:
     QFileSystemWatcher* m_watcher = nullptr;
     QProcess* m_mangoWatch = nullptr;
     QProcess* m_nightLightProc = nullptr;
+    QProcess* m_swayidleProc = nullptr;
+    QStringList m_lastSwayidleArgs;
     QTimer* m_rearmWatcherTimer = nullptr;
 
     QByteArray m_mangoLineBuffer;

@@ -26,6 +26,8 @@ Singleton {
     property string promptTargetName: ""
     property bool locked: false
     property var activeGlobalMenuItem: null
+    property int unreadNotificationCount: 0
+    property string latestNotificationSummary: ""
 
     // Floating OSD State
     property bool osdVisible: false
