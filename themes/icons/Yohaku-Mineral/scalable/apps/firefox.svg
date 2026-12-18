@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="4" x2="52" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9A5A"/>
+      <stop offset="1" stop-color="#A23886"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="32" y1="4" x2="32" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="32" y1="4" x2="32" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="0.5" stop-color="#FFBA8F" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 4 C47.5 4 53.6 4.8 56.9 7.1 C59.2 10.4 60 16.5 60 32 C60 47.5 59.2 53.6 56.9 56.9 C53.6 59.2 47.5 60 32 60 C16.5 60 10.4 59.2 7.1 56.9 C4.8 53.6 4 47.5 4 32 C4 16.5 4.8 10.4 7.1 7.1 C10.4 4.8 16.5 4 32 4 Z" fill="url(#bg)"/>
+  <path d="M32 4 C47.5 4 53.6 4.8 56.9 7.1 C59.2 10.4 60 16.5 60 32 C60 47.5 59.2 53.6 56.9 56.9 C53.6 59.2 47.5 60 32 60 C16.5 60 10.4 59.2 7.1 56.9 C4.8 53.6 4 47.5 4 32 C4 16.5 4.8 10.4 7.1 7.1 C10.4 4.8 16.5 4 32 4 Z" fill="url(#shine)"/>
+  <circle cx="32" cy="33" r="16" fill="#3B2378"/>
+            <path d="M47 29c-1-7-7-13-15-13-4 0-7 1-10 3 4-1 8 1 9 4-4-1-8 2-8 6 0 6 5 11 11 11 6 0 10-4 11-9z" fill="#FFB347"/>
+            <path d="M16 32c0 9 7 16 16 16s16-7 16-16c-2 6-7 9-13 9-7 0-12-5-12-11 0-3 1-5 3-7-6 1-10 5-10 9z" fill="#FF6B5B"/>
+  <path d="M32 4 C47.5 4 53.6 4.8 56.9 7.1 C59.2 10.4 60 16.5 60 32 C60 47.5 59.2 53.6 56.9 56.9 C53.6 59.2 47.5 60 32 60 C16.5 60 10.4 59.2 7.1 56.9 C4.8 53.6 4 47.5 4 32 C4 16.5 4.8 10.4 7.1 7.1 C10.4 4.8 16.5 4 32 4 Z" fill="none" stroke="url(#rim)" stroke-width="1.35"/>
+</svg>

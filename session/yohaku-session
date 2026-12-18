@@ -8,12 +8,23 @@ export XDG_CURRENT_DESKTOP="Yohaku:wlroots:mango"
 export XDG_SESSION_TYPE="wayland"
 export XDG_SESSION_DESKTOP="yohaku"
 
-# Toolkit Wayland + Global Menu + Yohaku Theme Integration
+# Toolkit Wayland + Global Menu + Yohaku Theme Integration + Intel iGPU / Smoothness Tuning
 export QT_QPA_PLATFORM="wayland;xcb"
-export QT_QPA_PLATFORMTHEME="yohaku"
+if [[ -z "${QT_QPA_PLATFORMTHEME:-}" ]]; then
+  if ls /usr/lib/*/qt6/plugins/platformthemes/libqt6ct.so >/dev/null 2>&1 || [[ -f /usr/lib/qt6/plugins/platformthemes/libqt6ct.so ]]; then
+    export QT_QPA_PLATFORMTHEME="qt6ct"
+  elif ls /usr/lib/*/qt6/plugins/platformthemes/libqgtk3.so >/dev/null 2>&1 || [[ -f /usr/lib/qt6/plugins/platformthemes/libqgtk3.so ]]; then
+    export QT_QPA_PLATFORMTHEME="gtk3"
+  else
+    export QT_QPA_PLATFORMTHEME="yohaku"
+  fi
+fi
 export QT_STYLE_OVERRIDE="yohaku"
 export QT_AUTO_SCREEN_SCALE_FACTOR="1"
 export QT_WAYLAND_DISABLE_WINDOWDECORATION="0"
+export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
+export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-512M}"
+export MESA_GLSL_CACHE_DISABLE="0"
 
 export GTK_MODULES="appmenu-gtk-module"
 export GTK_USE_PORTAL="1"

@@ -91,14 +91,21 @@ int cmdStatus(QTextStream& out) {
     const QString wsMode = settings.value(QStringLiteral("windowing")).toObject()
                                .value(QStringLiteral("workspaceMode")).toString(QStringLiteral("hybrid"));
 
-    out << "OS           YohakuOS 1.5 (Wayland)\n";
+    out << "OS           YohakuOS 1.6 (Wayland)\n";
     out << "Shell        Yohaku Shell (Quickshell v0.3.2)\n";
     out << "Compositor   Yohaku-Mango (wlroots + scenefx)\n";
     out << "Windowing    " << (wsMode == QStringLiteral("float") ? "Free Float" : "Hybrid (Tile + Float)") << "\n";
+    out << "Graphics     " << yohaku::TokenSync::resolveEffectiveGraphicsProfile(settings)
+        << " (" << yohaku::TokenSync::detectGpuVendorLabel() << ")\n";
     out << "Theme Engine " << pal.label << " (Global Token Sync)\n";
     out << "Fonts        Ubuntu Sans / Sora / Red Hat Mono\n";
     out << "Icons        " << settings.value(QStringLiteral("appearance")).toObject()
                                .value(QStringLiteral("iconTheme")).toString() << "\n";
+    QFile swapsF(QStringLiteral("/proc/swaps"));
+    if (swapsF.open(QIODevice::ReadOnly)) {
+        const QString sw = QString::fromUtf8(swapsF.readAll());
+        out << "ZRAM Swap    " << (sw.contains(QStringLiteral("zram")) ? "Active (zstd)" : "Not active (optional systemd-zram-generator)") << "\n";
+    }
     return 0;
 }
 
@@ -124,6 +131,7 @@ int cmdDoctor(QTextStream& out) {
         QStringLiteral("fastfetch"),
         QStringLiteral("xdg-desktop-portal-wlr"),
         QStringLiteral("gnome-sushi"),
+        QStringLiteral("zramctl"),
     };
     out << "YohakuOS Environment Doctor:\n";
     int missing = 0;

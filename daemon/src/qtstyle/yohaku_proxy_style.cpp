@@ -60,6 +60,7 @@ void YohakuProxyStyle::polish(QApplication* app) {
     const QString iconTheme = appearance.value(QStringLiteral("iconTheme")).toString(
         yohaku::SettingsStore::defaultIconThemeForMode(p.id));
     QIcon::setThemeName(iconTheme);
+    QIcon::setFallbackThemeName(QStringLiteral("Papirus"));
 }
 
 int YohakuProxyStyle::pixelMetric(PixelMetric metric,

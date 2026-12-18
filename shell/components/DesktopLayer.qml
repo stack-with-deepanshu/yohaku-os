@@ -154,14 +154,6 @@ PanelWindow {
                 readonly property bool isImageFile: !modelData.isDir && (
                     extLower === ".png" || extLower === ".jpg" || extLower === ".jpeg" ||
                     extLower === ".webp" || extLower === ".gif" || extLower === ".svg")
-                readonly property string extBadge: modelData.isDir ? "" : (extLower.startsWith(".") ? extLower.slice(1).toUpperCase().slice(0, 4) : "FILE")
-                readonly property color badgeColor: extLower === ".pdf"
-                                                    ? "#F43F5E"
-                                                    : (extLower === ".csv" || extLower === ".xlsx" || extLower === ".xls"
-                                                       ? "#10B981"
-                                                       : (extLower === ".sh" || extLower === ".py" || extLower === ".js" || extLower === ".json"
-                                                          ? "#F59E0B"
-                                                          : Theme.primary))
 
                 width: 88
                 height: 96
@@ -194,50 +186,18 @@ PanelWindow {
                         width: 48
                         height: 44
 
-                        // Theme-reactive vector Folder icon (no static IconTheme lock)
-                        Item {
+                        // Unified Yohaku Icon Pack Folder (auto-synced to active Twilight/Sakura/Mineral/Moss theme)
+                        Image {
                             visible: modelData.isDir
                             anchors.centerIn: parent
-                            width: 46
-                            height: 38
-
-                            // Rear folder tab
-                            Rectangle {
-                                x: 0; y: 0
-                                width: 22; height: 14
-                                radius: 5
-                                color: Theme.isDark ? Qt.darker(Theme.primaryContainer, 1.15) : Qt.darker(Theme.primary, 1.25)
-                            }
-                            Rectangle {
-                                x: 0; y: 5
-                                width: parent.width; height: 18
-                                radius: 7
-                                color: Theme.isDark ? Qt.darker(Theme.primaryContainer, 1.15) : Qt.darker(Theme.primary, 1.25)
-                            }
-                            // Front folder face synced cleanly to Theme.primary palette
-                            Rectangle {
-                                x: 0; y: 9
-                                width: parent.width
-                                height: parent.height - 9
-                                radius: 8
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Theme.isDark ? Qt.lighter(Theme.primaryContainer, 1.25) : Theme.primary }
-                                    GradientStop { position: 1.0; color: Theme.isDark ? Theme.primaryContainer : Qt.darker(Theme.primary, 1.12) }
-                                }
-                                border.width: 1
-                                border.color: Theme.colorWithAlpha(Theme.isDark ? Theme.primary : "#FFFFFF", 0.45)
-
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.top: parent.top
-                                    anchors.leftMargin: 6
-                                    anchors.rightMargin: 6
-                                    anchors.topMargin: 2
-                                    height: 1
-                                    color: Theme.colorWithAlpha("#FFFFFF", 0.32)
-                                }
-                            }
+                            width: 48
+                            height: 44
+                            sourceSize: Qt.size(48, 48)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            smooth: true
+                            cache: true
+                            source: modelData.isDir ? Theme.resolveIconUrl("folder", "places") : ""
                         }
 
                         // Real image thumbnail for screenshots & pictures
@@ -263,63 +223,20 @@ PanelWindow {
                             }
                         }
 
-                        // Sleek Theme-reactive document card with type badge for PDF / Text / CSV / Code files
-                        Rectangle {
+                        // Unified Yohaku Mimetype Document Icon for PDF / Text / Code / Archive / Media files
+                        Image {
                             visible: !modelData.isDir && !iconTile.isImageFile
                             anchors.centerIn: parent
-                            width: 34
-                            height: 40
-                            radius: 7
-                            color: Theme.isDark ? Theme.surfaceContainer : Theme.surfaceLowest
-                            border.width: 1
-                            border.color: selected ? Theme.primary : Theme.outlineVariant
-
-                            // Top-right corner accent fold
-                            Rectangle {
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                width: 10; height: 10
-                                radius: 2
-                                color: Theme.colorWithAlpha(iconTile.badgeColor, 0.25)
-                            }
-
-                            Column {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: 6
-                                anchors.topMargin: 9
-                                spacing: 3
-
-                                Rectangle {
-                                    width: parent.width * 0.72; height: 2; radius: 1
-                                    color: Theme.colorWithAlpha(Theme.fgOnSurfaceVariant, 0.55)
-                                }
-                                Rectangle {
-                                    width: parent.width; height: 2; radius: 1
-                                    color: Theme.colorWithAlpha(Theme.fgOnSurfaceVariant, 0.38)
-                                }
-                            }
-
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 4
-                                width: Math.min(parent.width - 6, extBadgeTxt.implicitWidth + 8)
-                                height: 12
-                                radius: 4
-                                color: iconTile.badgeColor
-
-                                Text {
-                                    id: extBadgeTxt
-                                    anchors.centerIn: parent
-                                    text: iconTile.extBadge
-                                    font.family: Theme.fontMono
-                                    font.pixelSize: 7
-                                    font.weight: Font.Bold
-                                    color: "#FFFFFF"
-                                }
-                            }
+                            width: 42
+                            height: 44
+                            sourceSize: Qt.size(48, 48)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            smooth: true
+                            cache: true
+                            source: (!modelData.isDir && !iconTile.isImageFile)
+                                    ? Theme.resolveIconUrl(Theme.resolveMimeIconName(iconTile.extLower), "mimetypes")
+                                    : ""
                         }
                     }
 

@@ -7,8 +7,41 @@ ColumnLayout {
     readonly property var pal: hub.palette
     readonly property var app: (hub.settings && hub.settings.appearance) ? hub.settings.appearance : ({})
     readonly property real curScale: app.animationScale !== undefined ? Number(app.animationScale) : 1.0
+    property var sysSum: ({})
+
+    Component.onCompleted: sysSum = hub.getSystemSummary()
+    onVisibleChanged: if (visible) sysSum = hub.getSystemSummary()
 
     Item { Layout.preferredHeight: 4 }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Graphics & Intel UHD Smoothness Profile"
+        subtitle: `Detected: ${sysSum.gpuVendor || "Wayland GPU"} · Effective: ${(sysSum.effectiveGraphicsProfile || "auto").toUpperCase()}`
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [
+                    { id: "auto", label: "Auto (Hardware-Aware)" },
+                    { id: "igpu", label: "Intel UHD Smooth" },
+                    { id: "balanced", label: "Balanced" },
+                    { id: "ultra", label: "Ultra Glass" },
+                    { id: "low-mem", label: "Low-Memory Saver" }
+                ]
+                delegate: HubChip {
+                    required property var modelData
+                    text: modelData.label
+                    active: (app.graphicsProfile || "auto") === modelData.id
+                    onClicked: {
+                        hub.setSetting("appearance.graphicsProfile", modelData.id);
+                        sysSum = hub.getSystemSummary();
+                    }
+                }
+            }
+        }
+    }
 
     HubCard {
         Layout.leftMargin: 28; Layout.rightMargin: 28

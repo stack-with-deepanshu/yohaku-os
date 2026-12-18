@@ -20,6 +20,7 @@
     "animationTypeOpen": "zoom",
     "animationTypeClose": "zoom",
     "animationScale": 1.0,
+    "graphicsProfile": "auto",
     "highContrast": false
   },
   "windowing": {

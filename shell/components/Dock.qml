@@ -223,7 +223,10 @@ PanelWindow {
                         readonly property var entry: DesktopEntries.heuristicLookup(modelData.appId)
                         readonly property bool active: modelData.toplevel !== null
                         readonly property bool isMinimized: modelData.toplevel ? modelData.toplevel.minimized === true : false
-                        readonly property string iconSource: entry && entry.icon ? Quickshell.iconPath(entry.icon, true) : ""
+                        readonly property string iconSource: Theme.resolveIconUrl(
+                            (entry && entry.icon) ? entry.icon : (modelData.appId || ""),
+                            "apps"
+                        )
 
                         width: dock.slotSize + 2
                         height: dock.slotSize + 6

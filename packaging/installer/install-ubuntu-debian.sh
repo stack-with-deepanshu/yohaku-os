@@ -62,7 +62,7 @@ apt-get install -y \
   brightnessctl swayidle pulseaudio-utils sound-theme-freedesktop \
   fonts-ubuntu papirus-icon-theme librsvg2-bin x11-apps \
   policykit-1-gnome
-for opt_pkg in gnome-sushi fastfetch chafa libchafa0t64 libmagickwand-7.q16-10 wvkbd matugen timeshift; do
+for opt_pkg in gnome-sushi fastfetch chafa libchafa0t64 libmagickwand-7.q16-10 qt6ct qt6-gtk-platformtheme systemd-zram-generator earlyoom wvkbd matugen timeshift; do
   apt-get install -y "$opt_pkg" >/dev/null 2>&1 || true
 done
 

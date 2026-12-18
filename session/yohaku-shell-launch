@@ -9,6 +9,10 @@ fi
 
 export QML_IMPORT_PATH="/usr/lib/qt6/qml:${QML_IMPORT_PATH:-}"
 export QS_APP_ID="org.yohaku.Shell"
+export QT_WAYLAND_DISABLE_WINDOWDECORATION="1"
+export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-threaded}"
+export MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-512M}"
+export MESA_GLSL_CACHE_DISABLE="0"
 
 # Stop conflicting desktop bars if inherited from systemd --user or XDG autostart
 if command -v systemctl >/dev/null 2>&1 && [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then

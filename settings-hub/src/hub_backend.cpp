@@ -608,7 +608,9 @@ QVariantMap HubBackend::getSystemSummary() {
     out.insert(QStringLiteral("cpuCores"), QThread::idealThreadCount());
     out.insert(QStringLiteral("compositor"), QStringLiteral("MangoWC (Wayland + SceneFX)"));
     out.insert(QStringLiteral("shell"), QStringLiteral("Yohaku Shell (Quickshell v0.3.2)"));
-    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.5"));
+    out.insert(QStringLiteral("deVersion"), QStringLiteral("YohakuOS 1.6"));
+    out.insert(QStringLiteral("gpuVendor"), TokenSync::detectGpuVendorLabel());
+    out.insert(QStringLiteral("effectiveGraphicsProfile"), TokenSync::resolveEffectiveGraphicsProfile(m_store.loadSettings()));
 
     // OS Release name
     QFile osRel(QStringLiteral("/etc/os-release"));
@@ -673,6 +675,28 @@ QVariantMap HubBackend::getSystemSummary() {
             out.insert(QStringLiteral("memUsedGb"), QString::number(usedGb, 'f', 1));
         }
     }
+
+    // Compressed ZRAM swap telemetry
+    bool hasZram = false;
+    double zramTotalMb = 0.0;
+    double zramUsedMb = 0.0;
+    QFile swapF(QStringLiteral("/proc/swaps"));
+    if (swapF.open(QIODevice::ReadOnly)) {
+        const QString txt = QString::fromUtf8(swapF.readAll());
+        for (const QString& line : txt.split(QLatin1Char('\n'))) {
+            if (line.contains(QStringLiteral("zram"))) {
+                hasZram = true;
+                const QStringList cols = line.simplified().split(QLatin1Char(' '));
+                if (cols.size() >= 4) {
+                    zramTotalMb += cols.at(2).toDouble() / 1024.0;
+                    zramUsedMb += cols.at(3).toDouble() / 1024.0;
+                }
+            }
+        }
+    }
+    out.insert(QStringLiteral("hasZram"), hasZram);
+    out.insert(QStringLiteral("zramTotalMb"), qRound(zramTotalMb));
+    out.insert(QStringLiteral("zramUsedMb"), qRound(zramUsedMb));
 
     // Root storage
     const QStorageInfo rootFs = QStorageInfo::root();

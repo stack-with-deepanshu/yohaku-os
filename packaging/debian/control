@@ -125,7 +125,11 @@ Recommends: gnome-sushi,
             fastfetch,
             chafa,
             libmagickwand-7.q16-10,
-            libnotify-bin
+            libnotify-bin,
+            qt6ct,
+            qt6-gtk-platformtheme,
+            systemd-zram-generator,
+            earlyoom
 Conflicts: vayu-desktop
 Replaces: vayu-desktop
 Provides: vayu-desktop

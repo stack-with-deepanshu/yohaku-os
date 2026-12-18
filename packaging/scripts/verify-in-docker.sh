@@ -14,8 +14,9 @@ docker run --rm -v "${REPO_ROOT}:/src:ro" "${IMAGE_NAME}" bash -c '
   cp -a /src /tmp/yohaku-src
   cd /tmp/yohaku-src
 
-  echo "=== 1. Generate GTK themes & verify tokens ==="
+  echo "=== 1. Generate GTK & Icon themes & verify tokens ==="
   python3 themes/gtk/generate-gtk-themes.py
+  python3 themes/icons/generate-icon-themes.py
 
   echo "=== 2. Build daemon, yohaku CLI, libyohakuqt6.so & run CTest ==="
   cmake -S daemon -B /tmp/build-daemon -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON

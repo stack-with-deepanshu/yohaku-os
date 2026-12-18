@@ -180,6 +180,7 @@ QJsonObject SettingsStore::defaultSettingsFallback() {
             {QStringLiteral("animationTypeOpen"), QStringLiteral("zoom")},
             {QStringLiteral("animationTypeClose"), QStringLiteral("zoom")},
             {QStringLiteral("animationScale"), 1.0},
+            {QStringLiteral("graphicsProfile"), QStringLiteral("auto")},
             {QStringLiteral("highContrast"), false},
         }},
         {QStringLiteral("windowing"), QJsonObject{

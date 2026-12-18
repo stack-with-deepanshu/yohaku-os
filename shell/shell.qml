@@ -1,4 +1,4 @@
-//@ pragma IconTheme Yohaku-Mineral
+//@ pragma IconTheme Yohaku-Twilight
 //@ pragma ShellId org.yohaku.Shell
 
 import QtQuick

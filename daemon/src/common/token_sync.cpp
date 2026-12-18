@@ -24,6 +24,56 @@ bool writeTextAtomic(const QString& path, const QByteArray& content) {
     return file.commit();
 }
 
+QString detectAutoGraphicsProfile() {
+    bool isIntel = false;
+    bool hasVendor = false;
+    QDir drmDir(QStringLiteral("/sys/class/drm"));
+    for (const QString& card : drmDir.entryList({QStringLiteral("card*")}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        if (card.contains(QLatin1Char('-'))) {
+            continue;
+        }
+        QFile vf(drmDir.filePath(card + QStringLiteral("/device/vendor")));
+        if (!vf.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QString ven = QString::fromUtf8(vf.readAll()).trimmed().toLower();
+        if (ven == QStringLiteral("0x8086")) {
+            isIntel = true;
+            hasVendor = true;
+            break;
+        }
+        if (ven == QStringLiteral("0x1002") || ven == QStringLiteral("0x10de")) {
+            hasVendor = true;
+        }
+    }
+
+    qulonglong totalRamKb = 0;
+    QFile memF(QStringLiteral("/proc/meminfo"));
+    if (memF.open(QIODevice::ReadOnly)) {
+        while (!memF.atEnd()) {
+            const QByteArray line = memF.readLine();
+            if (line.startsWith("MemTotal:")) {
+                const QList<QByteArray> parts = line.simplified().split(' ');
+                if (parts.size() >= 2) {
+                    totalRamKb = parts.at(1).toULongLong();
+                }
+                break;
+            }
+        }
+    }
+
+    if (totalRamKb > 0 && totalRamKb <= 4400ULL * 1024ULL) {
+        return QStringLiteral("low-mem");
+    }
+    if (isIntel) {
+        return QStringLiteral("igpu");
+    }
+    if (totalRamKb > 0 && totalRamKb <= 8600ULL * 1024ULL) {
+        return QStringLiteral("balanced");
+    }
+    return hasVendor ? QStringLiteral("ultra") : QStringLiteral("balanced");
+}
+
 void ensureMangoConfigSynced(const QString& cfgDir) {
     const QString confPath = cfgDir + QStringLiteral("/mango/config.conf");
     QFile f(confPath);
@@ -95,6 +145,34 @@ void ensureMangoConfigSynced(const QString& cfgDir) {
 }
 
 } // namespace
+
+QString TokenSync::detectGpuVendorLabel() {
+    QDir drmDir(QStringLiteral("/sys/class/drm"));
+    for (const QString& card : drmDir.entryList({QStringLiteral("card*")}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        if (card.contains(QLatin1Char('-'))) {
+            continue;
+        }
+        QFile vf(drmDir.filePath(card + QStringLiteral("/device/vendor")));
+        if (!vf.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QString ven = QString::fromUtf8(vf.readAll()).trimmed().toLower();
+        if (ven == QStringLiteral("0x8086")) return QStringLiteral("Intel Integrated Graphics (UHD / Iris)");
+        if (ven == QStringLiteral("0x1002")) return QStringLiteral("AMD Radeon Graphics");
+        if (ven == QStringLiteral("0x10de")) return QStringLiteral("NVIDIA Graphics");
+    }
+    return QStringLiteral("Wayland DRM / Virtual GPU");
+}
+
+QString TokenSync::resolveEffectiveGraphicsProfile(const QJsonObject& settings) {
+    const QString req = settings.value(QStringLiteral("appearance")).toObject()
+                            .value(QStringLiteral("graphicsProfile")).toString(QStringLiteral("auto")).trimmed().toLower();
+    if (req == QStringLiteral("ultra") || req == QStringLiteral("balanced") ||
+        req == QStringLiteral("igpu") || req == QStringLiteral("low-mem")) {
+        return req;
+    }
+    return detectAutoGraphicsProfile();
+}
 
 TokenSync::TokenSync(const SettingsStore& store, QString homeDir)
     : m_store(store), m_homeDir(homeDir.isEmpty() ? QDir::homePath() : std::move(homeDir)) {}
@@ -298,10 +376,27 @@ scrollbar slider {
 }
 
 bool TokenSync::writeShellTokens(const QJsonObject& settings, const YohakuPalette& pal) const {
+    QString iconsDir = QStringLiteral("/usr/share/icons");
+    const QString siblingIcons = QFileInfo(m_store.dataDir() + QStringLiteral("/../icons")).canonicalFilePath();
+    const QStringList candidates{
+        m_store.dataDir() + QStringLiteral("/icons"),
+        siblingIcons,
+        QStringLiteral("/usr/share/icons"),
+    };
+    for (const QString& c : candidates) {
+        if (!c.isEmpty() && QFileInfo::exists(c + QStringLiteral("/yohaku-icons.json"))) {
+            iconsDir = c;
+            break;
+        }
+    }
+    const QString gfxProfile = resolveEffectiveGraphicsProfile(settings);
     const QJsonObject root{
         {QStringLiteral("palette"), pal.toJson()},
         {QStringLiteral("settings"), settings},
         {QStringLiteral("brandDir"), m_store.dataDir() + QStringLiteral("/brand")},
+        {QStringLiteral("iconsDir"), iconsDir},
+        {QStringLiteral("effectiveGraphicsProfile"), gfxProfile},
+        {QStringLiteral("gpuVendor"), detectGpuVendorLabel()},
     };
     return writeTextAtomic(
         m_store.configDir() + QStringLiteral("/shell-tokens.json"),
@@ -350,8 +445,6 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         "gap_outer_vertical=%14\n"
         "blur=%15\n"
         "blur_layer=%15\n"
-        "blur_optimized=0\n"
-        "blur_params_num_passes=3\n"
         "blur_params_radius=%16\n"
         "shadows=%17\n"
         "animations=%18\n"
@@ -402,7 +495,15 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
         .arg(win.value(QStringLiteral("gapsInner")).toInt(8))
         .arg(win.value(QStringLiteral("gapsOuter")).toInt(10))
         .arg(app.value(QStringLiteral("blurEnabled")).toBool(true) ? 1 : 0)
-        .arg(app.value(QStringLiteral("blurRadius")).toInt(8))
+        .arg(qBound(1,
+                    (resolveEffectiveGraphicsProfile(settings) == QStringLiteral("low-mem"))
+                        ? qMin(app.value(QStringLiteral("blurRadius")).toInt(8), 4)
+                        : ((resolveEffectiveGraphicsProfile(settings) == QStringLiteral("igpu"))
+                               ? qMin(app.value(QStringLiteral("blurRadius")).toInt(8), 6)
+                               : ((resolveEffectiveGraphicsProfile(settings) == QStringLiteral("balanced"))
+                                      ? qMin(app.value(QStringLiteral("blurRadius")).toInt(8), 7)
+                                      : app.value(QStringLiteral("blurRadius")).toInt(8))),
+                    14))
         .arg(app.value(QStringLiteral("shadowsEnabled")).toBool(true) ? 1 : 0)
         .arg(animOn ? 1 : 0)
         .arg(app.value(QStringLiteral("cursorTheme")).toString(QStringLiteral("Yohaku-Cursor")))
@@ -421,6 +522,51 @@ bool TokenSync::writeMangoThemeConf(const QJsonObject& settings, const YohakuPal
              toHexRgbaMango(pal.onSurface),
              toHexRgbaMango(pal.surfaceContainer))
         .arg(win.value(QStringLiteral("alwaysShowTitlebars")).toBool(true) ? 1 : 0);
+
+    const QString gfxProfile = resolveEffectiveGraphicsProfile(settings);
+    const bool shadowsOn = app.value(QStringLiteral("shadowsEnabled")).toBool(true);
+    int blurOpt = 1;
+    int blurPasses = 2;
+    QString blurNoise = QStringLiteral("0.00");
+    int layerShadows = shadowsOn ? 1 : 0;
+    int shadowSize = 10;
+    int shadowBlur = 14;
+    if (gfxProfile == QStringLiteral("ultra")) {
+        blurOpt = 0;
+        blurPasses = 3;
+        blurNoise = QStringLiteral("0.02");
+        shadowSize = 14;
+        shadowBlur = 24;
+    } else if (gfxProfile == QStringLiteral("balanced")) {
+        blurOpt = 1;
+        blurPasses = 2;
+        blurNoise = QStringLiteral("0.01");
+        shadowSize = 12;
+        shadowBlur = 18;
+    } else if (gfxProfile == QStringLiteral("low-mem")) {
+        blurOpt = 1;
+        blurPasses = 1;
+        blurNoise = QStringLiteral("0.00");
+        layerShadows = 0;
+        shadowSize = 8;
+        shadowBlur = 8;
+    }
+
+    content += QStringLiteral(
+        "\n# SceneFX Smoothness Profile (%1)\n"
+        "blur_optimized=%2\n"
+        "blur_params_num_passes=%3\n"
+        "blur_params_noise=%4\n"
+        "layer_shadows=%5\n"
+        "shadows_size=%6\n"
+        "shadows_blur=%7\n")
+        .arg(gfxProfile)
+        .arg(blurOpt)
+        .arg(blurPasses)
+        .arg(blurNoise)
+        .arg(layerShadows)
+        .arg(shadowSize)
+        .arg(shadowBlur);
 
     content += QStringLiteral(
         "animation_type_open=%1\n"

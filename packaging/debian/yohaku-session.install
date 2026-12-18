@@ -9,3 +9,5 @@ usr/lib/systemd/user/yohakud.service
 usr/lib/systemd/user/yohaku-shell.service
 etc/yohaku/mango.conf
 etc/yohaku/yohaku-theme.default.conf
+etc/sysctl.d/90-yohaku-memory.conf
+etc/systemd/zram-generator.conf

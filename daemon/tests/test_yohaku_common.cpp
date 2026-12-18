@@ -97,6 +97,31 @@ private slots:
         QVERIFY(mangoText.contains(QStringLiteral("axis_scroll_factor=1.00")));
         QVERIFY(mangoText.contains(QStringLiteral("enable_hotarea=1")));
         QVERIFY(mangoText.contains(QStringLiteral("cursor_size=24")));
+        QVERIFY(mangoText.contains(QStringLiteral("blur_params_num_passes=")));
+
+        QFile shellTokens(cfg + QStringLiteral("/shell-tokens.json"));
+        QVERIFY(shellTokens.open(QIODevice::ReadOnly));
+        const QString tokText = QString::fromUtf8(shellTokens.readAll());
+        QVERIFY(tokText.contains(QStringLiteral("effectiveGraphicsProfile")));
+        QVERIFY(tokText.contains(QStringLiteral("iconsDir")));
+
+        QVERIFY(store.setValue(QStringLiteral("appearance.graphicsProfile"), QStringLiteral("igpu")));
+        QVERIFY(sync.applyAll(false));
+        QFile igpuMango(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
+        QVERIFY(igpuMango.open(QIODevice::ReadOnly));
+        const QString igpuText = QString::fromUtf8(igpuMango.readAll());
+        QVERIFY(igpuText.contains(QStringLiteral("blur_optimized=1")));
+        QVERIFY(igpuText.contains(QStringLiteral("blur_params_num_passes=2")));
+        QVERIFY(igpuText.contains(QStringLiteral("blur_params_radius=6")));
+
+        QVERIFY(store.setValue(QStringLiteral("appearance.graphicsProfile"), QStringLiteral("ultra")));
+        QVERIFY(sync.applyAll(false));
+        QFile ultraMango(home + QStringLiteral("/.config/mango/yohaku-theme.conf"));
+        QVERIFY(ultraMango.open(QIODevice::ReadOnly));
+        const QString ultraText = QString::fromUtf8(ultraMango.readAll());
+        QVERIFY(ultraText.contains(QStringLiteral("blur_optimized=0")));
+        QVERIFY(ultraText.contains(QStringLiteral("blur_params_num_passes=3")));
+        QVERIFY(ultraText.contains(QStringLiteral("blur_params_radius=8")));
 
         // Verify legacy config.conf migration strips old titlebar/rule lines cleanly and adds v1.5.0 welcome/picker/SSD rules
         QFile oldCfg(home + QStringLiteral("/.config/mango/config.conf"));

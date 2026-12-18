@@ -28,7 +28,10 @@ PanelWindow {
         anchors.fill: parent
         source: Theme.wallpaperPath.startsWith("/") ? ("file://" + Theme.wallpaperPath) : Theme.wallpaperPath
         fillMode: Image.PreserveAspectCrop
+        sourceSize.width: Math.max(1280, Math.round((root.modelData.width || 1920) * (root.modelData.devicePixelRatio || 1)))
+        sourceSize.height: Math.max(720, Math.round((root.modelData.height || 1080) * (root.modelData.devicePixelRatio || 1)))
         asynchronous: true
+        cache: true
         opacity: Theme.isDark ? 0.92 : 0.98
         Behavior on opacity { NumberAnimation { duration: Theme.animEnter } }
     }

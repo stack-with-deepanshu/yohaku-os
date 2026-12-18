@@ -5,6 +5,7 @@
 #include <QDBusInterface>
 #include <QFile>
 #include <QFileInfo>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -79,6 +80,16 @@ int main(int argc, char* argv[]) {
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("YohakuOS"));
+    {
+        const yohaku::SettingsStore store;
+        const QJsonObject settings = store.loadSettings();
+        const yohaku::YohakuPalette pal = store.resolveActivePalette(settings);
+        const QString iconTheme = settings.value(QStringLiteral("appearance")).toObject()
+                                      .value(QStringLiteral("iconTheme"))
+                                      .toString(yohaku::SettingsStore::defaultIconThemeForMode(pal.id));
+        QIcon::setThemeName(iconTheme);
+        QIcon::setFallbackThemeName(QStringLiteral("Papirus"));
+    }
 
     const QStringList args = app.arguments();
     const QString exeName = QFileInfo(args.first()).fileName().toLower();

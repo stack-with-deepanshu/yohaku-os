@@ -39,6 +39,87 @@ Singleton {
     readonly property string themeShortLabel: palette.shortLabel || (isDark ? "Twilight" : "Sakura")
 
     readonly property string brandDir: parsedData.brandDir || "/usr/share/yohaku/brand"
+    readonly property string iconsDir: parsedData.iconsDir || "/usr/share/icons"
+    readonly property string effectiveGraphicsProfile: parsedData.effectiveGraphicsProfile || "balanced"
+    readonly property string gpuVendor: parsedData.gpuVendor || ""
+    readonly property bool isLowPerfMode: effectiveGraphicsProfile === "igpu" || effectiveGraphicsProfile === "low-mem"
+    readonly property string iconTheme: {
+        if (appearance.iconTheme && String(appearance.iconTheme).length > 0) {
+            return String(appearance.iconTheme);
+        }
+        if (themeId === "mineral") return "Yohaku-Mineral";
+        if (themeId === "moss") return "Yohaku-Moss";
+        if (themeId === "sakura") return "Yohaku-Sakura";
+        return "Yohaku-Twilight";
+    }
+
+    property var iconLookup: ({})
+
+    FileView {
+        id: iconManifestView
+        path: root.iconsDir + "/yohaku-icons.json"
+        onLoaded: {
+            try {
+                const raw = JSON.parse(text());
+                const map = {};
+                const cats = ["apps", "places", "mimetypes", "devices", "actions", "status", "categories"];
+                for (let c = 0; c < cats.length; ++c) {
+                    const cat = cats[c];
+                    const arr = raw[cat] || [];
+                    const set = {};
+                    for (let i = 0; i < arr.length; ++i) {
+                        set[arr[i]] = true;
+                    }
+                    map[cat] = set;
+                }
+                root.iconLookup = map;
+            } catch (e) {
+                console.warn("YohakuOS Theme: failed to parse yohaku-icons.json", e);
+            }
+        }
+    }
+
+    function resolveIconUrl(iconName: string, category: string): string {
+        if (!iconName || iconName.length === 0) return "";
+        const cat = (category && category.length > 0) ? category : "apps";
+        const catMap = iconLookup[cat];
+        let base = String(iconName);
+        if (base.indexOf("/") !== -1) {
+            const parts = base.split("/");
+            base = parts[parts.length - 1];
+        }
+        base = base.replace(/\.(svg|png|xpm|ico)$/i, "");
+        if (catMap) {
+            if (catMap[base]) {
+                return "file://" + iconsDir + "/" + iconTheme + "/scalable/" + cat + "/" + base + ".svg";
+            }
+            const lower = base.toLowerCase();
+            if (catMap[lower]) {
+                return "file://" + iconsDir + "/" + iconTheme + "/scalable/" + cat + "/" + lower + ".svg";
+            }
+        }
+        if (String(iconName).startsWith("/")) {
+            return "file://" + iconName;
+        }
+        return Quickshell.iconPath(iconName, true);
+    }
+
+    function resolveMimeIconName(ext: string): string {
+        const e = (ext || "").toLowerCase();
+        if (e === ".pdf") return "application-pdf";
+        if (e === ".md" || e === ".markdown") return "text-x-markdown";
+        if (e === ".html" || e === ".htm") return "text-html";
+        if (e === ".py") return "text-x-python";
+        if (e === ".c" || e === ".cpp" || e === ".cc" || e === ".h" || e === ".hpp") return "text-x-csrc";
+        if (e === ".sh" || e === ".bash" || e === ".zsh" || e === ".fish") return "text-x-script";
+        if (e === ".json" || e === ".jsonc" || e === ".yaml" || e === ".yml" || e === ".toml") return "application-json";
+        if (e === ".zip" || e === ".7z" || e === ".rar" || e === ".tar" || e === ".gz" || e === ".xz" || e === ".zst") return "application-zip";
+        if (e === ".deb") return "application-x-deb";
+        if (e === ".mp3" || e === ".wav" || e === ".flac" || e === ".ogg" || e === ".m4a") return "audio-x-generic";
+        if (e === ".mp4" || e === ".mkv" || e === ".webm" || e === ".avi" || e === ".mov") return "video-x-generic";
+        if (e === ".txt" || e === ".log" || e === ".csv" || e === ".tsv" || e === ".ini" || e === ".conf") return "text-x-generic";
+        return "unknown";
+    }
     readonly property string brandEmblem: "file://" + brandDir + "/logos/yohaku-logo-twilight-emblem.png"
     readonly property string brandIcon: "file://" + brandDir + "/icons/" + (
         (themeId === "sakura" || themeId === "mineral")

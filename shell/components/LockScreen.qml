@@ -43,13 +43,19 @@ WlSessionLock {
     }
 
     WlSessionLockSurface {
+        id: lockSurface
         color: Theme.surface
 
         Image {
             anchors.fill: parent
-            source: Theme.wallpaperPath.startsWith("/") ? ("file://" + Theme.wallpaperPath) : Theme.wallpaperPath
+            source: ShellState.locked
+                    ? (Theme.wallpaperPath.startsWith("/") ? ("file://" + Theme.wallpaperPath) : Theme.wallpaperPath)
+                    : ""
             fillMode: Image.PreserveAspectCrop
+            sourceSize.width: Math.max(1280, Math.round((lockSurface.screen ? lockSurface.screen.width : 1920) * ((lockSurface.screen && lockSurface.screen.devicePixelRatio) ? lockSurface.screen.devicePixelRatio : 1)))
+            sourceSize.height: Math.max(720, Math.round((lockSurface.screen ? lockSurface.screen.height : 1080) * ((lockSurface.screen && lockSurface.screen.devicePixelRatio) ? lockSurface.screen.devicePixelRatio : 1)))
             asynchronous: true
+            cache: true
             smooth: true
             opacity: Theme.isDark ? 0.94 : 0.98
         }

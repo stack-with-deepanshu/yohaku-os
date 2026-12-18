@@ -33,6 +33,8 @@ override_dh_auto_install:
 	install -Dm644 session/systemd/user/yohaku-session.target $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-session.target
 	install -Dm644 session/systemd/user/yohakud.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohakud.service
 	install -Dm644 session/systemd/user/yohaku-shell.service $(CURDIR)/debian/tmp/usr/lib/systemd/user/yohaku-shell.service
+	install -Dm644 session/systemd/system/90-yohaku-memory.conf $(CURDIR)/debian/tmp/etc/sysctl.d/90-yohaku-memory.conf
+	install -Dm644 session/systemd/system/yohaku-zram.conf $(CURDIR)/debian/tmp/etc/systemd/zram-generator.conf
 	# Compositor default config
 	install -Dm644 compositor/config/mango.conf $(CURDIR)/debian/tmp/etc/yohaku/mango.conf
 	install -Dm644 compositor/config/yohaku-theme.default.conf $(CURDIR)/debian/tmp/etc/yohaku/yohaku-theme.default.conf
@@ -49,6 +51,7 @@ override_dh_auto_install:
 	         $(CURDIR)/debian/tmp/etc/fonts/conf.d
 	cp -a themes/gtk/Yohaku-Mineral themes/gtk/Yohaku-Moss themes/gtk/Yohaku-Sakura themes/gtk/Yohaku-Twilight $(CURDIR)/debian/tmp/usr/share/themes/
 	cp -a themes/icons/Yohaku-Mineral themes/icons/Yohaku-Moss themes/icons/Yohaku-Sakura themes/icons/Yohaku-Twilight themes/icons/hicolor $(CURDIR)/debian/tmp/usr/share/icons/
+	install -Dm644 themes/icons/yohaku-icons.json $(CURDIR)/debian/tmp/usr/share/icons/yohaku-icons.json
 	cp -a themes/cursors/Yohaku-Cursor $(CURDIR)/debian/tmp/usr/share/icons/
 	cp -a themes/wallpapers/. $(CURDIR)/debian/tmp/usr/share/backgrounds/yohaku/
 	cp -a themes/sddm/yohaku-sddm $(CURDIR)/debian/tmp/usr/share/sddm/themes/

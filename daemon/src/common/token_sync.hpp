@@ -27,6 +27,8 @@ public:
     static QString toHexRgbaMango(const QString& cssHex, const QString& alpha = QStringLiteral("ff"));
     static QString generateGtkCss(const QJsonObject& settings, const YohakuPalette& pal);
     static QStringList buildSwayidleArgs(const QJsonObject& settings);
+    static QString detectGpuVendorLabel();
+    static QString resolveEffectiveGraphicsProfile(const QJsonObject& settings);
 
 private:
     const SettingsStore& m_store;

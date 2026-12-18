@@ -89,8 +89,8 @@ Singleton {
     }
 
     Timer {
-        interval: 2000
-        running: !root.paused
+        interval: Theme.isLowPerfMode ? 3500 : 2200
+        running: !root.paused && !ShellState.locked && (Theme.showSystemMonitor || Theme.showTelemetryInBar || ShellState.monitorOpen)
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refreshNow()
@@ -107,7 +107,9 @@ Singleton {
             "df -BG --output=pcent,used,size / 2>/dev/null | awk 'NR==2{gsub(/%|G/,\"\",$0);print \"DISK\",$1,$2\"G\",$3\"G\"}'; " +
             "awk 'NR>2 && $1!~/^lo:/{rx+=$2;tx+=$10}END{printf \"NET %.0f %.0f\\n\",rx,tx}' /proc/net/dev; " +
             "T=0; for z in /sys/class/thermal/thermal_zone*/temp; do v=$(cat \"$z\" 2>/dev/null || echo 0); c=$((v/1000)); if [ \"$c\" -gt \"$T\" ] && [ \"$c\" -lt 130 ]; then T=$c; fi; done; echo \"TEMP $T\"; " +
-            "ps -eo pid=,pcpu=,pmem=,comm= --sort=-" + root.sortKey + " | head -n 5 | awk '{printf \"PROC %s %s %s %s\\n\",$1,$2,$3,$4}'"
+            ((Theme.showSystemMonitor || ShellState.monitorOpen)
+                ? ("ps -eo pid=,pcpu=,pmem=,comm= --sort=-" + root.sortKey + " | head -n 5 | awk '{printf \"PROC %s %s %s %s\\n\",$1,$2,$3,$4}'")
+                : "true")
         ]
 
         stdout: StdioCollector {

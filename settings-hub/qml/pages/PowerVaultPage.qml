@@ -9,9 +9,16 @@ ColumnLayout {
     readonly property var info: hub.systemInfo
 
     property var batInfo: ({ present: false, acOnline: false })
+    property var sysSum: ({})
 
-    Component.onCompleted: batInfo = hub.getBatteryInfo()
-    onVisibleChanged: if (visible) batInfo = hub.getBatteryInfo()
+    Component.onCompleted: {
+        batInfo = hub.getBatteryInfo();
+        sysSum = hub.getSystemSummary();
+    }
+    onVisibleChanged: if (visible) {
+        batInfo = hub.getBatteryInfo();
+        sysSum = hub.getSystemSummary();
+    }
 
     Item { Layout.preferredHeight: 4 }
 
@@ -98,6 +105,28 @@ ColumnLayout {
             HubChip { text: "Log Out"; onClicked: hub.sessionAction("logout") }
             HubChip { text: "Restart"; onClicked: hub.sessionAction("reboot") }
             HubChip { text: "Shut Down"; active: true; onClicked: hub.sessionAction("poweroff") }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Memory Optimization & Compressed ZRAM"
+        subtitle: `RAM: ${sysSum.memUsedGb || "?"} / ${sysSum.memTotalGb || "?"} GB · GPU Profile: ${(sysSum.effectiveGraphicsProfile || "auto").toUpperCase()}`
+
+        Text {
+            Layout.fillWidth: true
+            text: sysSum.hasZram
+                  ? `Compressed ZRAM active (${sysSum.zramUsedMb || 0} / ${sysSum.zramTotalMb || 0} MB zstd) with Yohaku low-latency VM tuning.`
+                  : "Yohaku VM tuning installed (/etc/sysctl.d/90-yohaku-memory.conf). Install systemd-zram-generator to enable ZRAM compression."
+            font.family: "Sora"; font.pixelSize: 12; color: pal.onSurfaceVariant || "#3F493F"
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            HubChip { text: "Refresh Stats"; onClicked: sysSum = hub.getSystemSummary() }
+            HubChip { text: "Re-sync Compositor"; onClicked: hub.reloadCompositor() }
         }
     }
 

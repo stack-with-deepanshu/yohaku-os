@@ -127,6 +127,11 @@ PanelWindow {
             fileMatches = [];
             searchInput.text = "";
             searchInput.forceActiveFocus();
+        } else {
+            fileDebounce.stop();
+            searchQuery = "";
+            fileMatches = [];
+            searchInput.text = "";
         }
     }
 
@@ -447,6 +452,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                cacheBuffer: 120
                 cellWidth: Math.max(138, Math.floor(width / Math.max(4, Math.floor(width / 156))))
                 cellHeight: 128
                 model: drawer.filteredApps
@@ -495,7 +501,7 @@ PanelWindow {
                                     visible: modelData.icon !== ""
                                     anchors.centerIn: parent
                                     implicitSize: 52
-                                    source: modelData.icon ? Quickshell.iconPath(modelData.icon, true) : ""
+                                    source: modelData.icon ? Theme.resolveIconUrl(modelData.icon, "apps") : ""
                                 }
                             }
 

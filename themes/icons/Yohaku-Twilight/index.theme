@@ -1,8 +1,8 @@
 [Icon Theme]
 Name=Yohaku-Twilight
-Comment=YohakuOS Twilight Dusk Scalable Icon Theme
+Comment=YohakuOS Twilight Dusk Unified Squircle Glass Icon Theme
 Inherits=Yohaku-Moss,Papirus,Adwaita,hicolor
-Directories=scalable/mimetypes,scalable/apps,scalable/places,256x256/apps
+Directories=scalable/apps,scalable/places,scalable/mimetypes,scalable/devices,scalable/actions,scalable/status,scalable/categories,256x256/apps
 
 [scalable/apps]
 Size=48
@@ -18,16 +18,44 @@ Type=Scalable
 MinSize=16
 MaxSize=256
 
-[256x256/apps]
-Size=256
-Context=Applications
-Type=Threshold
-MinSize=64
-MaxSize=512
-
 [scalable/mimetypes]
 Size=48
 Context=MimeTypes
 Type=Scalable
 MinSize=16
 MaxSize=256
+
+[scalable/devices]
+Size=48
+Context=Devices
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/actions]
+Size=48
+Context=Actions
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/status]
+Size=48
+Context=Status
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[scalable/categories]
+Size=48
+Context=Categories
+Type=Scalable
+MinSize=16
+MaxSize=256
+
+[256x256/apps]
+Size=256
+Context=Applications
+Type=Threshold
+MinSize=64
+MaxSize=512
