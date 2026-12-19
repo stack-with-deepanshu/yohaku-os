@@ -430,6 +430,69 @@ def build_apps(tc: dict) -> tuple[dict[str, str], dict[str, str]]:
             <circle cx="22" cy="42" r="5" fill="#FFFFFF"/>
             <circle cx="40" cy="39" r="5" fill="#FFFFFF"/>'''
         ),
+        "yohaku-docs": app_squircle_svg(
+            tc, "#3B82F6", "#1D4ED8",
+            '''<rect x="17" y="14" width="30" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+            <rect x="23" y="22" width="18" height="3" rx="1.5" fill="#1D4ED8"/>
+            <rect x="23" y="29" width="18" height="2.6" rx="1.3" fill="#60A5FA"/>
+            <rect x="23" y="35" width="14" height="2.6" rx="1.3" fill="#60A5FA"/>
+            <rect x="23" y="41" width="10" height="2.6" rx="1.3" fill="#93C5FD"/>'''
+        ),
+        "yohaku-slides": app_squircle_svg(
+            tc, "#FB923C", "#EA580C",
+            '''<rect x="14" y="17" width="36" height="25" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+            <path d="M27 24l12 5.5L27 35z" fill="#EA580C"/>
+            <path d="M24 47l8-5 8 5" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>'''
+        ),
+        "yohaku-sheets": app_squircle_svg(
+            tc, "#10B981", "#047857",
+            '''<rect x="15" y="16" width="34" height="32" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+            <path d="M15 26h34M15 36h34M27 26v22M38 26v22" fill="none" stroke="#047857" stroke-width="2.4"/>'''
+        ),
+        "yohaku-pdf": app_squircle_svg(
+            tc, "#F43F5E", "#BE123C",
+            '''<rect x="16" y="14" width="32" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+            <rect x="22" y="22" width="20" height="10" rx="3" fill="#BE123C"/>
+            <rect x="22" y="36" width="16" height="2.6" rx="1.3" fill="#FB7185"/>
+            <rect x="22" y="41" width="12" height="2.6" rx="1.3" fill="#FDA4AF"/>'''
+        ),
+        "yohaku-photo": app_squircle_svg(
+            tc, "#A855F7", "#6D28D9",
+            '''<rect x="14" y="18" width="36" height="28" rx="7" fill="#FFFFFF" fill-opacity="0.92"/>
+            <circle cx="32" cy="32" r="8" fill="#6D28D9"/>
+            <circle cx="32" cy="32" r="4" fill="#DDD6FE"/>
+            <circle cx="43" cy="24" r="2.2" fill="#A855F7"/>'''
+        ),
+        "yohaku-film": app_squircle_svg(
+            tc, "#EC4899", "#9D174D",
+            '''<rect x="14" y="17" width="36" height="30" rx="6" fill="#FFFFFF" fill-opacity="0.92"/>
+            <path d="M27 25l13 7-13 7z" fill="#9D174D"/>
+            <rect x="17" y="21" width="3" height="3" rx="0.8" fill="#EC4899"/>
+            <rect x="17" y="30" width="3" height="3" rx="0.8" fill="#EC4899"/>
+            <rect x="17" y="39" width="3" height="3" rx="0.8" fill="#EC4899"/>'''
+        ),
+        "yohaku-notes": app_squircle_svg(
+            tc, "#F59E0B", "#B45309",
+            '''<rect x="16" y="14" width="32" height="36" rx="6" fill="#FFFFFF" fill-opacity="0.95"/>
+            <rect x="16" y="14" width="32" height="9" rx="4" fill="#D97706"/>
+            <path d="M22 30h20M22 36h20M22 42h13" stroke="#92400E" stroke-width="2.6" stroke-linecap="round"/>'''
+        ),
+        "yohaku-preview": app_squircle_svg(
+            tc, p, mix_hex(p, dk1, 0.4),
+            '''<path d="M14 32s7-12 18-12 18 12 18 12-7 12-18 12-18-12-18-12z" fill="none" stroke="#FFFFFF" stroke-width="3.2"/>
+            <circle cx="32" cy="32" r="5.5" fill="#FFFFFF"/>'''
+        ),
+        "opencode": app_squircle_svg(
+            tc, "#18181B", "#3F3F46",
+            f'''<path d="M24 22L14 32l10 10M40 22l10 10-10 10" fill="none" stroke="{p}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="32" r="3.4" fill="#FFFFFF"/>'''
+        ),
+        "rustyard": app_squircle_svg(
+            tc, "#EA580C", "#7C2D12",
+            '''<path d="M16 26l16-9 16 9-16 9z" fill="#FFFFFF" fill-opacity="0.92"/>
+            <path d="M16 26v13l16 9V35z" fill="#FED7AA"/>
+            <path d="M48 26v13l-16 9V35z" fill="#FFFFFF" fill-opacity="0.72"/>'''
+        ),
     }
 
     aliases = {
@@ -437,6 +500,17 @@ def build_apps(tc: dict) -> tuple[dict[str, str], dict[str, str]]:
         "yohaku-settings": "yohaku-hub",
         "org.yohaku.Welcome": "yohaku-welcome",
         "org.yohaku.Installer": "yohaku-installer",
+        "org.yohaku.Docs": "yohaku-docs",
+        "org.yohaku.Slides": "yohaku-slides",
+        "org.yohaku.Sheets": "yohaku-sheets",
+        "org.yohaku.PDF": "yohaku-pdf",
+        "org.yohaku.Photo": "yohaku-photo",
+        "org.yohaku.Film": "yohaku-film",
+        "org.yohaku.Notes": "yohaku-notes",
+        "org.yohaku.Preview": "yohaku-preview",
+        "rustyfiles": "system-file-manager",
+        "alacritty": "utilities-terminal",
+        "dev.opencode.desktop": "opencode",
         "org.gnome.Settings": "preferences-system",
         "systemsettings": "preferences-system",
         "foot": "utilities-terminal",

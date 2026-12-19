@@ -14,6 +14,8 @@ ColumnLayout {
     property var timezones: []
     property var updatesInfo: ({ count: 0, packages: [] })
     property string doctorOutput: ""
+    property bool showNotices: false
+    property string noticesText: ""
 
     function refreshAll() {
         sysSummary = hub.getSystemSummary();
@@ -357,6 +359,54 @@ ColumnLayout {
                 anchors.margins: 10
                 text: root.doctorOutput
                 font.family: "Red Hat Mono"; font.pixelSize: 11
+                color: pal.onSurface || "#181C1B"
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
+    HubCard {
+        Layout.leftMargin: 28; Layout.rightMargin: 28
+        title: "Credits & Open-Source Licenses"
+        subtitle: "Attributions for Yohaku Docs/Slides/Sheets/PDF/Photo/Film (ArtCraft), Alacritty, OpenCode, Rustyard, RustyFiles, Mozilla Firefox, MangoWC & Quickshell."
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: hub.isZedInstalled() ? "Optional Zed Editor detected (installed via zed.dev)." : "Zed Editor is optional and not redistributed inside YohakuOS."
+                font.family: "Sora"; font.pixelSize: 12; color: pal.onSurface || "#181C1B"
+            }
+            HubChip {
+                text: hub.isZedInstalled() ? "Update Zed" : "Install Zed (zed.dev)"
+                onClicked: hub.installOfficialZed()
+            }
+            HubChip {
+                text: root.showNotices ? "Hide Notices" : "View Notices"
+                active: root.showNotices
+                onClicked: {
+                    if (!root.noticesText) root.noticesText = hub.getThirdPartyNotices();
+                    root.showNotices = !root.showNotices;
+                }
+            }
+        }
+
+        Rectangle {
+            visible: root.showNotices
+            Layout.fillWidth: true
+            implicitHeight: noticesTxt.implicitHeight + 24
+            radius: 12
+            color: pal.surfaceContainer || "#EBEFED"
+            border.width: 1
+            border.color: pal.outlineVariant || "#BECABC"
+
+            Text {
+                id: noticesTxt
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.margins: 12
+                text: root.noticesText
+                font.family: "Red Hat Mono"; font.pixelSize: 10
                 color: pal.onSurface || "#181C1B"
                 wrapMode: Text.Wrap
             }

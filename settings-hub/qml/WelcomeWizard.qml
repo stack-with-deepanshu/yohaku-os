@@ -509,6 +509,29 @@ ApplicationWindow {
                         }
                     }
 
+                    // Option A (Zero Redistribution): Official Zed installer fetched directly from zed.dev on click
+                    HubCard {
+                        Layout.maximumWidth: 580
+                        Layout.alignment: Qt.AlignHCenter
+                        title: "Optional Developer Tool — Zed Editor"
+                        subtitle: "Not bundled in the ISO; downloaded directly from https://zed.dev/install.sh under Zed Terms of Service."
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: hub.isZedInstalled() ? "Zed is already installed on this computer." : "Install official Zed directly onto your user account."
+                                font.family: "Sora"; font.pixelSize: 12
+                                color: wiz.pal.onSurface || "#F3EEF9"
+                            }
+                            HubChip {
+                                text: hub.isZedInstalled() ? "Reinstall / Update Zed" : "Install Zed (zed.dev)"
+                                active: !hub.isZedInstalled()
+                                onClicked: hub.installOfficialZed()
+                            }
+                        }
+                    }
+
                     Item { Layout.fillHeight: true }
                 }
             }

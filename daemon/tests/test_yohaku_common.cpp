@@ -60,13 +60,18 @@ private slots:
         QVERIFY(footText.contains(QStringLiteral("[csd]")));
         QVERIFY(footText.contains(QStringLiteral("preferred=server")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/fish/conf.d/yohaku.fish")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/alacritty/yohaku-theme.toml")));
+        QVERIFY(QFile::exists(home + QStringLiteral("/.config/alacritty/alacritty.toml")));
+        QFile alacrittyCfg(home + QStringLiteral("/.config/alacritty/yohaku-theme.toml"));
+        QVERIFY(alacrittyCfg.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(alacrittyCfg.readAll()).contains(QStringLiteral("#C48BFF")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/fastfetch/config.jsonc")));
         QVERIFY(QFile::exists(home + QStringLiteral("/.config/xdg-desktop-portal-wlr/config")));
 
         QFile ffCfg(home + QStringLiteral("/.config/fastfetch/config.jsonc"));
         QVERIFY(ffCfg.open(QIODevice::ReadOnly));
         const QString ffText = QString::fromUtf8(ffCfg.readAll());
-        QVERIFY(ffText.contains(QStringLiteral("YohakuOS 1.5")));
+        QVERIFY(ffText.contains(QStringLiteral("YohakuOS 1.8")));
         QVERIFY(ffText.contains(QStringLiteral("#C48BFF")));
 
         QFile portalCfg(home + QStringLiteral("/.config/xdg-desktop-portal-wlr/config"));
@@ -144,7 +149,9 @@ private slots:
         QFile newCfg(home + QStringLiteral("/.config/mango/config.conf"));
         QVERIFY(newCfg.open(QIODevice::ReadOnly));
         const QString migratedCfg = QString::fromUtf8(newCfg.readAll());
-        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.7.0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-config-v1.8.0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-installer")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("Alacritty|alacritty")));
         QVERIFY(!migratedCfg.contains(QStringLiteral("togglemaximizescreen")));
         QVERIFY(!migratedCfg.contains(QStringLiteral("gesturebind=none,down,3,togglefloating")));
         QVERIFY(migratedCfg.contains(QStringLiteral("tag_num=1")));
@@ -160,7 +167,7 @@ private slots:
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-welcome")));
         QVERIFY(migratedCfg.contains(QStringLiteral("yohaku-screencast-picker")));
         QVERIFY(migratedCfg.contains(QStringLiteral("NautilusPreviewer|sushi")));
-        QVERIFY(migratedCfg.contains(QStringLiteral("app_id:^(foot|footclient)$,allow_csd:0")));
+        QVERIFY(migratedCfg.contains(QStringLiteral("app_id:^(foot|footclient|Alacritty|alacritty)$,allow_csd:0")));
         QVERIFY(migratedCfg.contains(QStringLiteral("firefox.*")));
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86AudioRaiseVolume,spawn,yohaku osd vol-up")));
         QVERIFY(migratedCfg.contains(QStringLiteral("bind=NONE,XF86MonBrightnessUp,spawn,yohaku osd bright-up")));

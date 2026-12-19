@@ -4,6 +4,8 @@ usr/bin/yohaku-welcome
 usr/bin/yohaku-screencast-picker
 usr/bin/yohaku-notes
 usr/bin/yohaku-preview
+usr/bin/yohaku-installer
 usr/share/applications/yohaku-hub.desktop
 usr/share/applications/yohaku-welcome.desktop
 usr/share/applications/yohaku-notes.desktop
+usr/share/applications/yohaku-installer.desktop

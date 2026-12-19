@@ -10,7 +10,7 @@ trap 'rm -rf "${STAGE_DIR}"' EXIT
 mkdir -p "${DIST_DIR}"
 rm -f "${DIST_DIR}"/*.deb
 
-PKG_VER="1.7.0"
+PKG_VER="1.8.0"
 echo "[yohaku-pkg] Staging clean source tree in ${STAGE_DIR}/yohaku-desktop-${PKG_VER}..."
 mkdir -p "${STAGE_DIR}/yohaku-desktop-${PKG_VER}"
 cp -a "${REPO_ROOT}/tokens" \
@@ -20,6 +20,9 @@ cp -a "${REPO_ROOT}/tokens" \
       "${REPO_ROOT}/settings-hub" \
       "${REPO_ROOT}/themes" \
       "${REPO_ROOT}/session" \
+      "${REPO_ROOT}/apps" \
+      "${REPO_ROOT}/installer" \
+      "${REPO_ROOT}/THIRD-PARTY-NOTICES.md" \
       "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/"
 
 cp -a "${REPO_ROOT}/packaging/debian" "${STAGE_DIR}/yohaku-desktop-${PKG_VER}/debian"

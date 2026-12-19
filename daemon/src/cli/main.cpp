@@ -74,6 +74,8 @@ void printHelp(QTextStream& out) {
         << "  yohaku mission                  Toggle Mission Control (all open windows)\n"
         << "  yohaku expose                   Toggle App Expose (focused app windows)\n"
         << "  yohaku sync-apps                Refresh ~/Applications symlinks & Files bookmark\n"
+        << "  yohaku install-zed              Download & install official Zed directly from zed.dev\n"
+        << "  yohaku installer [--dry-run]    Launch YohakuOS Graphical Installer\n"
         << "  yohaku welcome                  Launch First-Boot Welcome & Onboarding Wizard\n"
         << "  yohaku fetch [fastfetch args]   Run YohakuOS Fastfetch with crispy Sixel/Chafa/ASCII logo\n"
         << "  yohaku sound <event>            Play Yohaku system sound (login|screenshot|volume|notify|plug|unplug|test)\n"
@@ -406,6 +408,26 @@ int main(int argc, char* argv[]) {
         const QString env = qEnvironmentVariable("XDG_CONFIG_HOME");
         const QString cfg = env.isEmpty() ? (QDir::homePath() + QStringLiteral("/.config")) : env;
         return yohaku::TokenSync::syncApplicationsFolder(QDir::homePath(), cfg) ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("install-zed")) {
+        const QString script = QStringLiteral("/usr/share/yohaku/apps/install-zed.sh");
+        if (!QFileInfo::exists(script)) {
+            err << "Missing " << script << "\n";
+            return 1;
+        }
+        return QProcess::execute(QStringLiteral("bash"), {script}) == 0 ? 0 : 1;
+    }
+
+    if (cmd == QStringLiteral("installer")) {
+        QStringList iArgs = args.mid(2);
+        const QString bin = QStandardPaths::findExecutable(QStringLiteral("yohaku-installer"));
+        if (!bin.isEmpty()) {
+            return QProcess::startDetached(bin, iArgs) ? 0 : 1;
+        }
+        QStringList hubArgs{QStringLiteral("--installer")};
+        hubArgs.append(iArgs);
+        return QProcess::startDetached(QStringLiteral("yohaku-hub"), hubArgs) ? 0 : 1;
     }
 
     if (cmd == QStringLiteral("clipboard") || cmd == QStringLiteral("mission") || cmd == QStringLiteral("expose")) {

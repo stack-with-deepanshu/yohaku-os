@@ -1,0 +1,55 @@
+# Display manager, terminals, shell & Wayland portals
+sddm
+alacritty
+foot
+fish
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-desktop-portal-wlr
+
+# Audio, Bluetooth, Network, Power & Screenshots
+pipewire
+wireplumber
+pulseaudio-utils
+sound-theme-freedesktop
+network-manager
+bluez
+brightnessctl
+grim
+slurp
+wl-clipboard
+cliphist
+swayidle
+wlr-randr
+wlsunset
+policykit-1
+
+# Previewers, terminal polish & memory optimization
+poppler-utils
+ffmpegthumbnailer
+fastfetch
+chafa
+libmagickwand-7.q16-10
+qt6ct
+qt6-gtk-platformtheme
+systemd-zram-generator
+earlyoom
+
+# Curated Rust CLI utilities from Ubuntu repositories
+ripgrep
+fd-find
+bat
+eza
+
+# Graphical installer & disk/boot utilities
+parted
+dosfstools
+e2fsprogs
+squashfs-tools
+grub-efi-amd64-bin
+grub-pc-bin
+efibootmgr
+curl
+wget
+ca-certificates
+python3

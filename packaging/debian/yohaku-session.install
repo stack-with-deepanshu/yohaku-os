@@ -1,5 +1,7 @@
 usr/share/wayland-sessions/yohaku.desktop
 usr/bin/yohaku-session
+usr/lib/yohaku/yohaku-install-backend.sh
+usr/share/yohaku/apps/
 usr/share/xdg-desktop-portal/yohaku-portals.conf
 usr/share/applications/yohaku-mimeapps.list
 usr/share/polkit-1/rules.d/90-yohaku-power.rules

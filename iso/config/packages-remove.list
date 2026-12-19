@@ -1,0 +1,18 @@
+# Remove GNOME Shell, GDM3, and Ubuntu desktop bloat.
+# Note: nautilus is intentionally KEPT as a safe Wayland fallback while
+# RustyFiles (gelenmedya/rustyfiles) remains experimental on Linux.
+ubuntu-desktop
+ubuntu-desktop-minimal
+ubuntu-session
+gnome-shell
+gnome-shell-common
+gnome-shell-extension-appindicator
+gnome-shell-extension-desktop-icons-ng
+gnome-shell-extension-ubuntu-dock
+gnome-shell-extension-ubuntu-tiling-assistant
+gdm3
+gnome-initial-setup
+gnome-control-center
+gnome-terminal
+gnome-tour
+yelp

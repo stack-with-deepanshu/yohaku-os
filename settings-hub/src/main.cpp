@@ -114,7 +114,8 @@ int runSimpleDbusQmlMode(QApplication& app,
                          const QString& serviceName,
                          const QString& qmlUrl,
                          const QString& previewTarget = QString(),
-                         bool togglePreview = false) {
+                         bool togglePreview = false,
+                         bool installerDryRun = false) {
     app.setApplicationName(appName);
     app.setApplicationDisplayName(displayName);
     app.setDesktopFileName(appName);
@@ -137,6 +138,9 @@ int runSimpleDbusQmlMode(QApplication& app,
 
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     yohaku::HubBackend backend;
+    if (installerDryRun) {
+        backend.setInstallerDryRun(true);
+    }
     if (!previewTarget.isEmpty()) {
         backend.setPreviewPath(previewTarget);
     }
@@ -180,6 +184,7 @@ int main(int argc, char* argv[]) {
     const bool isWelcome = args.contains(QStringLiteral("--welcome")) || exeName.contains(QStringLiteral("welcome"));
     const bool isNotes = args.contains(QStringLiteral("--notes")) || exeName.contains(QStringLiteral("notes"));
     const bool isPreview = args.contains(QStringLiteral("--preview")) || exeName.contains(QStringLiteral("preview"));
+    const bool isInstaller = args.contains(QStringLiteral("--installer")) || exeName.contains(QStringLiteral("installer"));
     const bool isPicker = args.contains(QStringLiteral("--screencast-picker")) || exeName.contains(QStringLiteral("screencast-picker"));
 
     if (isPicker) {
@@ -229,6 +234,19 @@ int main(int argc, char* argv[]) {
                                     QStringLiteral("Yohaku Notes"),
                                     QStringLiteral("org.yohaku.Notes"),
                                     QStringLiteral("qrc:/qml/NotesApp.qml"));
+    }
+
+    if (isInstaller) {
+        const bool dryRun = args.contains(QStringLiteral("--dry-run"))
+                            || !QFileInfo::exists(QStringLiteral("/cdrom/casper/filesystem.squashfs"));
+        return runSimpleDbusQmlMode(app, bus,
+                                    QStringLiteral("yohaku-installer"),
+                                    QStringLiteral("Install YohakuOS"),
+                                    QStringLiteral("org.yohaku.Installer"),
+                                    QStringLiteral("qrc:/qml/InstallerWizard.qml"),
+                                    QString(),
+                                    false,
+                                    dryRun);
     }
 
     if (isPreview) {

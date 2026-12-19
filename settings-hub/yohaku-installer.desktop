@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Install YohakuOS
+GenericName=System Installer
+Comment=Guided YohakuOS Graphical Installer with theme, app suite, and disk setup
+Exec=yohaku-installer
+Icon=yohaku-installer
+Terminal=false
+Type=Application
+Categories=System;Settings;Qt;
+Keywords=Install;YohakuOS;Setup;Partition;Live;
+StartupNotify=true

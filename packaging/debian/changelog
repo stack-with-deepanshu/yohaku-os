@@ -1,3 +1,24 @@
+yohaku-desktop (1.8.0-1) unstable; urgency=high
+
+  * Phase 4B — App Suite Pipeline, Credits, Graphical Installer & Ubuntu 26.04 Live ISO:
+    - Added `THIRD-PARTY-NOTICES.md` (installed to `/usr/share/yohaku/`) and
+      "Credits & Open-Source Licenses" viewer in `GeneralAboutPage.qml`.
+    - Added Yohaku-rebranded ArtCraft core 6-app pipeline (`apps/artcraft/`):
+      Yohaku Docs, Slides, Sheets, PDF, Photo, Film + unified CLIs (`MIT OR Apache-2.0`)
+      with upstream `LICENSE*`/`NOTICE*` preservation and `MODIFIED-BY-YOHAKU.txt`.
+    - Added `apps/bundle/` scripts: official unmodified Mozilla Firefox APT repo
+      (`packages.mozilla.org`, `Pin-Priority: 1001`), OpenCode (`MIT`), Rustyard &
+      curated Rust utilities + opt-in experimental RustyFiles (Nautilus fallback),
+      and Option-A `install-zed.sh` (`yohaku install-zed`, Welcome & Installer button —
+      never redistributing Zed binaries in ISO).
+    - Added Alacritty theme live-sync (`~/.config/alacritty/yohaku-theme.toml`)
+      and `Alacritty|alacritty` SSD window rules (`yohaku-config-v1.8.0`), plus
+      unified Yohaku Squircle SVG icons for all new suite apps.
+    - Added `yohaku-installer` (`InstallerWizard.qml` + `yohaku-install-backend.sh`
+      with `--dry-run` safety preview) and Ubuntu 26.04 LTS Live ISO builder (`iso/`).
+
+ -- YohakuOS Team <dev@yohaku.os>  Sat, 19 Dec 2026 13:00:00 +0530
+
 yohaku-desktop (1.7.0-1) unstable; urgency=high
 
   * Phase 6 Polish, Native Tools, Mission Control & Window Control Fixes:

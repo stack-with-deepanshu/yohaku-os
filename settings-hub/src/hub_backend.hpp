@@ -36,6 +36,11 @@ class HubBackend : public QObject {
     Q_PROPERTY(QStringList pickerCandidates READ pickerCandidates NOTIFY pickerCandidatesChanged)
     Q_PROPERTY(QString previewPath READ previewPath NOTIFY previewPathChanged)
     Q_PROPERTY(bool previewAudioPlaying READ previewAudioPlaying NOTIFY previewAudioChanged)
+    Q_PROPERTY(bool installerDryRun READ installerDryRun NOTIFY installerStateChanged)
+    Q_PROPERTY(bool installerRunning READ installerRunning NOTIFY installerStateChanged)
+    Q_PROPERTY(int installerProgress READ installerProgress NOTIFY installerStateChanged)
+    Q_PROPERTY(QString installerStatusText READ installerStatusText NOTIFY installerStateChanged)
+    Q_PROPERTY(QString installerLog READ installerLog NOTIFY installerStateChanged)
 
 public:
     explicit HubBackend(QObject* parent = nullptr);
@@ -62,6 +67,12 @@ public:
     QString previewPath() const { return m_previewPath; }
     bool previewAudioPlaying() const { return m_previewAudioPlaying; }
     Q_INVOKABLE void setPreviewPath(const QString& path);
+    bool installerDryRun() const { return m_installerDryRun; }
+    bool installerRunning() const { return m_installerRunning; }
+    int installerProgress() const { return m_installerProgress; }
+    QString installerStatusText() const { return m_installerStatusText; }
+    QString installerLog() const { return m_installerLog; }
+    void setInstallerDryRun(bool dryRun);
 
     void setRequestedSection(int section);
     Q_INVOKABLE void reloadState();
@@ -168,6 +179,15 @@ public:
     Q_INVOKABLE void revealInFiles(const QString& path);
     Q_INVOKABLE void copyTextToClipboard(const QString& text);
 
+    // Phase 4B: Credits, Option-A Zed Installer & Graphical OS Installer
+    Q_INVOKABLE QString getThirdPartyNotices() const;
+    Q_INVOKABLE bool isZedInstalled() const;
+    Q_INVOKABLE void installOfficialZed();
+    Q_INVOKABLE QVariantList listInstallerDisks() const;
+    Q_INVOKABLE void startSystemInstall(const QVariantMap& params);
+    Q_INVOKABLE void cancelSystemInstall();
+    Q_INVOKABLE void rebootSystem();
+
 signals:
     void stateChanged();
     void systemInfoChanged();
@@ -182,6 +202,8 @@ signals:
     void pickerCandidatesChanged();
     void previewPathChanged();
     void previewAudioChanged();
+    void installerStateChanged();
+    void installerFinished(bool success);
     void statusBanner(const QString& message);
 
 private:
@@ -213,6 +235,13 @@ private:
     QString m_previewPath;
     QProcess* m_previewAudioProc = nullptr;
     bool m_previewAudioPlaying = false;
+    bool m_installerDryRun = false;
+    bool m_installerRunning = false;
+    int m_installerProgress = 0;
+    QString m_installerStatusText;
+    QString m_installerLog;
+    QString m_installerLineBuf;
+    QProcess* m_installerProc = nullptr;
 };
 
 } // namespace yohaku

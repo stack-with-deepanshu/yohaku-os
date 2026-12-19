@@ -2,6 +2,7 @@
   <qresource prefix="/qml">
     <file>Main.qml</file>
     <file>WelcomeWizard.qml</file>
+    <file>InstallerWizard.qml</file>
     <file>ScreenCastPicker.qml</file>
     <file>NotesApp.qml</file>
     <file>QuickLook.qml</file>

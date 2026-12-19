@@ -1696,6 +1696,7 @@ void HubBackend::selectScreenCastOutput(const QString& outputName) {
 
 HubBackend::~HubBackend() {
     stopPreviewAudio();
+    cancelSystemInstall();
 }
 
 void HubBackend::cancelScreenCastPicker() {
@@ -2159,6 +2160,216 @@ void HubBackend::copyTextToClipboard(const QString& text) {
             proc->closeWriteChannel();
         }
     }
+}
+
+void HubBackend::setInstallerDryRun(bool dryRun) {
+    if (m_installerDryRun != dryRun) {
+        m_installerDryRun = dryRun;
+        emit installerStateChanged();
+    }
+}
+
+QString HubBackend::getThirdPartyNotices() const {
+    const QStringList candidates{
+        QStringLiteral("/usr/share/yohaku/THIRD-PARTY-NOTICES.md"),
+        m_store.dataDir() + QStringLiteral("/THIRD-PARTY-NOTICES.md"),
+    };
+    for (const QString& path : candidates) {
+        QFile f(path);
+        if (f.exists() && f.open(QIODevice::ReadOnly)) {
+            return QString::fromUtf8(f.readAll());
+        }
+    }
+    return QStringLiteral(
+        "YohakuOS Third-Party Notices\n\n"
+        "- Yohaku Docs/Slides/Sheets/PDF/Photo/Film: based on storytold/* (MIT OR Apache-2.0)\n"
+        "- Alacritty: Apache-2.0 OR MIT\n"
+        "- OpenCode: MIT (anomalyco/opencode)\n"
+        "- RustyFiles (experimental): MIT (gelenmedya/rustyfiles)\n"
+        "- Rustyard: MIT (rustyardorg/rustyard)\n"
+        "- Mozilla Firefox: unmodified from packages.mozilla.org (MPL-2.0)\n"
+        "- Zed Editor: NOT bundled; optional user download from https://zed.dev/install.sh\n");
+}
+
+bool HubBackend::isZedInstalled() const {
+    if (!QStandardPaths::findExecutable(QStringLiteral("zed")).isEmpty()) {
+        return true;
+    }
+    return QFileInfo::exists(QDir::homePath() + QStringLiteral("/.local/bin/zed"));
+}
+
+void HubBackend::installOfficialZed() {
+    const QString cmd = QStringLiteral(
+        "if [ -x /usr/share/yohaku/apps/install-zed.sh ]; then bash /usr/share/yohaku/apps/install-zed.sh; "
+        "else echo 'Fetching official Zed directly from https://zed.dev/install.sh...'; curl -fL https://zed.dev/install.sh | sh; fi; "
+        "echo ''; read -r -p 'Press Enter to close...' _");
+    const QString term = !QStandardPaths::findExecutable(QStringLiteral("alacritty")).isEmpty()
+                             ? QStringLiteral("alacritty")
+                             : (!QStandardPaths::findExecutable(QStringLiteral("foot")).isEmpty()
+                                    ? QStringLiteral("foot")
+                                    : QStringLiteral("x-terminal-emulator"));
+    if (term == QStringLiteral("alacritty") || term == QStringLiteral("x-terminal-emulator")) {
+        QProcess::startDetached(term, {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-c"), cmd});
+    } else {
+        QProcess::startDetached(term, {QStringLiteral("bash"), QStringLiteral("-c"), cmd});
+    }
+}
+
+QVariantList HubBackend::listInstallerDisks() const {
+    QVariantList out;
+    if (!QStandardPaths::findExecutable(QStringLiteral("lsblk")).isEmpty()) {
+        const QString jsonStr = runCmd(
+            QStringLiteral("lsblk"),
+            {QStringLiteral("-J"), QStringLiteral("-d"), QStringLiteral("-o"),
+             QStringLiteral("NAME,PATH,SIZE,MODEL,TRAN,RM,TYPE,RO")},
+            3000);
+        const QJsonDocument doc = QJsonDocument::fromJson(jsonStr.toUtf8());
+        if (doc.isObject()) {
+            const QJsonArray devs = doc.object().value(QStringLiteral("blockdevices")).toArray();
+            for (const QJsonValue& v : devs) {
+                const QJsonObject d = v.toObject();
+                if (d.value(QStringLiteral("type")).toString() != QStringLiteral("disk")) continue;
+                if (d.value(QStringLiteral("ro")).toBool(false)) continue;
+                const QString name = d.value(QStringLiteral("name")).toString();
+                if (name.startsWith(QStringLiteral("loop")) || name.startsWith(QStringLiteral("zram"))) continue;
+                out.append(QVariantMap{
+                    {QStringLiteral("path"), d.value(QStringLiteral("path")).toString(QStringLiteral("/dev/") + name)},
+                    {QStringLiteral("size"), d.value(QStringLiteral("size")).toString()},
+                    {QStringLiteral("model"), d.value(QStringLiteral("model")).toString(name).trimmed()},
+                    {QStringLiteral("transport"), d.value(QStringLiteral("tran")).toString(QStringLiteral("disk"))},
+                    {QStringLiteral("removable"), d.value(QStringLiteral("rm")).toBool(false)},
+                });
+            }
+        }
+    }
+    if (out.isEmpty() && m_installerDryRun) {
+        out.append(QVariantMap{
+            {QStringLiteral("path"), QStringLiteral("/dev/vda")},
+            {QStringLiteral("size"), QStringLiteral("64G")},
+            {QStringLiteral("model"), QStringLiteral("Virtual Disk (Dry-Run Preview)")},
+            {QStringLiteral("transport"), QStringLiteral("virtio")},
+            {QStringLiteral("removable"), false},
+        });
+    }
+    return out;
+}
+
+void HubBackend::startSystemInstall(const QVariantMap& params) {
+    if (m_installerRunning) {
+        return;
+    }
+    const QString script = QFileInfo::exists(QStringLiteral("/usr/lib/yohaku/yohaku-install-backend.sh"))
+                               ? QStringLiteral("/usr/lib/yohaku/yohaku-install-backend.sh")
+                               : QStringLiteral("/usr/share/yohaku/installer/yohaku-install-backend.sh");
+    const bool useDryRun = m_installerDryRun || !QFileInfo::exists(QStringLiteral("/cdrom/casper/filesystem.squashfs"));
+    if (useDryRun && !m_installerDryRun) {
+        m_installerDryRun = true;
+    }
+
+    QStringList args;
+    if (!useDryRun) {
+        args << script;
+    }
+    auto addOpt = [&args](const QString& flag, const QString& val) {
+        args << flag << val;
+    };
+    addOpt(QStringLiteral("--disk"), params.value(QStringLiteral("disk")).toString());
+    addOpt(QStringLiteral("--full-name"), params.value(QStringLiteral("fullName")).toString());
+    addOpt(QStringLiteral("--username"), params.value(QStringLiteral("username")).toString());
+    addOpt(QStringLiteral("--hostname"), params.value(QStringLiteral("hostName")).toString());
+    args << QStringLiteral("--password-stdin");
+    addOpt(QStringLiteral("--keyboard"), params.value(QStringLiteral("keyboard"), QStringLiteral("us")).toString());
+    addOpt(QStringLiteral("--timezone"), params.value(QStringLiteral("timezone"), QStringLiteral("UTC")).toString());
+    addOpt(QStringLiteral("--theme"), params.value(QStringLiteral("themeMode"), QStringLiteral("twilight")).toString());
+    addOpt(QStringLiteral("--autologin"), params.value(QStringLiteral("autoLogin"), false).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-artcraft"), params.value(QStringLiteral("optArtCraft"), true).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-opencode"), params.value(QStringLiteral("optOpenCode"), true).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-rust-tools"), params.value(QStringLiteral("optRustTools"), true).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-firefox"), params.value(QStringLiteral("optFirefox"), true).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-rustyfiles"), params.value(QStringLiteral("optRustyFiles"), false).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    addOpt(QStringLiteral("--opt-zed"), params.value(QStringLiteral("optZed"), false).toBool() ? QStringLiteral("1") : QStringLiteral("0"));
+    if (useDryRun) {
+        args << QStringLiteral("--dry-run");
+    }
+
+    m_installerProgress = 0;
+    m_installerStatusText = QStringLiteral("Initializing installer...");
+    m_installerLog.clear();
+    m_installerLineBuf.clear();
+    m_installerRunning = true;
+    emit installerStateChanged();
+
+    m_installerProc = new QProcess(this);
+    m_installerProc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_installerProc, &QProcess::readyReadStandardOutput, this, [this]() {
+        if (!m_installerProc) return;
+        m_installerLineBuf += QString::fromUtf8(m_installerProc->readAllStandardOutput());
+        while (true) {
+            const int nl = m_installerLineBuf.indexOf(QLatin1Char('\n'));
+            if (nl < 0) break;
+            const QString line = m_installerLineBuf.left(nl).trimmed();
+            m_installerLineBuf = m_installerLineBuf.mid(nl + 1);
+            if (line.isEmpty()) continue;
+            if (line.startsWith(QStringLiteral("PROGRESS:"))) {
+                const QStringList parts = line.split(QLatin1Char(':'));
+                if (parts.size() >= 4) {
+                    m_installerProgress = parts.at(1).toInt();
+                    m_installerStatusText = parts.mid(3).join(QLatin1Char(':'));
+                }
+            } else if (line.startsWith(QStringLiteral("ERROR:"))) {
+                m_installerStatusText = line.mid(6);
+            }
+            m_installerLog += line + QLatin1Char('\n');
+        }
+        emit installerStateChanged();
+    });
+    connect(m_installerProc, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
+            this, [this](int exitCode, QProcess::ExitStatus status) {
+        const bool ok = (status == QProcess::NormalExit && exitCode == 0);
+        m_installerRunning = false;
+        if (ok && m_installerProgress < 100) {
+            m_installerProgress = 100;
+        }
+        emit installerStateChanged();
+        emit installerFinished(ok);
+        if (m_installerProc) {
+            m_installerProc->deleteLater();
+            m_installerProc = nullptr;
+        }
+    });
+
+    if (useDryRun) {
+        m_installerProc->start(script, args);
+    } else {
+        m_installerProc->start(QStringLiteral("pkexec"), args);
+    }
+    if (m_installerProc->waitForStarted(2000)) {
+        const QByteArray pwLine = params.value(QStringLiteral("password")).toString().toUtf8() + '\n';
+        m_installerProc->write(pwLine);
+        m_installerProc->closeWriteChannel();
+    }
+}
+
+void HubBackend::cancelSystemInstall() {
+    if (m_installerProc) {
+        if (m_installerProc->state() != QProcess::NotRunning) {
+            m_installerProc->terminate();
+            if (!m_installerProc->waitForFinished(500)) {
+                m_installerProc->kill();
+            }
+        }
+        m_installerProc->deleteLater();
+        m_installerProc = nullptr;
+    }
+    if (m_installerRunning) {
+        m_installerRunning = false;
+        m_installerStatusText = QStringLiteral("Installation cancelled.");
+        emit installerStateChanged();
+    }
+}
+
+void HubBackend::rebootSystem() {
+    QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
 }
 
 } // namespace yohaku

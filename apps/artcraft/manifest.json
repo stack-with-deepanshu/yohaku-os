@@ -1,0 +1,93 @@
+{
+  "suite": "Yohaku Office & Creative Suite",
+  "version": "1.8.0",
+  "allowedLicenses": ["MIT", "Apache-2.0"],
+  "upstreamOrg": "https://github.com/storytold",
+  "note": "All upstream ArtCraft/*Craft trademarks are removed and replaced with Yohaku branding. Original LICENSE and NOTICE files are preserved in each package alongside MODIFIED-BY-YOHAKU.txt.",
+  "apps": [
+    {
+      "slug": "docs",
+      "upstreamName": "WordCraft",
+      "repo": "https://github.com/storytold/wordcraft.git",
+      "displayName": "Yohaku Docs",
+      "genericName": "Word Processor",
+      "comment": "Native Rust document editor with .docx support and CLI automation (based on WordCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.Docs",
+      "binary": "yohaku-docs",
+      "cliBinary": "yohaku-docs-cli",
+      "icon": "yohaku-docs",
+      "categories": "Office;WordProcessor;",
+      "mimeTypes": "application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;text/markdown;application/rtf;"
+    },
+    {
+      "slug": "slides",
+      "upstreamName": "DeckCraft",
+      "repo": "https://github.com/storytold/deckcraft.git",
+      "displayName": "Yohaku Slides",
+      "genericName": "Presentation Editor",
+      "comment": "Native Rust presentation studio with .pptx support and CLI automation (based on DeckCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.Slides",
+      "binary": "yohaku-slides",
+      "cliBinary": "yohaku-slides-cli",
+      "icon": "yohaku-slides",
+      "categories": "Office;Presentation;",
+      "mimeTypes": "application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.ms-powerpoint;"
+    },
+    {
+      "slug": "sheets",
+      "upstreamName": "GridCraft",
+      "repo": "https://github.com/storytold/gridcraft.git",
+      "displayName": "Yohaku Sheets",
+      "genericName": "Spreadsheet",
+      "comment": "Native Rust spreadsheet editor with .xlsx support and CLI automation (based on GridCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.Sheets",
+      "binary": "yohaku-sheets",
+      "cliBinary": "yohaku-sheets-cli",
+      "icon": "yohaku-sheets",
+      "categories": "Office;Spreadsheet;",
+      "mimeTypes": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;text/csv;"
+    },
+    {
+      "slug": "pdf",
+      "upstreamName": "PdfCraft",
+      "repo": "https://github.com/storytold/pdfcraft.git",
+      "displayName": "Yohaku PDF",
+      "genericName": "PDF Workbench",
+      "comment": "Native Rust PDF reader, annotator, and editor with CLI automation (based on PdfCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.PDF",
+      "binary": "yohaku-pdf",
+      "cliBinary": "yohaku-pdf-cli",
+      "icon": "yohaku-pdf",
+      "categories": "Office;Viewer;",
+      "mimeTypes": "application/pdf;"
+    },
+    {
+      "slug": "photo",
+      "upstreamName": "PhotoCraft",
+      "repo": "https://github.com/storytold/photocraft.git",
+      "displayName": "Yohaku Photo",
+      "genericName": "Image Editor",
+      "comment": "Native Rust layered image editor with PSD support and CLI automation (based on PhotoCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.Photo",
+      "binary": "yohaku-photo",
+      "cliBinary": "yohaku-photo-cli",
+      "icon": "yohaku-photo",
+      "categories": "Graphics;2DGraphics;RasterGraphics;",
+      "mimeTypes": "image/png;image/jpeg;image/webp;image/vnd.adobe.photoshop;"
+    },
+    {
+      "slug": "film",
+      "upstreamName": "FilmCraft",
+      "repo": "https://github.com/storytold/filmcraft.git",
+      "displayName": "Yohaku Film",
+      "genericName": "Video Editor",
+      "comment": "Native Rust non-linear video editor with CLI and MCP automation (based on FilmCraft, MIT/Apache-2.0)",
+      "desktopId": "org.yohaku.Film",
+      "binary": "yohaku-film",
+      "cliBinary": "yohaku-film-cli",
+      "icon": "yohaku-film",
+      "categories": "AudioVideo;Video;AudioVideoEditing;",
+      "mimeTypes": "video/mp4;video/x-matroska;video/webm;video/quicktime;"
+    }
+  ]
+}

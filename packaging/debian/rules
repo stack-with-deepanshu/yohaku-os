@@ -38,11 +38,19 @@ override_dh_auto_install:
 	# Compositor default config
 	install -Dm644 compositor/config/mango.conf $(CURDIR)/debian/tmp/etc/yohaku/mango.conf
 	install -Dm644 compositor/config/yohaku-theme.default.conf $(CURDIR)/debian/tmp/etc/yohaku/yohaku-theme.default.conf
-	# Tokens & Quickshell files
-	mkdir -p $(CURDIR)/debian/tmp/usr/share/yohaku/tokens $(CURDIR)/debian/tmp/usr/share/yohaku/shell $(CURDIR)/debian/tmp/usr/share/yohaku/brand
+	# Tokens, Notices & Quickshell files
+	mkdir -p $(CURDIR)/debian/tmp/usr/share/yohaku/tokens $(CURDIR)/debian/tmp/usr/share/yohaku/shell $(CURDIR)/debian/tmp/usr/share/yohaku/brand $(CURDIR)/debian/tmp/usr/share/yohaku/apps
 	cp -a tokens/. $(CURDIR)/debian/tmp/usr/share/yohaku/tokens/
 	cp -a shell/. $(CURDIR)/debian/tmp/usr/share/yohaku/shell/
 	cp -a themes/brand/. $(CURDIR)/debian/tmp/usr/share/yohaku/brand/
+	install -Dm644 THIRD-PARTY-NOTICES.md $(CURDIR)/debian/tmp/usr/share/yohaku/THIRD-PARTY-NOTICES.md
+	install -Dm755 apps/bundle/install-zed.sh $(CURDIR)/debian/tmp/usr/share/yohaku/apps/install-zed.sh
+	install -Dm755 apps/bundle/install-opencode.sh $(CURDIR)/debian/tmp/usr/share/yohaku/apps/install-opencode.sh
+	install -Dm755 apps/bundle/install-rust-apps.sh $(CURDIR)/debian/tmp/usr/share/yohaku/apps/install-rust-apps.sh
+	install -Dm755 apps/bundle/setup-mozilla-apt.sh $(CURDIR)/debian/tmp/usr/share/yohaku/apps/setup-mozilla-apt.sh
+	install -Dm644 apps/bundle/rust-apps.json $(CURDIR)/debian/tmp/usr/share/yohaku/apps/rust-apps.json
+	install -Dm644 apps/artcraft/manifest.json $(CURDIR)/debian/tmp/usr/share/yohaku/apps/artcraft-manifest.json
+	install -Dm755 installer/yohaku-install-backend.sh $(CURDIR)/debian/tmp/usr/lib/yohaku/yohaku-install-backend.sh
 	# Themes, Icons, Cursors, Fonts, Wallpapers, SDDM
 	mkdir -p $(CURDIR)/debian/tmp/usr/share/themes \
 	         $(CURDIR)/debian/tmp/usr/share/icons \

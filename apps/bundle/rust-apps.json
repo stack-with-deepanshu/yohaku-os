@@ -1,0 +1,79 @@
+{
+  "registry": "https://rustyard.store",
+  "note": "Curated Rust apps & CLI system utilities. Each package license must be verified from /usr/share/doc/<pkg>/copyright or upstream LICENSE when building an ISO.",
+  "aptPackages": [
+    "alacritty",
+    "ripgrep",
+    "fd-find",
+    "bat",
+    "eza"
+  ],
+  "upstreamReleases": [
+    {
+      "name": "rustyard",
+      "repo": "rustyardorg/rustyard",
+      "license": "MIT",
+      "purpose": "Native Rust app store & CLI package manager (no telemetry)",
+      "required": true
+    },
+    {
+      "name": "bottom",
+      "binary": "btm",
+      "repo": "ClementTsang/bottom",
+      "license": "MIT",
+      "purpose": "Graphical system & process monitor (htop/top replacement)",
+      "required": true
+    },
+    {
+      "name": "dysk",
+      "repo": "Canop/dysk",
+      "license": "MIT",
+      "purpose": "Modern Linux filesystem & mount inspector (df replacement)",
+      "required": true
+    },
+    {
+      "name": "dust",
+      "repo": "bootandy/dust",
+      "license": "Apache-2.0",
+      "purpose": "Visual disk usage analyzer (du replacement)",
+      "required": true
+    },
+    {
+      "name": "kmon",
+      "repo": "orhun/kmon",
+      "license": "GPL-3.0",
+      "purpose": "Linux kernel module & activity monitor",
+      "required": false
+    },
+    {
+      "name": "systemctl-tui",
+      "repo": "rgwood/systemctl-tui",
+      "license": "MIT",
+      "purpose": "Fast TUI for systemd services and journal logs",
+      "required": false
+    },
+    {
+      "name": "sniffnet",
+      "repo": "GyulyVGC/sniffnet",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "GUI network traffic monitor",
+      "required": false
+    },
+    {
+      "name": "herdr",
+      "repo": "herdrdev/herdr",
+      "license": "MIT",
+      "purpose": "Terminal multiplexer for coding agents",
+      "required": false
+    },
+    {
+      "name": "rustyfiles",
+      "repo": "gelenmedya/rustyfiles",
+      "license": "MIT",
+      "purpose": "GPU-accelerated desktop file manager (experimental on Linux Wayland; Nautilus kept as safe fallback)",
+      "experimental": true,
+      "fallback": "org.gnome.Nautilus",
+      "required": false
+    }
+  ]
+}
